@@ -63,6 +63,9 @@ public class Notifier {
                         .forEach((UUID id) -> push.notify(id, new PushService.Message(name, text, name, text, "nudge")));
             }
             case "chat" -> {
+                if (data.has("moment")) {
+                    return; // the moment itself already sent "📸 … shared a moment"
+                }
                 String text = data.path("text").asString("");
                 String sticker = data.path("sticker").asString("");
                 String body;

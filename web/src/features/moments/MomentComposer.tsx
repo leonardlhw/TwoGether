@@ -46,7 +46,11 @@ export function MomentComposer({ onClose, onPosted }: { onClose: () => void; onP
         mode === 'photo' && file
           ? { photoId: await api.uploadPhoto(file), text: '', bg: '', caption: caption.trim() }
           : { photoId: null, text: text.trim(), bg, caption: '' }
-      await api.addItem('moment', data)
+      const posted = await api.addItem<MomentData>('moment', data)
+      // Let my partner know in chat too: a little card they can tap to watch it.
+      await api
+        .addItem('chat', { moment: { id: posted.id, photoId: data.photoId, text: data.text, bg: data.bg, caption: data.caption } })
+        .catch(() => {})
       celebrate(['📸', '✨', '💕'], null, 20)
       onPosted()
       onClose()

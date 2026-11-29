@@ -18,6 +18,8 @@ import { DoodleSheet } from './DoodleSheet'
 import { Sticker, StickerPanel } from './StickerPanel'
 import { rememberSticker } from './stickers'
 import { SwipeToReply } from './SwipeToReply'
+import { MomentViewer } from '../moments/MomentViewer'
+import { BACKGROUNDS, seenUpTo, type MomentData, type MomentSeenData } from '../moments/momentsLogic'
 import { VoiceNote } from './VoiceNote'
 
 export interface ChatData {
@@ -34,6 +36,8 @@ export interface ChatData {
   bot?: boolean
   pinned?: boolean
   replyTo?: { id: string; owner: string; preview: string }
+  /** A moment shared from Moments (shown as a little story card). */
+  moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
   /** member id -> emoji. Each of us can leave one reaction per message. */
   reactions?: Record<string, string>
 }
@@ -41,6 +45,14 @@ export interface ChatData {
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🙏']
 
 const JUMP_KEY = 'twogether.chatJump'
+
+/**
+ * To the very end of the page, so the newest message sits just above the message box.
+ * (Lining the last message up with the screen's bottom edge would hide it behind the box.)
+ */
+function scrollToEnd(smooth = false) {
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+}
 
 /** Search asks the chat to open at a message. */
 export function requestChatJump(id: string) {
@@ -89,6 +101,7 @@ export function preview(d: ChatData): string {
   if (d.audioId) return `🎤 ${t('Voice message')}`
   if (d.doodle) return `✏️ ${t('Doodle')}`
   if (d.photoId) return `📷 ${t('Photo')}`
+  if (d.moment) return `📸 ${t('Shared a moment')}`
   return ''
 }
 
@@ -154,7 +167,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }, [newest, latestFromPartner, statuses, myStatus])
 
   useLayoutEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' })
+    scrollToEnd()
   }, [newest?.id, keyboard, panel])
 
   // Always open at the latest message. Photos, stickers and voice notes finish loading a moment
@@ -182,7 +195,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     }
   }, [])
   useEffect(() => {
-    if (props.messages) bottom.current?.scrollIntoView({ block: 'end' })
+    if (props.messages) scrollToEnd()
   }, [props.messages === null])
 
   function startReply(m: Item<ChatData>) {
@@ -258,6 +271,23 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     setTimeout(() => setFlash(null), 1400)
   }
 
+  // While I'm typing, the tab bar steps aside so the message box sits at the bottom (like WhatsApp).
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    document.body.classList.toggle('chat-typing', typing)
+    return () => document.body.classList.remove('chat-typing')
+  }, [typing])
+  // My partner is typing: show the "• • •" bubble at the bottom of the chat.
+  const partnerTyping = usePresence(partner?.id).typing
+  useEffect(() => {
+    if (partnerTyping && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 200) {
+      requestAnimationFrame(() => scrollToEnd(true))
+    }
+  }, [partnerTyping])
+  const [viewingMoment, setViewingMoment] = useState<string | null>(null)
+  const momentItems = useItems<MomentData>('moment', 200)
+  const momentSeen = useItems<MomentSeenData>('moment_seen')
+  const openMoment = momentItems.data?.find((x) => x.id === viewingMoment) ?? null
   const nameOf = (owner: string) => (owner === 'bot' ? 'TwoGether AI' : owner === space.me ? t('Me') : (partner?.displayName ?? ''))
   let lastDay = ''
 
@@ -317,6 +347,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
                     onTap={() => setActing(m)}
                     onOpenPhoto={() => setViewing(photoIds.indexOf(m.data.photoId!))}
                     onJump={jumpTo}
+                    onOpenMoment={setViewingMoment}
                   />
                 </SwipeToReply>
               </div>
@@ -324,6 +355,15 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           )
         })}
         {photos.status && <p className="chat-day">{photos.status}</p>}
+        {partnerTyping && (
+          <div className="bubble-row typing-row" aria-label={t('{name} is typing', { name: partner?.displayName ?? '' })}>
+            <div className="bubble typing-bubble" aria-hidden>
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+        )}
         <div ref={bottom} />
       </div>
 
@@ -377,7 +417,13 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
                 setText(e.target.value)
                 sendTyping()
               }}
-              onFocus={() => setPanel(null)}
+              onFocus={() => {
+                setPanel(null)
+                setTyping(true)
+                // Keyboard opening: keep the latest message just above the box.
+                setTimeout(() => scrollToEnd(true), 320)
+              }}
+              onBlur={() => setTyping(false)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()
@@ -417,6 +463,21 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           onClose={closeDoodle}
           onSend={async (photoId) => {
             await sendData({ photoId, doodle: true })
+          }}
+        />
+      )}
+      {openMoment && (
+        <MomentViewer
+          space={space}
+          owner={openMoment.owner}
+          moments={[openMoment]}
+          start={0}
+          seenItem={momentSeen.data?.find((x) => x.owner === space.me) ?? null}
+          partnerSeenUpTo={partner ? seenUpTo(momentSeen.data, partner.id) : ''}
+          onClose={() => setViewingMoment(null)}
+          onChanged={() => {
+            momentItems.reload()
+            momentSeen.reload()
           }}
         />
       )}
@@ -495,6 +556,7 @@ function Message(props: {
   onTap: () => void
   onOpenPhoto: () => void
   onJump: (id: string) => void
+  onOpenMoment: (id: string) => void
 }) {
   const d = props.m.data
   const tickLabel = props.tick === 'read' ? t('Read') : props.tick === 'delivered' ? t('Delivered') : t('Sent')
@@ -552,6 +614,7 @@ function Message(props: {
       {d.bot && <span className="bot-name">🤖 TwoGether AI</span>}
       {quote}
       {d.photoId && <ChatPhoto photoId={d.photoId} onOpen={props.onOpenPhoto} />}
+      {d.moment && <MomentCard moment={d.moment} onOpen={() => props.onOpenMoment(d.moment!.id)} />}
       {d.audioId && <VoiceNote audioId={d.audioId} seconds={d.seconds} />}
       {d.text && <p>{d.text}</p>}
       {meta}
@@ -607,4 +670,24 @@ function useKeyboardOffset(): number {
     }
   }, [])
   return offset
+}
+
+/** A moment shared into the chat: a small story card; tap to watch it. */
+function MomentCard({ moment, onOpen }: { moment: NonNullable<ChatData['moment']>; onOpen: () => void }) {
+  const photo = usePhotoUrl(moment.photoId)
+  return (
+    <button
+      className="moment-card"
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+      style={!moment.photoId ? { background: BACKGROUNDS[moment.bg] ?? BACKGROUNDS.rose } : undefined}
+    >
+      {photo && <img src={photo} alt="" />}
+      {!moment.photoId && <span className="moment-card-text">{moment.text}</span>}
+      <span className="moment-card-label">📸 {t('Moment')}</span>
+      {moment.caption && <span className="moment-card-caption">{moment.caption}</span>}
+    </button>
+  )
 }
