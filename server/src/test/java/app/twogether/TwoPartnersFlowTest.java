@@ -106,6 +106,12 @@ class TwoPartnersFlowTest {
         samSocket.sendText("TYPING", true).get(5, TimeUnit.SECONDS);
         assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"typing\",\"from\":\"" + full.body().get("me").asString() + "\"}");
         assertThat(samInbox.poll(500, TimeUnit.MILLISECONDS)).isNull();
+        // Live touch / drawing: a relayed event reaches the partner as is; junk is dropped.
+        samSocket.sendText("RELAY {\"kind\":\"touch\",\"on\":true}", true).get(5, TimeUnit.SECONDS);
+        assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"relay\",\"from\":\"" + full.body().get("me").asString() + "\",\"data\":{\"kind\":\"touch\",\"on\":true}}");
+        samSocket.sendText("RELAY not json", true).get(5, TimeUnit.SECONDS);
+        assertThat(alexInbox.poll(500, TimeUnit.MILLISECONDS)).isNull();
+        assertThat(samInbox.poll(200, TimeUnit.MILLISECONDS)).isNull();
 
         // Alex logs a private mood: Sam cannot see it and is not told about it.
         Res privateMood = call("POST", "/api/items", alex, """

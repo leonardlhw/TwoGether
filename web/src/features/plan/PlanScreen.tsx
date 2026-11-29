@@ -1,4 +1,6 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { Skeleton } from '../../components/Skeleton'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { SwipeRow } from '../../components/SwipeRow'
 import { celebrate, floatText } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
@@ -118,6 +120,26 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
     }
   }
 
+  const [undo, setUndo] = useState<Item<TodoData> | null>(null)
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  /** Swiped left: gone at once, with a few seconds to change your mind. */
+  async function removeWithUndo(todo: Item<TodoData>) {
+    if (await run(() => api.removeItem(todo.id))) {
+      setUndo(todo)
+      clearTimeout(undoTimer.current)
+      undoTimer.current = setTimeout(() => setUndo(null), 5000)
+      todos.reload()
+    }
+  }
+
+  async function restore() {
+    if (!undo) return
+    const item = undo
+    setUndo(null)
+    if (await run(() => api.addItem<TodoData>('todo', item.data, item.visibility))) todos.reload()
+  }
+
   async function toggle(todo: Item<TodoData>, el?: Element | null) {
     // A repeating to-do never stays ticked: it moves on to its next day.
     const next = todo.data.repeat && !todo.data.done ? tickRepeating(todo.data, today) : { ...todo.data, done: !todo.data.done }
@@ -152,14 +174,22 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
           {t('Add')}
         </button>
       </form>
-      {list.length === 0 ? (
+      {!todos.data ? (
+        <Skeleton />
+      ) : list.length === 0 ? (
         <p className="muted small">{t('Nothing to do. Enjoy it!')}</p>
       ) : (
         <ul className="list todos">
           {list.map((todo) => {
             const due = dueLabel(todo.data, today)
             return (
-              <li key={todo.id} className={todo.data.done ? 'done' : ''}>
+              <li key={todo.id} className={todo.data.done ? 'done swipeable' : 'swipeable'}>
+               <SwipeRow
+                right={todo.data.done ? { icon: '↩️', label: t('Not done') } : { icon: '✅', label: t('Done') }}
+                left={{ icon: '🗑', label: t('Delete') }}
+                onRight={() => toggle(todo, null)}
+                onLeft={() => removeWithUndo(todo)}
+               >
                 <input
                   type="checkbox"
                   className="todo-check"
@@ -190,10 +220,20 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
                     {Date.now() - (reminded[todo.id] ?? 0) < REMIND_GAP ? '✓' : '🔔'}
                   </button>
                 )}
+               </SwipeRow>
               </li>
             )
           })}
         </ul>
+      )}
+      {list.length > 0 && <p className="muted small swipe-hint">{t('Tip: swipe a to-do right to tick it off, left to delete.')}</p>}
+      {undo && (
+        <div className="undo-toast" role="status">
+          <span>🗑 {t('Deleted “{text}”', { text: undo.data.text })}</span>
+          <button className="link-button" onClick={restore}>
+            {t('Undo')}
+          </button>
+        </div>
       )}
       {error && <p className="error">{error}</p>}
       {editing && <TodoSheet space={space} item={editing} onClose={closeEdit} onSaved={todos.reload} />}

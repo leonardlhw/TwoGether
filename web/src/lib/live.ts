@@ -44,7 +44,7 @@ function connect() {
 
   ws.onmessage = (event) => {
     if (socket !== ws || event.data === 'PONG') return
-    let message: { type?: string; topic?: string; from?: string; online?: string[] }
+    let message: { type?: string; topic?: string; from?: string; online?: string[]; data?: Record<string, unknown> }
     try {
       message = JSON.parse(String(event.data))
     } catch {
@@ -62,6 +62,9 @@ function connect() {
     } else if (message.type === 'presence' && message.online) {
       online = message.online
       presenceListeners.forEach((l) => l())
+    } else if (message.type === 'relay' && message.from && message.data) {
+      const { from, data } = message
+      relayListeners.forEach((l) => l(from, data))
     } else if (message.type === 'typing' && message.from) {
       typingUntil[message.from] = Date.now() + 4000
       presenceListeners.forEach((l) => l())
@@ -159,4 +162,19 @@ export function onLiveStatus(listener: (status: LiveStatus) => void): () => void
 /** Every screen reloads its data now (pull to refresh). */
 export function refreshAll(): void {
   emit('*')
+}
+
+type RelayListener = (from: string, data: Record<string, unknown>) => void
+const relayListeners = new Set<RelayListener>()
+
+/** A live, unsaved moment for my partner (live touch, a drawing stroke). Dropped if we're offline. */
+export function sendRelay(data: Record<string, unknown>): boolean {
+  if (socket?.readyState !== WebSocket.OPEN) return false
+  socket.send(`RELAY ${JSON.stringify(data)}`)
+  return true
+}
+
+export function onRelay(listener: RelayListener): () => void {
+  relayListeners.add(listener)
+  return () => relayListeners.delete(listener)
 }

@@ -10,6 +10,7 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { playSound } from '../../lib/sound'
+import { WaterBottle } from './WaterBottle'
 import type { Item, Member, Space } from '../../lib/types'
 import {
   fillWaterMessage, formatDuration, goalOf, WATER_MESSAGES, poopSeconds, poopsOn, runningPoop, waterOn, week,
@@ -91,6 +92,7 @@ export function BodyScreen({ space }: { space: Space }) {
         <p className="muted small">
           {t('{n} / {total} ml today', { n: waterOn(all.water, space.me, today), total: goal.waterMl })}
         </p>
+        <WaterBottle ml={waterOn(all.water, space.me, today)} goal={goal.waterMl} />
         <div className="water-buttons">
           <button className="water-button" onClick={(e) => drink(goal.glassMl, e.currentTarget)} disabled={busy}>
             <span aria-hidden>🥛</span>+{goal.glassMl} ml

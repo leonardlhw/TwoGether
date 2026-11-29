@@ -186,6 +186,32 @@ public class Notifier {
                         "🧽 " + name + " did " + title + " (+" + points + ")", "Your turn to catch up? 😏",
                         "🧽 " + name + " 完成了 " + title + "（+" + points + "）", "轮到你追分了吗？😏", "chores")));
             }
+            case "answer" -> {
+                // Don't give the answer away: they see it once they've answered too.
+                String day = data.path("day").asString("");
+                boolean theyAnswered = items.allOfKind("answer").stream()
+                        .anyMatch(a -> !a.ownerId().equals(from.id()) && day.equals(json.readTree(a.data()).path("day").asString("")));
+                partners(from).forEach(id -> push.notify(id, theyAnswered
+                        ? new PushService.Message("💬 " + name + " answered too!", "Open TwoGether to see each other's answers 💕",
+                                "💬 " + name + " 也回答了！", "打开 TwoGether 看看彼此的答案 💕", "question")
+                        : new PushService.Message("💬 " + name + " answered today's question", "Answer it to see theirs 👀",
+                                "💬 " + name + " 回答了今天的问题", "回答后就能看到 TA 的答案 👀", "question")));
+            }
+            case "swipe" -> {
+                if (!data.path("like").asBoolean(false)) {
+                    return;
+                }
+                String key = data.path("key").asString("");
+                boolean match = items.allOfKind("swipe").stream()
+                        .filter(sw -> !sw.ownerId().equals(from.id()))
+                        .map(sw -> json.readTree(sw.data()))
+                        .anyMatch(d -> key.equals(d.path("key").asString("")) && d.path("like").asBoolean(false));
+                if (match) {
+                    String title = data.path("emoji").asString("") + " " + data.path("title").asString("");
+                    partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                            "💞 It's a match!", "You both want: " + title, "💞 配对成功！", "你们都想要：" + title, "match")));
+                }
+            }
             case "meal_log" -> {
                 String slot = data.path("slot").asString("snack");
                 String text = data.path("text").asString("");

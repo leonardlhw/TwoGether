@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/Skeleton'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -55,6 +56,7 @@ export function MemoriesScreen() {
       <button className="button primary" onClick={() => setAdding(true)}>
         {t('+ Add a memory')}
       </button>
+      {!memories.data && <Skeleton rows={3} card />}
       {memories.data && list.length === 0 && (
         <section className="card empty-state">
           <p className="empty-emoji" aria-hidden>

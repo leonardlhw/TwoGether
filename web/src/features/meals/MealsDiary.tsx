@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/Skeleton'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { PhotoViewer } from '../../components/PhotoViewer'
@@ -85,7 +86,8 @@ export function MealsDiary({ space }: { space: Space }) {
         )}
       </section>
 
-      {SLOTS.map((slot) => {
+      {!meals.data && <Skeleton rows={4} card />}
+      {meals.data && SLOTS.map((slot) => {
         const items = list.filter((m) => m.data.slot === slot.id)
         return (
           <section key={slot.id} className={items.length ? 'card meal-slot' : 'card meal-slot empty'}>

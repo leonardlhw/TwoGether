@@ -2,6 +2,9 @@
 export const US_SECTIONS: { id: string; emoji: string; label: string }[] = [
   { id: 'status', emoji: '🙊', label: 'Status' },
   { id: 'together', emoji: '❤️', label: 'Days together & love check-in' },
+  { id: 'touch', emoji: '💗', label: 'Live touch' },
+  { id: 'streaks', emoji: '🔥', label: 'Streaks & badges' },
+  { id: 'question', emoji: '💬', label: 'Question of the day' },
   { id: 'today', emoji: '☀️', label: 'Today' },
   { id: 'mood', emoji: '😊', label: 'How we’re feeling' },
   { id: 'timeline', emoji: '🕒', label: 'Timeline' },

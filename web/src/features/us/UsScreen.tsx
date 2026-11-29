@@ -3,7 +3,8 @@ import { Sheet } from '../../components/Sheet'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { move, resolveLayout, US_SECTIONS, type UsLayout } from './usLayout'
 import { PartnerMoodAlert, partnerFeelsBad } from './PartnerMoodAlert'
-import { CountUp } from '../../lib/motion'
+import { FlipNumber } from '../../components/FlipNumber'
+import { UsSky } from './UsSky'
 import { Field } from '../../components/Field'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
@@ -29,6 +30,9 @@ import { MoodTimeline } from './MoodTimeline'
 import { RecapCard } from './RecapCard'
 import { StatusCard } from '../status/StatusCard'
 import { TimelineCard } from '../timeline/TimelineCard'
+import { LiveTouchCard } from '../touch/LiveTouch'
+import { StreaksCard } from '../badges/BadgesScreen'
+import { QuestionCard } from '../question/QuestionCard'
 import { MonthRecapBanner, monthName } from '../recap/MonthRecapScreen'
 import { previousMonth } from '../recap/monthLogic'
 import { TodayCard } from './TodayCard'
@@ -54,6 +58,8 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const layout = resolveLayout(myPrefItem?.data.usLayout)
   const [customising, setCustomising] = useState(false)
   const partnerLatest = partner ? latestMood(moods.data, partner.id) : null
+  const sleeps = useItems<SleepData>('sleep')
+  const partnerAsleep = partner ? !!asleepNow([...(sleeps.data ?? [])].reverse(), partner.id) : false
 
   const sections: Record<string, React.ReactNode> = {
     status: partner && <StatusCard space={space} />,
@@ -69,6 +75,9 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
       </>
     ),
     timeline: <TimelineCard space={space} goTo={goTo} />,
+    touch: partner && <LiveTouchCard space={space} />,
+    streaks: <StreaksCard space={space} goTo={goTo} />,
+    question: partner && <QuestionCard space={space} goTo={goTo} compact />,
     shortcuts: <Shortcuts space={space} today={today} goTo={goTo} />,
     tonight: (
       <section className="card tonight-card">
@@ -88,6 +97,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
 
   return (
     <>
+      <UsSky partnerAsleep={partnerAsleep} />
       <MomentsBar space={space} goTo={goTo} />
       {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
@@ -177,7 +187,7 @@ function TogetherCard({ space, today, goTo }: { space: Space; today: string; goT
       {days > 0 ? (
         <>
           <p className="big-number">
-            <CountUp value={days} ms={1300} />
+            <FlipNumber value={days} />
           </p>
           <p className="hero-label">
             <span className="heartbeat" aria-hidden>
@@ -620,6 +630,30 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           </span>
           <span className="shortcut-label">{t('Our album')}</span>
           <span className="muted small">{t('All our photos')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('match')}>
+          <span className="shortcut-emoji" aria-hidden>
+            💞
+          </span>
+          <span className="shortcut-label">{t('Date match')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('draw')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🎨
+          </span>
+          <span className="shortcut-label">{t('Draw together')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('questions')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🗨️
+          </span>
+          <span className="shortcut-label">{t('Daily questions')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('badges')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🏆
+          </span>
+          <span className="shortcut-label">{t('Badges')}</span>
         </button>
         <button className="card shortcut" onClick={() => goTo('recap')}>
           <span className="shortcut-emoji" aria-hidden>

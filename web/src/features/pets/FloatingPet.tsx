@@ -175,6 +175,9 @@ export function playSpeciesSound(species: string) {
 export function FloatingPets({ space }: { space: Space }) {
   const settings = useItems<FloatingPetData>('floating_pet')
   const pets = useItems<PetData>('pet')
+  // When either of us logs a meal, the pets have a nibble too.
+  const meals = useItems<{ text: string }>('meal_log', 1)
+  const latestMeal = meals.data?.[0]?.id ?? null
   const [faded, setFaded] = useState(false)
 
   // Fade while scrolling so they never hide what you're reading for long.
@@ -198,13 +201,13 @@ export function FloatingPets({ space }: { space: Space }) {
   return (
     <>
       {floaters(data, pets.data).map((f, i) => (
-        <FloatingPet key={f.id} floater={f} index={i} faded={faded} />
+        <FloatingPet key={f.id} floater={f} index={i} faded={faded} meal={latestMeal} />
       ))}
     </>
   )
 }
 
-function FloatingPet({ floater, index, faded }: { floater: Floater; index: number; faded: boolean }) {
+function FloatingPet({ floater, index, faded, meal }: { floater: Floater; index: number; faded: boolean; meal: string | null }) {
   const customImage = usePhotoUrl(floater.imageId)
   const petPhoto = usePhotoUrl(floater.imageId ? null : floater.petPhotoId)
   const voice = usePhotoUrl(floater.voiceId)
@@ -214,6 +217,37 @@ function FloatingPet({ floater, index, faded }: { floater: Floater; index: numbe
   const [settling, setSettling] = useState(false)
   const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const [act, setAct] = useState<'eat' | 'jump' | null>(null)
+  const lastTap = useRef(0)
+  const firstMeal = useRef<string | null | undefined>(undefined)
+  const [hour, setHour] = useState(new Date().getHours())
+  const asleep = hour >= 22 || hour < 7
+
+  useEffect(() => {
+    const id = setInterval(() => setHour(new Date().getHours()), 60_000)
+    return () => clearInterval(id)
+  }, [])
+
+  // A new meal (not the one there when the app opened): nom nom.
+  useEffect(() => {
+    if (firstMeal.current === undefined) {
+      firstMeal.current = meal
+      return
+    }
+    if (!meal || meal === firstMeal.current) return
+    firstMeal.current = meal
+    setAct('eat')
+    say(`${floater.name ? `${floater.name}: ` : ''}${t('Nom nom! Share with me? 🍖')}`)
+    const id = setTimeout(() => setAct(null), 2400)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meal])
+
+  function say(text: string) {
+    setBubble(text)
+    clearTimeout(bubbleTimer.current)
+    bubbleTimer.current = setTimeout(() => setBubble(null), 2600)
+  }
 
   useEffect(() => {
     const onResize = () => setPos((p) => clamp(p))
@@ -225,6 +259,21 @@ function FloatingPet({ floater, index, faded }: { floater: Floater; index: numbe
   const emoji = SPECIES.find((s) => s.value === floater.species)?.emoji ?? '🐾'
 
   function speak() {
+    // Double tap: a happy hop.
+    const now = Date.now()
+    if (now - lastTap.current < 380) {
+      lastTap.current = 0
+      setAct('jump')
+      setTimeout(() => setAct(null), 700)
+      navigator.vibrate?.([20, 40, 20])
+      return
+    }
+    lastTap.current = now
+    if (asleep) {
+      setBounce((b) => b + 1)
+      say(`${floater.name ? `${floater.name}: ` : ''}${t('Zzz… five more minutes 😴')}`)
+      return
+    }
     setBounce((b) => b + 1)
     const line = t(LINES[Math.floor(Math.random() * LINES.length)])
     setBubble(floater.name ? `${floater.name}: ${line}` : line)
@@ -277,7 +326,7 @@ function FloatingPet({ floater, index, faded }: { floater: Floater; index: numbe
   const visWidth = Math.max(1, Math.min(innerWidth, pos.x + SIZE) - visLeft)
   return (
     <div
-      className={`floating-pet${faded ? ' faded' : ''}${settling ? ' settling' : ''}`}
+      className={`floating-pet${faded ? ' faded' : ''}${settling ? ' settling' : ''}${asleep && !act ? ' asleep' : ''}${act ? ` ${act}` : ''}`}
       // Its own layer in screen transitions, so it stays put while the page slides.
       style={{ transform: `translate(${visLeft}px, ${pos.y}px)`, width: visWidth, viewTransitionName: `pet-${index}` }}
     >
@@ -297,8 +346,20 @@ function FloatingPet({ floater, index, faded }: { floater: Floater; index: numbe
           onPointerCancel={() => (drag.current = null)}
           aria-label={t('Tap {name}', { name: floater.name || t('pet') })}
         >
-          {customImage ? <img src={customImage} alt="" draggable={false} /> : petPhoto ? <img src={petPhoto} alt="" draggable={false} /> : <span>{emoji}</span>}
+          <span className="pet-body">
+            {customImage ? <img src={customImage} alt="" draggable={false} /> : petPhoto ? <img src={petPhoto} alt="" draggable={false} /> : <span>{emoji}</span>}
+          </span>
         </button>
+        {asleep && !act && (
+          <span className="pet-zzz" aria-hidden>
+            💤
+          </span>
+        )}
+        {act === 'eat' && (
+          <span className="pet-snack" aria-hidden>
+            🍖
+          </span>
+        )}
       </div>
     </div>
   )

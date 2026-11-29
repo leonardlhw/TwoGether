@@ -1,3 +1,4 @@
+import { Skeleton } from '../../components/Skeleton'
 import { useState } from 'react'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { Segmented } from '../../components/Segmented'
@@ -61,6 +62,7 @@ export function AlbumScreen() {
           { value: 'pets', label: '🐾' },
         ]}
       />
+      {loading && <Skeleton rows={4} card />}
       {!loading && shown.length === 0 && (
         <section className="card empty-state">
           <span className="empty-emoji" aria-hidden>

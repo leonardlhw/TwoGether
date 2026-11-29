@@ -3,7 +3,8 @@ import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
-import { celebrate, CountUp, floatText, haptic } from '../../lib/motion'
+import { celebrate, floatText, haptic } from '../../lib/motion'
+import { FlipNumber } from '../../components/FlipNumber'
 import type { Space } from '../../lib/types'
 import { playSound } from '../../lib/sound'
 import { affirmationFor, AFFIRMATIONS, loveState, type LoveTapData } from './loveLogic'
@@ -57,7 +58,7 @@ export function LoveCheckIn({ space }: { space: Space }) {
       <div className="love-text">
         <p className="love-count">
           <strong>
-            <CountUp value={s.loveDays} ms={900} />
+            <FlipNumber value={s.loveDays} />
           </strong>{' '}
           {s.loveDays === 1 ? t('love day') : t('love days')}
         </p>

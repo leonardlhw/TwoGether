@@ -27,6 +27,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
  * <p>The app sends "PING" every 25 seconds and gets "PONG", which keeps hosting proxies from
  * closing a quiet connection.
  *
+ * <p>"RELAY {json}" passes a live, unsaved event (live touch, drawing strokes) to the partner.
+ *
  * <p>Chat extras: the app sends "TYPING" while someone types; the partner gets
  * {"type":"typing","from":"<member id>"}. Whenever someone connects or disconnects, both get
  * {"type":"presence","online":["<member id>", ...]}.
@@ -41,9 +43,11 @@ public class LiveHub extends TextWebSocketHandler {
 
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
     private final TokenService tokens;
+    private final tools.jackson.databind.json.JsonMapper json;
 
-    public LiveHub(TokenService tokens) {
+    public LiveHub(TokenService tokens, tools.jackson.databind.json.JsonMapper json) {
         this.tokens = tokens;
+        this.json = json;
     }
 
     @Override
@@ -71,12 +75,37 @@ public class LiveHub extends TextWebSocketHandler {
             broadcastPresence();
         } else if ("PING".equals(text)) {
             send(client, "PONG");
+        } else if (text.startsWith("RELAY ")) {
+            relay(client, text.substring(6));
         } else if ("TYPING".equals(text)) {
             String event = "{\"type\":\"typing\",\"from\":\"" + client.memberId() + "\"}";
             for (Client other : clients.values()) {
                 if (other.memberId() != null && !other.memberId().equals(client.memberId())) {
                     send(other, event);
                 }
+            }
+        }
+    }
+
+    /**
+     * Live moments that aren't saved: a held heart ("live touch") or strokes on the shared
+     * drawing. Passed straight to the partner as {"type":"relay","from":…,"data":{…}}.
+     */
+    private void relay(Client client, String payload) {
+        if (payload.length() > 16_000) {
+            return;
+        }
+        try {
+            if (!json.readTree(payload).isObject()) {
+                return;
+            }
+        } catch (RuntimeException e) {
+            return;
+        }
+        String event = "{\"type\":\"relay\",\"from\":\"" + client.memberId() + "\",\"data\":" + payload + "}";
+        for (Client other : clients.values()) {
+            if (other.memberId() != null && !other.memberId().equals(client.memberId())) {
+                send(other, event);
             }
         }
     }

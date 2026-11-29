@@ -31,13 +31,18 @@ import { SearchScreen } from './search/SearchScreen'
 import { AlbumScreen } from './album/AlbumScreen'
 import { TripsScreen } from './trips/TripsScreen'
 import { MonthRecapScreen } from './recap/MonthRecapScreen'
+import { MatchScreen } from './match/MatchScreen'
+import { QuestionsScreen } from './question/QuestionCard'
+import { DrawTogether } from './draw/DrawTogether'
+import { BadgesScreen } from './badges/BadgesScreen'
+import { TouchOverlay } from './touch/LiveTouch'
 import { MomentsScreen } from './moments/MomentsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -65,10 +70,14 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   album: () => t('Our album'),
   trips: () => t('Trips'),
   recap: () => t('Monthly recap'),
+  match: () => t('Date match'),
+  questions: () => t('Daily questions'),
+  draw: () => t('Draw together'),
+  badges: () => t('Streaks & badges'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap', 'match', 'questions', 'draw', 'badges']
 
 function savedTab(): Tab {
   try {
@@ -194,9 +203,14 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'album' && <AlbumScreen />}
         {tab === 'trips' && <TripsScreen space={space} />}
         {tab === 'recap' && <MonthRecapScreen space={space} goTo={setTab} />}
+        {tab === 'match' && <MatchScreen space={space} />}
+        {tab === 'questions' && <QuestionsScreen space={space} />}
+        {tab === 'draw' && <DrawTogether space={space} goTo={setTab} />}
+        {tab === 'badges' && <BadgesScreen space={space} />}
       </main>
 
       <MoodBurst space={space} />
+      <TouchOverlay space={space} />
       <InAppBanner space={space} tab={tab} goTo={setTab} />
       <FloatingPets space={space} />
 

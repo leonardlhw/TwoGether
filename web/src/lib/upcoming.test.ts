@@ -562,7 +562,8 @@ describe('repeating to-dos', () => {
 })
 
 import { canDoOn, daysLabel } from '../features/bucket/bucketDays'
-import { resolveLayout } from '../features/us/usLayout'
+import { resolveLayout, US_SECTIONS } from '../features/us/usLayout'
+const US_SECTIONS_COUNT = US_SECTIONS.length
 
 describe('bucket list days and Us layout', () => {
   it('knows which days fit', () => {
@@ -581,7 +582,34 @@ describe('bucket list days and Us layout', () => {
     expect(l.order.indexOf('timeline')).toBeLessThan(l.order.indexOf('status'))
     expect(l.order[0]).toBe('timeline')
     expect(l.order).toContain('upcoming')
-    expect(l.order.length).toBe(10)
+    expect(l.order.length).toBe(US_SECTIONS_COUNT)
     expect(l.hidden).toEqual(['recap'])
+  })
+})
+
+import { bestStreak, streak } from '../features/badges/badgeLogic'
+import { deck, matches } from '../features/match/matchLogic'
+import { questionFor, QUESTIONS } from '../features/question/questionLogic'
+
+describe('streaks, matches and daily questions', () => {
+  it('counts days in a row, not broken until today is over', () => {
+    const days = new Set(['2026-11-26', '2026-11-27', '2026-11-28'])
+    expect(streak(days, '2026-11-29')).toBe(3) // nothing today yet, still alive
+    expect(streak(days, '2026-11-30')).toBe(0)
+    expect(streak(new Set([...days, '2026-11-29']), '2026-11-29')).toBe(4)
+    expect(bestStreak(new Set(['2026-11-01', '2026-11-02', '2026-11-10']))).toBe(2)
+  })
+
+  it('finds matches only when we both liked it, and hides what I swiped', () => {
+    const s = (id: string, owner: string, key: string, like: boolean, at = '2026-11-29T10:00:00Z') => ({ id, kind: 'swipe', owner, visibility: 'shared' as const, createdAt: at, updatedAt: at, data: { key, title: key, emoji: '💕', like } })
+    const all = [s('1', 'a', 'idea:Bowling', true), s('2', 'b', 'idea:Bowling', true), s('3', 'a', 'idea:Spa day', true), s('4', 'b', 'idea:Spa day', false)]
+    expect(matches(all, 'a', 'b').map((m) => m.data.key)).toEqual(['idea:Bowling'])
+    expect(deck([{ key: 'idea:Bowling', title: 'Bowling', emoji: '🎳', from: 'idea' }, { key: 'idea:Hiking', title: 'Hiking', emoji: '🥾', from: 'idea' }], all, 'a').map((c) => c.key)).toEqual(['idea:Hiking'])
+  })
+
+  it('asks the same question to both of us, a new one each day', () => {
+    expect(questionFor('2026-01-01')).toBe(QUESTIONS[0])
+    expect(questionFor('2026-01-02')).toBe(QUESTIONS[1])
+    expect(questionFor('2025-12-31')).toBe(QUESTIONS[QUESTIONS.length - 1])
   })
 })
