@@ -17,6 +17,8 @@ export interface PrefsData {
   waterMsg?: string
   /** Notifications about my partner's everyday updates (meals, poops, water…); on unless I turn it off. */
   partnerActivity?: boolean
+  /** When I last opened the 🔔 list (ISO); newer things count as unread. */
+  inboxSeenAt?: string
   /** Which cards Us shows, and in what order. */
   usLayout?: { order: string[]; hidden: string[] }
   /** Reminder messages I wrote myself. */

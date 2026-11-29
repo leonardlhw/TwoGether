@@ -43,6 +43,8 @@ export interface ChatData {
   /** Written by the @ai helper. */
   bot?: boolean
   pinned?: boolean
+  /** Sent with the 🔔 on a to-do or the water reminder: shows as a reminder banner. */
+  reminder?: 'todo' | 'water'
   /** Our avatars doing something together (hug, kiss…), sent from the avatar screen. */
   avatar?: { action: string }
   replyTo?: { id: string; owner: string; preview: string }

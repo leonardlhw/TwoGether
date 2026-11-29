@@ -181,7 +181,7 @@ function RemindPartner({ me, partner, ml, goalMl }: { me: string; partner: Membe
   }, [waiting])
 
   async function remind(el: Element) {
-    if (await run(() => api.addItem('chat', { text: message }))) {
+    if (await run(() => api.addItem('chat', { text: message, reminder: 'water' }))) {
       const at = Date.now()
       setSentAt(at)
       setNow(at)

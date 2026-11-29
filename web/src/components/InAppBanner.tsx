@@ -21,12 +21,15 @@ interface Banner {
 const SHOW_MS = 4200
 
 /** What each kind of item looks like as a banner (null: no banner for it). */
-function describe(kind: string, item: Item<Record<string, unknown>>, name: string): Omit<Banner, 'key' | 'count'> | null {
+export function describe(kind: string, item: Item<Record<string, unknown>>, name: string): Omit<Banner, 'key' | 'count'> | null {
   const d = item.data
   const s = (v: unknown) => (typeof v === 'string' ? v : '')
   switch (kind) {
     case 'chat':
       if (d.moment) return null // the moment banner covers it
+      // A to-do or water reminder: its own banner, which opens that screen (not the chat).
+      if (d.reminder === 'todo') return { icon: '⏰', title: t('Reminder from {name}', { name }), body: s(d.text), tab: 'plan' }
+      if (d.reminder === 'water') return { icon: '💧', title: t('Reminder from {name}', { name }), body: s(d.text), tab: 'body' }
       return { icon: d.bot ? '🤖' : '💬', title: d.bot ? 'TwoGether AI' : name, body: preview(d as ChatData), tab: 'chat', chatId: item.id }
     case 'nudge':
       return { icon: '💌', title: name, body: s(d.text), tab: 'us' }
@@ -55,6 +58,11 @@ function describe(kind: string, item: Item<Record<string, unknown>>, name: strin
       return d.split === 'personal' ? null : { icon: '💸', title: name, body: t('added spending: {note}', { note: s(d.note) || s(d.category) }), tab: 'money' }
     case 'poop':
       return d.endAt ? { icon: '💩', title: name, body: t('just pooped'), tab: 'body' } : null
+    // In the 🔔 list only (no banner):
+    case 'answer':
+      return { icon: '🗨️', title: name, body: t('answered today’s question'), tab: 'questions' }
+    case 'sleep':
+      return { icon: '🌙', title: name, body: t('is going to sleep'), tab: 'sleep' }
     default:
       return null
   }
@@ -108,7 +116,7 @@ export function InAppBanner({ space, tab, goTo }: { space: Space; tab: Tab; goTo
     const news = fresh.filter((x) => !mine(x) && (activityOn || !ACTIVITY.includes(x.kind)))
     if (!news.length || document.visibilityState !== 'visible') return
     const latest = news[news.length - 1]
-    if (latest.kind === 'chat' && tab === 'chat') return // already looking at it
+    if (latest.kind === 'chat' && tab === 'chat' && !latest.item.data.reminder) return // already looking at it
     const look = describe(latest.kind, latest.item, partnerName)
     if (!look) return
     setBanner((b) => ({

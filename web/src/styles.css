@@ -5234,3 +5234,29 @@ body { background: transparent; }
 .meal-add { min-height: 40px; border-radius: 14px; border: 1.5px dashed var(--border); background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; transition: background 0.15s ease; }
 .meal-add:active { background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { .meal-board, .meal-chip { animation: none; } }
+
+/* ===================== 🔔 Notifications ===================== */
+.bell-button { position: relative; }
+.bell-icon { display: inline-block; font-size: 1.1rem; }
+.bell-icon.ring { animation: bell-ring 2.8s ease-in-out infinite; transform-origin: 50% 10%; }
+@keyframes bell-ring { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(16deg); } 90% { transform: rotate(-14deg); } 94% { transform: rotate(8deg); } 97% { transform: rotate(-4deg); } }
+.bell-badge { top: -2px; right: -2px; }
+.inbox-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.inbox-day { margin: 10px 4px 4px; font-size: 0.78rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.inbox-row { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; animation: rise 0.3s ease backwards; }
+.inbox-row:active { background: var(--surface-2); }
+.inbox-row.new { background: var(--accent-soft); }
+.inbox-row.new .inbox-text strong::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.inbox-icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 1.2rem; }
+.inbox-row.new .inbox-icon { background: var(--surface); }
+.inbox-text { display: grid; gap: 1px; min-width: 0; font-size: 0.9rem; }
+.inbox-text > span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-time { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.inbox-empty { padding: 24px 0; }
+@media (prefers-reduced-motion: reduce) { .bell-icon.ring { animation: none; } }
+/* Narrow phones: the top bar keeps room for our names (Live shows as just its dot). */
+@media (max-width: 400px) {
+  .topbar { gap: 4px; }
+  .live { font-size: 0; gap: 0; padding: 0 4px; }
+  .topbar .icon-button { width: 34px; }
+}

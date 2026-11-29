@@ -37,6 +37,7 @@ import { DrawTogether } from './draw/DrawTogether'
 import { BadgesScreen } from './badges/BadgesScreen'
 import { TouchOverlay } from './touch/LiveTouch'
 import { AvatarScreen } from './avatar/AvatarScreen'
+import { NotificationBell } from './inbox/NotificationBell'
 import { MomentsScreen } from './moments/MomentsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
@@ -167,6 +168,7 @@ export function Shell({ space }: { space: Space }) {
         <span className={`live live-${live}`} title={t('Live updates from your partner')}>
           {live === 'live' ? t('Live') : live === 'connecting' ? t('Connecting') : t('Offline')}
         </span>
+        <NotificationBell space={space} goTo={setTab} />
         {tab !== 'search' && (
           <button className="icon-button search-button" onClick={() => setTab('search')} aria-label={t('Search')}>
             🔍

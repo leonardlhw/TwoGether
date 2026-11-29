@@ -1525,4 +1525,9 @@ export const zh: Record<string, string> = {
   "Swipe to change day": "左右滑动切换日期",
   "{n} together": "{n} 餐一起吃",
   "You": "你",
+  "Reminder from {name}": "来自 {name} 的提醒",
+  "answered today’s question": "回答了今天的问题",
+  "is going to sleep": "要去睡觉了",
+  "Notifications ({n} new)": "通知（{n} 条新）",
+  "Nothing new from {name} this week.": "这周 {name} 还没有新动态。",
 }

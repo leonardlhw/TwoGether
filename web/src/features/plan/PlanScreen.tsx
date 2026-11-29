@@ -108,7 +108,8 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
     const text = due
       ? t('⏰ {name}, a reminder: “{todo}” ({due})', { name: first, todo: todo.data.text, due: due.text })
       : t('⏰ {name}, a reminder: “{todo}”', { name: first, todo: todo.data.text })
-    if (await run(() => api.addItem('chat', { text }))) {
+    // `reminder` makes it show as a "⏰ Reminder" banner that opens the to-dos.
+    if (await run(() => api.addItem('chat', { text, reminder: 'todo' }))) {
       const next = { ...reminded, [todo.id]: Date.now() }
       setReminded(next)
       try {

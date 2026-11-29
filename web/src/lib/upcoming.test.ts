@@ -613,3 +613,25 @@ describe('streaks, matches and daily questions', () => {
     expect(questionFor('2025-12-31')).toBe(QUESTIONS[QUESTIONS.length - 1])
   })
 })
+
+import { inboxItems, unreadCount } from '../features/inbox/inboxLogic'
+
+describe('notification list', () => {
+  const it_ = (id: string, owner: string, createdAt: string, data: Record<string, unknown> = {}) => ({ id, kind: 'x', owner, visibility: 'shared' as const, createdAt, updatedAt: createdAt, data })
+  const now = new Date('2026-11-29T12:00:00Z').getTime()
+
+  it('shows only my partner’s things from the last week, newest first, and counts the new ones', () => {
+    const list = inboxItems(
+      [
+        { kind: 'chat', items: [it_('1', 'b', '2026-11-29T10:00:00Z', { text: 'hi' }), it_('2', 'a', '2026-11-29T11:00:00Z', { text: 'mine' }), it_('3', 'b', '2026-11-01T10:00:00Z', { text: 'old' })] },
+        { kind: 'nudge', items: [it_('4', 'b', '2026-11-29T09:00:00Z', { to: 'a' }), it_('5', 'b', '2026-11-29T09:30:00Z', { to: 'someone else' })] },
+        { kind: 'poop', items: [it_('6', 'b', '2026-11-29T08:00:00Z', { startAt: '2026-11-29T08:00:00Z', endAt: '2026-11-29T11:30:00Z' })] },
+      ],
+      'a',
+      now,
+    )
+    expect(list.map((x) => x.item.id)).toEqual(['6', '1', '4'])
+    expect(unreadCount(list, '2026-11-29T09:45:00Z')).toBe(2)
+    expect(unreadCount(list, null)).toBe(3)
+  })
+})
