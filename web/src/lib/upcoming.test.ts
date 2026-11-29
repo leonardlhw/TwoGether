@@ -250,3 +250,20 @@ describe('kiss and make up', () => {
     expect(bothReady({ ...talk, ready: ['a', 'b'] }, ['a', 'b'])).toBe(true)
   })
 })
+
+import { affirmationFor, AFFIRMATIONS, loveState } from '../features/us/loveLogic'
+
+describe('daily love check-in', () => {
+  const tap = (owner: string, day: string) => ({ id: owner + day, kind: 'love_tap', owner, visibility: 'shared' as const, createdAt: `${day}T10:00:00.000Z`, updatedAt: '', data: { day } })
+
+  it('counts days with love, never resets when a day is missed', () => {
+    const taps = [tap('a', '2026-11-01'), tap('b', '2026-11-01'), tap('a', '2026-11-05'), tap('b', '2026-11-29')]
+    expect(loveState(taps, 'a', 'b', '2026-11-29')).toEqual({ loveDays: 3, meToday: false, partnerToday: true, mine: 2 })
+    expect(loveState([...taps, tap('a', '2026-11-29')], 'a', 'b', '2026-11-29').loveDays).toBe(3)
+  })
+
+  it('keeps the same kind word all day', () => {
+    expect(affirmationFor('2026-11-29', AFFIRMATIONS)).toBe(affirmationFor('2026-11-29', AFFIRMATIONS))
+    expect(AFFIRMATIONS).toContain(affirmationFor('2026-11-30', AFFIRMATIONS))
+  })
+})

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, getToken } from './api'
+import { PHOTO_CACHE } from './cache'
 
 /**
  * Photos need the sign-in token, which an <img src> cannot send, so they are fetched once and
@@ -7,13 +8,22 @@ import { api, getToken } from './api'
  */
 const cache = new Map<string, Promise<string>>()
 
+/** From the phone's photo store if we have it; otherwise download it once and keep it there. */
+async function loadBlob(id: string): Promise<Blob> {
+  const path = `/api/photos/${id}`
+  const store = 'caches' in window ? await caches.open(PHOTO_CACHE).catch(() => null) : null
+  const saved = await store?.match(path).catch(() => undefined)
+  if (saved) return saved.blob()
+  const res = await fetch(path, { headers: { Authorization: `Bearer ${getToken() ?? ''}` } })
+  if (!res.ok) throw new Error(`photo ${res.status}`)
+  if (store) await store.put(path, res.clone()).catch(() => {})
+  return res.blob()
+}
+
 function load(id: string): Promise<string> {
   let url = cache.get(id)
   if (!url) {
-    url = fetch(`/api/photos/${id}`, { headers: { Authorization: `Bearer ${getToken() ?? ''}` } }).then(async (res) => {
-      if (!res.ok) throw new Error(`photo ${res.status}`)
-      return URL.createObjectURL(await res.blob())
-    })
+    url = loadBlob(id).then((blob) => URL.createObjectURL(blob))
     url.catch(() => cache.delete(id)) // let a later render try again
     cache.set(id, url)
   }

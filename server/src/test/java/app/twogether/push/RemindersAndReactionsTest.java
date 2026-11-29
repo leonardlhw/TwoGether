@@ -85,6 +85,10 @@ class RemindersAndReactionsTest {
             call("POST", "/api/items", alex, "{\"kind\":\"checkin\",\"data\":{\"type\":\"home\"}}");
             assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("🏠 Alex is home safe");
 
+            // The daily love check-in.
+            call("POST", "/api/items", alex, "{\"kind\":\"love_tap\",\"data\":{\"day\":\"2026-11-29\"}}");
+            assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("❤️ Alex sent you love today");
+
             // A moment, a make-up talk, a message in it, and Alex being ready to make up.
             call("POST", "/api/items", alex, "{\"kind\":\"moment\",\"data\":{\"photoId\":null,\"text\":\"Coffee time\",\"bg\":\"rose\",\"caption\":\"\"}}");
             assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("📸 Alex shared a moment");

@@ -1,3 +1,4 @@
+import { setCacheOwner } from './cache'
 import { t } from './i18n'
 import type { ISODate, Item, Space, SpaceState, Visibility } from './types'
 
@@ -18,6 +19,7 @@ function readToken(): string | null {
 }
 
 let token: string | null = readToken()
+setCacheOwner(token)
 
 export function getToken(): string | null {
   return token
@@ -25,6 +27,7 @@ export function getToken(): string | null {
 
 export function setToken(next: string | null): void {
   token = next
+  setCacheOwner(next) // another account (or signed out): never show the old saved data
   try {
     if (next) localStorage.setItem(TOKEN_KEY, next)
     else localStorage.removeItem(TOKEN_KEY)

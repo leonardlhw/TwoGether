@@ -20,6 +20,7 @@ import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
 import { RecapCard } from './RecapCard'
+import { LoveCheckIn } from './LoveCheckIn'
 import { MomentsBar } from '../moments/MomentsBar'
 import { CheckInCard } from './CheckInCard'
 import { latestMood, moodFor, MOODS, quickReplies } from './moods'
@@ -74,6 +75,7 @@ function TogetherCard({ space, today, goTo }: { space: Space; today: string; goT
         <button className="button" onClick={() => goTo('more')}>
           {t('Add the date')}
         </button>
+        <LoveCheckIn space={space} />
       </section>
     )
   }
@@ -96,6 +98,7 @@ function TogetherCard({ space, today, goTo }: { space: Space; today: string; goT
         <p className="hero-label">{days === 0 ? t('Day one together') : t('Our story starts soon')}</p>
       )}
       <p className="muted small">{t('since {date}', { date: formatLongDate(space.startDate) })}</p>
+      <LoveCheckIn space={space} />
     </section>
   )
 }

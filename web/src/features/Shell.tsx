@@ -147,6 +147,7 @@ export function Shell({ space }: { space: Space }) {
         )}
       </header>
 
+      {live !== 'live' && <div className="sync-bar" role="status" aria-label={t('Refreshing…')} />}
       <PullToRefresh />
       <main className="content">
         <LeaveBanner space={space} onTalk={() => setTab('makeup')} />

@@ -3,6 +3,7 @@ import { api, getToken, onAuthChange } from './api'
 import { getLang, onLangChange, type Lang } from './i18n'
 import { getLiveStatus, isOnline, isTyping, onLiveStatus, onPresence, onTopic, type LiveStatus } from './live'
 import type { Item, Space } from './types'
+import { readCache, writeCache } from './cache'
 
 export function useToken(): string | null {
   return useSyncExternalStore(onAuthChange, getToken)
@@ -32,9 +33,10 @@ interface Loaded<T> {
 /**
  * Loads data with `load`, and loads it again whenever the server announces a change to
  * `topic` (or after a reconnect). Keeps showing the last data while reloading.
+ * With a `cacheKey`, it starts from the copy saved on this phone, so screens appear instantly.
  */
-function useLiveData<T>(topic: string, load: () => Promise<T>): Loaded<T> {
-  const [data, setData] = useState<T | null>(null)
+function useLiveData<T>(topic: string, load: () => Promise<T>, cacheKey?: string): Loaded<T> {
+  const [data, setData] = useState<T | null>(() => (cacheKey ? readCache<T>(cacheKey) : null))
   const [error, setError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
   const loadRef = useRef(load)
@@ -51,22 +53,23 @@ function useLiveData<T>(topic: string, load: () => Promise<T>): Loaded<T> {
         if (cancelled) return
         setData(result)
         setError(null)
+        if (cacheKey) writeCache(cacheKey, result)
       },
       (e: Error) => !cancelled && setError(e.message),
     )
     return () => {
       cancelled = true
     }
-  }, [version, topic])
+  }, [version, topic, cacheKey])
 
   return { data, error, reload }
 }
 
 export function useSpace(): Loaded<Space> {
-  return useLiveData('space', api.space)
+  return useLiveData('space', api.space, 'space')
 }
 
 /** Items of one kind. With `latest`, only the newest ones, newest first. */
 export function useItems<T>(kind: string, latest?: number): Loaded<Item<T>[]> {
-  return useLiveData(kind, () => api.listItems<T>(kind, latest))
+  return useLiveData(kind, () => api.listItems<T>(kind, latest), `items.${kind}.${latest ?? 'all'}`)
 }

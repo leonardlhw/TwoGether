@@ -157,6 +157,9 @@ public class Notifier {
                         topic.isBlank() ? "准备好了就打开「亲亲和好」。" : topic,
                         "makeup")));
             }
+            case "love_tap" -> partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                    "❤️ " + name + " sent you love today", "Tap the heart to send some back 💕",
+                    "❤️ " + name + " 今天给你送了爱", "点爱心回送一份吧 💕", "love")));
             case "makeup_msg" -> {
                 String text = data.path("text").asString("");
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(

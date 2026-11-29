@@ -16,6 +16,7 @@ import { QUICK_ADD } from '../features/shopping/ShoppingScreen'
 import { CHECKIN_TEXTS } from '../features/us/CheckInCard'
 import { FEELINGS, NEEDS, PEACE, PROMPTS, RULES } from '../features/makeup/makeupLogic'
 import { ICONS } from './appIcon'
+import { AFFIRMATIONS } from '../features/us/loveLogic'
 
 /** Every file under src, except tests. */
 function sources(dir: string): string[] {
@@ -40,7 +41,7 @@ describe('Chinese translations', () => {
   })
 
   it('cover texts translated through a variable (categories and moods)', () => {
-    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), ...IDEAS.flatMap((i) => (i.unit ? [i.title, i.unit] : [i.title])), ...ACCENTS.map((a) => a.label), ...Object.values(BG_LABELS), ...PACKS.map((p) => p.label), ...WORD_STICKERS, ...THEME_LABELS, ...HABIT_IDEAS.flatMap((h) => [h.title, h.punishment, h.reward]), ...PET_LINES, ...WAKE_STEPS, ...QUICK_ADD, ...CHECKIN_TEXTS, ...FEELINGS, ...NEEDS, ...PEACE, ...RULES, ...PROMPTS.flatMap((p) => [p.label, p.text]), ...ICONS.map((i) => i.label), 'Rough', 'Low', 'Okay', 'Good', 'Great']
+    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), ...IDEAS.flatMap((i) => (i.unit ? [i.title, i.unit] : [i.title])), ...ACCENTS.map((a) => a.label), ...Object.values(BG_LABELS), ...PACKS.map((p) => p.label), ...WORD_STICKERS, ...THEME_LABELS, ...HABIT_IDEAS.flatMap((h) => [h.title, h.punishment, h.reward]), ...PET_LINES, ...WAKE_STEPS, ...QUICK_ADD, ...CHECKIN_TEXTS, ...FEELINGS, ...NEEDS, ...PEACE, ...RULES, ...PROMPTS.flatMap((p) => [p.label, p.text]), ...ICONS.map((i) => i.label), ...AFFIRMATIONS, 'Rough', 'Low', 'Okay', 'Good', 'Great']
     expect(dynamic.filter((k) => !(k in zh))).toEqual([])
   })
 })

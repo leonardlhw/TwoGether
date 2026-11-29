@@ -4317,3 +4317,36 @@ img.moment-avatar { object-fit: cover; object-position: center; }
   justify-self: center; padding: 4px 12px; border-radius: 99px; background: var(--danger); color: #fff;
   font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
 }
+
+/* Daily love check-in, inside the days-together card */
+.love-checkin {
+  display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 12px; padding: 12px 14px; text-align: left;
+  border-radius: 18px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid var(--border);
+  min-height: 60px;
+}
+.love-button {
+  flex: none; width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ff9bb3, var(--accent)); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: love-call 2s ease-in-out infinite; transition: transform 0.15s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.love-button:active { transform: scale(0.88); }
+.love-button.done { animation: none; background: radial-gradient(circle at 35% 30%, #ffd1dc, #ff8fb1); box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 25%, transparent); }
+.love-heart { font-size: 1.7rem; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.15)); }
+.love-button.done .love-heart { animation: heartbeat 1.6s ease-in-out infinite; }
+@keyframes love-call { 0%, 100% { transform: scale(1); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent); } 50% { transform: scale(1.07); box-shadow: 0 6px 26px color-mix(in srgb, var(--accent) 65%, transparent), 0 0 0 8px color-mix(in srgb, var(--accent) 12%, transparent); } }
+.love-text { display: grid; gap: 2px; min-width: 0; }
+.love-text p { margin: 0; }
+.love-count { font-size: 1rem; }
+.love-count strong { font-size: 1.35rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+.love-word { font-size: 0.88rem; font-weight: 600; color: var(--accent); animation: rise 0.4s ease backwards; }
+
+/* Showing saved data while reconnecting: a thin moving line under the header */
+.sync-bar {
+  position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 60px); z-index: 6; height: 3px; overflow: hidden; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.sync-bar::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 3px; background: var(--accent);
+  animation: sync-slide 1.2s ease-in-out infinite;
+}
+@keyframes sync-slide { from { left: -35%; } to { left: 100%; } }
