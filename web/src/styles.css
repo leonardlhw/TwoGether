@@ -3931,7 +3931,7 @@ button:not(:disabled):active {
 /* ───────────── Motion ───────────── */
 
 /* Effects layer: confetti and floating text (never blocks taps). */
-.fx-layer { position: fixed; inset: 0; z-index: 900; pointer-events: none; overflow: hidden; }
+.fx-layer { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
 .fx-confetti {
   position: absolute; left: var(--x); top: var(--y); font-size: var(--s); line-height: 1;
   animation: fx-confetti 1.35s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
@@ -4850,3 +4850,7 @@ body[style*='overflow: hidden'] main.content { overflow-y: hidden; }
 .field select { width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; color: var(--text); font: inherit; font-size: 16px; appearance: none; -webkit-appearance: none; }
 .field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .due-fields > .field:has(select) { grid-column: 1 / -1; }
+/* My moment: what my partner sent back (emoji reactions and replies). */
+.story-own { gap: 10px; }
+.story-responses { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.story-response { flex: none; max-width: 160px; padding: 4px 10px; font-size: 1.1rem; border-radius: 99px; background: #ffffff26; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: rise 0.3s ease backwards; }

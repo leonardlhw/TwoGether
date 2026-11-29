@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../lib/api'
 import { timeAgo } from '../../lib/dates'
+import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { haptic, popReaction } from '../../lib/motion'
 import { usePhotoUrl } from '../../lib/photos'
@@ -43,6 +44,9 @@ export function MomentViewer(props: {
   const photo = usePhotoUrl(m?.data.photoId)
   const duration = m?.data.photoId ? PHOTO_MS : TEXT_MS
   const typing = reply.length > 0
+  // Reactions and replies to this moment arrive as chat messages that quote it.
+  const chat = useItems<ChatData>('chat', 300)
+  const responses = (chat.data ?? []).filter((c) => c.data.replyTo?.id === m?.id && c.owner !== space.me && !c.data.unsent).reverse()
 
   // Text moments are ready at once; photos once loaded.
   useEffect(() => {
@@ -202,7 +206,16 @@ export function MomentViewer(props: {
         <div className="story-bottom">
           {mine ? (
             <div className="story-own">
-              <span>{seenByPartner ? `👀 ${t('Seen')}` : t('Not seen yet')}</span>
+              <span>{seenByPartner || responses.length ? `👀 ${t('Seen')}` : t('Not seen yet')}</span>
+              {responses.length > 0 && (
+                <span className="story-responses" aria-label={t('Reactions')}>
+                  {responses.slice(-4).map((r) => (
+                    <span key={r.id} className="story-response">
+                      {r.data.text}
+                    </span>
+                  ))}
+                </span>
+              )}
               <button onClick={remove} aria-label={t('Delete this moment?')}>
                 🗑
               </button>
