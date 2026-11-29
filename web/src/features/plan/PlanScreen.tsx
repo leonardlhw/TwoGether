@@ -8,13 +8,8 @@ import { freeTogether, type EventData } from '../../lib/freeTime'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { Item, Space } from '../../lib/types'
+import { Goals } from './Goals'
 
-interface GoalData {
-  title: string
-  target: number
-  current: number
-  unit: string
-}
 
 interface TodoData {
   text: string
@@ -39,7 +34,7 @@ export function PlanScreen({ space }: { space: Space }) {
           { value: 'timetable', label: t('Timetable') },
         ]}
       />
-      {section === 'goals' && <Goals />}
+      {section === 'goals' && <Goals space={space} />}
       {section === 'todos' && <Todos space={space} />}
       {section === 'timetable' && <Timetable space={space} />}
     </>
@@ -62,82 +57,6 @@ function whoOptions(space: Space) {
   ]
 }
 
-function Goals() {
-  const goals = useItems<GoalData>('goal')
-  const [title, setTitle] = useState('')
-  const [target, setTarget] = useState('')
-  const [unit, setUnit] = useState('')
-  const { busy, error, run } = useSubmit()
-
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    const data: GoalData = { title: title.trim(), target: Math.max(1, Number(target) || 1), current: 0, unit: unit.trim() }
-    if (await run(() => api.addItem('goal', data))) {
-      setTitle('')
-      setTarget('')
-      setUnit('')
-      goals.reload()
-    }
-  }
-
-  async function step(goal: Item<GoalData>, by: number) {
-    const current = Math.max(0, Math.min(goal.data.target, goal.data.current + by))
-    if (await run(() => api.updateItem(goal.id, { ...goal.data, current }))) goals.reload()
-  }
-
-  async function remove(goal: Item<GoalData>) {
-    if (window.confirm(t('Delete the goal "{name}"?', { name: goal.data.title }))) {
-      if (await run(() => api.removeItem(goal.id))) goals.reload()
-    }
-  }
-
-  return (
-    <>
-      {(goals.data ?? []).map((g) => {
-        const done = g.data.current >= g.data.target
-        return (
-          <article key={g.id} className={done ? 'card goal done' : 'card goal'}>
-            <div className="card-head">
-              <h2>{g.data.title}</h2>
-              <button className="icon-button" onClick={() => remove(g)} aria-label={t('Delete')}>
-                ×
-              </button>
-            </div>
-            <div className="bar big" aria-hidden>
-              <span style={{ width: `${(g.data.current / g.data.target) * 100}%` }} />
-            </div>
-            <div className="goal-row">
-              <p>
-                <strong>{g.data.current}</strong> / {g.data.target} {g.data.unit}
-                {done && <span className="tag good">{t('Done! 🎉')}</span>}
-              </p>
-              <div className="row">
-                <button className="button small" onClick={() => step(g, -1)} aria-label={t('One less')} disabled={g.data.current === 0}>
-                  −
-                </button>
-                <button className="button primary small" onClick={() => step(g, 1)} aria-label={t('One more')} disabled={done}>
-                  +1
-                </button>
-              </div>
-            </div>
-          </article>
-        )
-      })}
-      <form className="card form" onSubmit={add}>
-        <h2>{t('New goal')}</h2>
-        <Field label={t('Goal')} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={60} placeholder={t('Cook at home together')} />
-        <div className="two-col">
-          <Field label={t('Target')} value={target} onChange={(e) => setTarget(e.target.value)} inputMode="numeric" required placeholder="10" />
-          <Field label={t('Unit (optional)')} value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={20} placeholder={t('times')} />
-        </div>
-        {error && <p className="error">{error}</p>}
-        <button className="button primary" disabled={busy}>
-          {t('Add goal')}
-        </button>
-      </form>
-    </>
-  )
-}
 
 function Todos({ space }: { space: Space }) {
   const todos = useItems<TodoData>('todo')

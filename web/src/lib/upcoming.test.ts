@@ -82,3 +82,18 @@ describe('memories and pet ID', () => {
     expect(petIdNumber('3f2a91c0-1234-4abc-8def-000000000000')).toBe('TG-3F2A-91C0')
   })
 })
+
+import { isDone, pace, percent } from '../features/plan/goalLogic'
+
+describe('goals', () => {
+  it('works out progress and the weekly pace to hit a deadline', () => {
+    const g = { title: 'Trip', kind: 'money' as const, target: 3000, current: 1200, unit: '', deadline: '2027-01-24' }
+    expect(percent(g)).toBe(40)
+    expect(isDone(g)).toBe(false)
+    // 1800 left over 8 weeks (56 days) = 225 a week
+    expect(pace(g, '2026-11-29')).toEqual({ daysLeft: 56, perWeek: 225 })
+    expect(pace({ ...g, current: 3000 }, '2026-11-29')).toBeNull()
+    expect(pace({ ...g, deadline: null }, '2026-11-29')).toBeNull()
+    expect(pace(g, '2027-02-01')?.daysLeft).toBeLessThan(0)
+  })
+})

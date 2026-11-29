@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
+import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { daysBetween, formatDate, todayISO } from '../../lib/dates'
@@ -160,47 +161,17 @@ function SpinCard({ places, meals, onEaten }: { places: Item<PlaceData>[]; meals
 
 function PlacesCard({ places, meals, onChange }: { places: Item<PlaceData>[]; meals: Item<MealData>[]; onChange: () => void }) {
   const today = todayISO()
-  const [name, setName] = useState('')
-  const [cuisine, setCuisine] = useState('')
-  const [price, setPrice] = useState<'1' | '2' | '3'>('2')
-  const { busy, error, run } = useSubmit()
-
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    const data: PlaceData = { name: name.trim(), cuisine: cuisine.trim(), price: Number(price) as 1 | 2 | 3 }
-    if (await run(() => api.addItem('place', data))) {
-      setName('')
-      setCuisine('')
-      onChange()
-    }
-  }
-
-  async function remove(p: Item<PlaceData>) {
-    if (window.confirm(t('Remove {name} from our list?', { name: p.data.name }))) {
-      if (await run(() => api.removeItem(p.id))) onChange()
-    }
-  }
+  const [editing, setEditing] = useState<Item<PlaceData> | 'new' | null>(null)
+  const close = useCallback(() => setEditing(null), [])
 
   return (
     <section className="card">
-      <h2>{t('Our places and dishes')}</h2>
-      <form className="form inline-form" onSubmit={add}>
-        <Field label={t('Name')} value={name} onChange={(e) => setName(e.target.value)} required maxLength={50} placeholder={t('Nasi lemak at the corner')} />
-        <Field label={t('Type of food (optional)')} value={cuisine} onChange={(e) => setCuisine(e.target.value)} maxLength={30} placeholder={t('Malay, Japanese, home cooking…')} />
-        <Segmented
-          label={t('Price')}
-          value={price}
-          onChange={setPrice}
-          options={[
-            { value: '1', label: t('$ cheap') },
-            { value: '2', label: t('$$ mid') },
-            { value: '3', label: t('$$$ treat') },
-          ]}
-        />
-        <button className="button primary small" disabled={busy}>
-          {t('Add to our list')}
+      <div className="card-head">
+        <h2>{t('Our places and dishes')}</h2>
+        <button className="button small primary" onClick={() => setEditing('new')}>
+          {t('+ Add')}
         </button>
-      </form>
+      </div>
       {places.length === 0 ? (
         <p className="muted small">{t('No places yet.')}</p>
       ) : (
@@ -209,25 +180,82 @@ function PlacesCard({ places, meals, onChange }: { places: Item<PlaceData>[]; me
             const days = lastEaten(p.id, meals, today)
             return (
               <li key={p.id}>
-                <div>
-                  <p>
-                    {p.data.name} <span className="muted small">{PRICE[p.data.price]}</span>
-                  </p>
-                  <p className="muted small">
-                    {[p.data.cuisine, days === null ? t('not tried yet') : days === 0 ? t('eaten today') : t('eaten {n} days ago', { n: days })]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-                <button className="icon-button" onClick={() => remove(p)} aria-label={t('Delete')}>
-                  ×
+                <button className="row-button" onClick={() => setEditing(p)} aria-label={t('Edit {name}', { name: p.data.name })}>
+                  <div>
+                    <p>
+                      {p.data.name} <span className="muted small">{PRICE[p.data.price]}</span>
+                    </p>
+                    <p className="muted small">
+                      {[p.data.cuisine, days === null ? t('not tried yet') : days === 0 ? t('eaten today') : t('eaten {n} days ago', { n: days })]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <span className="chevron" aria-hidden>
+                    ✏️
+                  </span>
                 </button>
               </li>
             )
           })}
         </ul>
       )}
-      {error && <p className="error">{error}</p>}
+      {editing && (
+        <Sheet title={editing === 'new' ? t('Add a place') : t('Edit {name}', { name: editing.data.name })} onClose={close}>
+          <PlaceForm
+            place={editing === 'new' ? undefined : editing}
+            onDone={() => {
+              setEditing(null)
+              onChange()
+            }}
+          />
+        </Sheet>
+      )}
     </section>
+  )
+}
+
+function PlaceForm({ place, onDone }: { place?: Item<PlaceData>; onDone: () => void }) {
+  const [name, setName] = useState(place?.data.name ?? '')
+  const [cuisine, setCuisine] = useState(place?.data.cuisine ?? '')
+  const [price, setPrice] = useState<'1' | '2' | '3'>(String(place?.data.price ?? 2) as '1' | '2' | '3')
+  const { busy, error, run } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const data: PlaceData = { name: name.trim(), cuisine: cuisine.trim(), price: Number(price) as 1 | 2 | 3 }
+    if (await run(() => (place ? api.updateItem(place.id, data) : api.addItem('place', data)))) onDone()
+  }
+
+  async function remove() {
+    if (place && window.confirm(t('Remove {name} from our list?', { name: place.data.name }))) {
+      if (await run(() => api.removeItem(place.id))) onDone()
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={save}>
+      <Field label={t('Name')} value={name} onChange={(e) => setName(e.target.value)} required maxLength={50} placeholder={t('Nasi lemak at the corner')} autoFocus={!place} />
+      <Field label={t('Type of food (optional)')} value={cuisine} onChange={(e) => setCuisine(e.target.value)} maxLength={30} placeholder={t('Malay, Japanese, home cooking…')} />
+      <Segmented
+        label={t('Price')}
+        value={price}
+        onChange={setPrice}
+        options={[
+          { value: '1', label: t('$ cheap') },
+          { value: '2', label: t('$$ mid') },
+          { value: '3', label: t('$$$ treat') },
+        ]}
+      />
+      {error && <p className="error">{error}</p>}
+      <button className="button primary" disabled={busy}>
+        {busy ? t('Saving…') : place ? t('Save') : t('Add to our list')}
+      </button>
+      {place && (
+        <button type="button" className="button danger" onClick={remove} disabled={busy}>
+          {t('Delete')}
+        </button>
+      )}
+    </form>
   )
 }

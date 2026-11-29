@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { BG_LABELS } from '../features/more/AppearanceCard'
 import { CARE, SPECIES } from '../features/pets/pets'
+import { IDEAS } from '../features/plan/goalLogic'
+import { ACCENTS } from './theme'
 import { CATEGORIES, INCOME_CATEGORIES, SETTLE_UP } from './money'
 import { zh } from './zh'
 
@@ -28,7 +31,7 @@ describe('Chinese translations', () => {
   })
 
   it('cover texts translated through a variable (categories and moods)', () => {
-    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), 'Rough', 'Low', 'Okay', 'Good', 'Great']
+    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), ...IDEAS.flatMap((i) => (i.unit ? [i.title, i.unit] : [i.title])), ...ACCENTS.map((a) => a.label), ...Object.values(BG_LABELS), 'Rough', 'Low', 'Okay', 'Good', 'Great']
     expect(dynamic.filter((k) => !(k in zh))).toEqual([])
   })
 })
