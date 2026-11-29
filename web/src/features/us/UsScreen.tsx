@@ -24,6 +24,7 @@ import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
 import { RecapCard } from './RecapCard'
 import { StatusCard } from '../status/StatusCard'
+import { TimelineCard } from '../timeline/TimelineCard'
 import { MonthRecapBanner, monthName } from '../recap/MonthRecapScreen'
 import { previousMonth } from '../recap/monthLogic'
 import { TodayCard } from './TodayCard'
@@ -50,6 +51,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
       {partner && <StatusCard space={space} />}
       <TogetherCard space={space} today={today} goTo={goTo} />
       <TodayCard space={space} goTo={goTo} />
+      <TimelineCard space={space} goTo={goTo} />
       <MilestoneCelebration space={space} />
       <QuickAdd space={space} goTo={goTo} />
       <MonthRecapBanner goTo={goTo} />

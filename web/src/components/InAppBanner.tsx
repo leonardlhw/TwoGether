@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useItems } from '../lib/hooks'
-import { t } from '../lib/i18n'
+import { myPrefs, type PrefsData } from '../lib/prefs'
+import { SLOTS } from '../features/meals/mealLogic'
+import { getLang, t } from '../lib/i18n'
 import { playSound } from '../lib/sound'
 import type { Item, Space } from '../lib/types'
 import { preview, requestChatJump, type ChatData } from '../features/chat/ChatScreen'
@@ -38,12 +40,28 @@ function describe(kind: string, item: Item<Record<string, unknown>>, name: strin
       return { icon: '📸', title: name, body: t('shared a moment'), tab: 'us' }
     case 'makeup':
       return { icon: '🚨', title: name, body: t('wants to talk things through'), tab: 'makeup' }
+    // Everyday news (can be turned off in Settings → Notifications)
+    case 'meal_log': {
+      const slot = SLOTS.find((x) => x.id === d.slot) ?? SLOTS[4]
+      return { icon: slot.emoji, title: name, body: `${t(slot.label)}: ${s(d.text)}`, tab: 'food' }
+    }
+    case 'memory':
+      return d.recap ? null : { icon: '📸', title: name, body: t('added a memory: {title}', { title: s(d.title) }), tab: 'memories' }
+    case 'status':
+      return s(d.text) ? { icon: s(d.emoji) || '🙊', title: name, body: getLang() === 'zh' ? s(d.textZh) || s(d.text) : s(d.text), tab: 'us' } : { icon: '🙌', title: name, body: t('is free now'), tab: 'us' }
+    case 'todo':
+      return { icon: '📝', title: name, body: t('added a to-do: {text}', { text: s(d.text) }), tab: 'plan' }
+    case 'expense':
+      return d.split === 'personal' ? null : { icon: '💸', title: name, body: t('added spending: {note}', { note: s(d.note) || s(d.category) }), tab: 'money' }
+    case 'poop':
+      return d.endAt ? { icon: '💩', title: name, body: t('just pooped'), tab: 'body' } : null
     default:
       return null
   }
 }
 
-const KINDS = ['chat', 'nudge', 'love_tap', 'chore_done', 'checkin', 'moment', 'makeup']
+const KINDS = ['chat', 'nudge', 'love_tap', 'chore_done', 'checkin', 'moment', 'makeup', 'meal_log', 'memory', 'status', 'todo', 'expense', 'poop']
+const ACTIVITY = ['meal_log', 'memory', 'status', 'todo', 'expense', 'poop']
 
 /**
  * When my partner does something while I'm elsewhere in the app, a banner slides down from the
@@ -58,7 +76,15 @@ export function InAppBanner({ space, tab, goTo }: { space: Space; tab: Tab; goTo
     checkin: useItems<Record<string, unknown>>('checkin', 5),
     moment: useItems<Record<string, unknown>>('moment', 5),
     makeup: useItems<Record<string, unknown>>('makeup', 5),
+    meal_log: useItems<Record<string, unknown>>('meal_log', 5),
+    memory: useItems<Record<string, unknown>>('memory', 5),
+    status: useItems<Record<string, unknown>>('status', 5),
+    todo: useItems<Record<string, unknown>>('todo', 5),
+    expense: useItems<Record<string, unknown>>('expense', 5),
+    poop: useItems<Record<string, unknown>>('poop', 5),
   }
+  const prefs = useItems<PrefsData>('prefs')
+  const activityOn = myPrefs(prefs.data, space.me)?.data.partnerActivity !== false
   const seen = useRef<Set<string> | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [drag, setDrag] = useState(0)
@@ -79,7 +105,7 @@ export function InAppBanner({ space, tab, goTo }: { space: Space; tab: Tab; goTo
     const fresh = all.filter((x) => !seen.current!.has(x.item.id))
     fresh.forEach((x) => seen.current!.add(x.item.id))
     const mine = (x: { item: Item<Record<string, unknown>> }) => x.item.owner === space.me && !x.item.data.bot
-    const news = fresh.filter((x) => !mine(x))
+    const news = fresh.filter((x) => !mine(x) && (activityOn || !ACTIVITY.includes(x.kind)))
     if (!news.length || document.visibilityState !== 'visible') return
     const latest = news[news.length - 1]
     if (latest.kind === 'chat' && tab === 'chat') return // already looking at it

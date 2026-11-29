@@ -134,7 +134,7 @@ class RemindersAndReactionsTest {
                 String title = n.get("title").asString();
                 if (!title.startsWith("🎁")) titles.add(title); // the monthly recap, if this runs on the 1st to 3rd
             }
-            assertThat(titles).containsExactlyInAnyOrder("💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema");
+            assertThat(titles).containsExactlyInAnyOrder("📝 Alex added a to-do for us", "💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema");
 
             // Monthly bills: one due on the 1st is added once, however often it's checked;
             // one due tomorrow reminds its owner (Sam, who lives on UTC).
@@ -164,6 +164,22 @@ class RemindersAndReactionsTest {
             }
             String monthName = thisMonth.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
             assertThat(recaps).containsExactly("🎁 Our " + monthName + " together is ready");
+
+            // Everyday news about Alex reaches Sam: a meal, a finished poop.
+            call("POST", "/api/items", alex, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-11-29\",\"slot\":\"lunch\",\"text\":\"Laksa\",\"who\":\"" + alexId + "\",\"place\":\"Kopitiam\",\"photoId\":null,\"rating\":3}}");
+            JsonNode meal = next(inbox, phone, auth);
+            assertThat(meal.get("title").asString()).isEqualTo("🍱 Alex had lunch");
+            assertThat(meal.get("body").asString()).isEqualTo("Laksa 📍 Kopitiam");
+            String poopId = call("POST", "/api/items", alex, "{\"kind\":\"poop\",\"data\":{\"startAt\":\"2026-11-29T10:00:00Z\",\"endAt\":null}}").get("id").asString();
+            assertThat(nextOrNull(inbox, phone, auth)).isNull(); // only when done
+            call("PUT", "/api/items/" + poopId, alex, "{\"data\":{\"startAt\":\"2026-11-29T10:00:00Z\",\"endAt\":\"2026-11-29T10:06:00Z\"}}");
+            JsonNode poop = next(inbox, phone, auth);
+            assertThat(poop.get("title").asString()).isEqualTo("💩 Alex just pooped");
+            assertThat(poop.get("body").asString()).isEqualTo("Took 6 min ✨");
+            // Sam turns these off: no more meal news.
+            call("POST", "/api/items", sam, "{\"kind\":\"prefs\",\"visibility\":\"private\",\"data\":{\"tz\":\"UTC\",\"partnerActivity\":false}}");
+            call("POST", "/api/items", alex, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-11-29\",\"slot\":\"dinner\",\"text\":\"Rice\",\"who\":\"both\",\"place\":\"\",\"photoId\":null,\"rating\":0}}");
+            assertThat(nextOrNull(inbox, phone, auth)).isNull();
         } finally {
             pushService.stop(0);
         }

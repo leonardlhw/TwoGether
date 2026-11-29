@@ -15,6 +15,8 @@ export interface PrefsData {
   appIcon?: { id: string; photoId?: string | null }
   /** The "drink water" reminder I send my partner: a default ('d0'…) or one of my own messages. */
   waterMsg?: string
+  /** Notifications about my partner's everyday updates (meals, poops, water…); on unless I turn it off. */
+  partnerActivity?: boolean
   /** Reminder messages I wrote myself. */
   waterCustom?: string[]
 }

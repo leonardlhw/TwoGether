@@ -186,6 +186,51 @@ public class Notifier {
                         "🧽 " + name + " did " + title + " (+" + points + ")", "Your turn to catch up? 😏",
                         "🧽 " + name + " 完成了 " + title + "（+" + points + "）", "轮到你追分了吗？😏", "chores")));
             }
+            case "meal_log" -> {
+                String slot = data.path("slot").asString("snack");
+                String text = data.path("text").asString("");
+                String place = data.path("place").asString("");
+                boolean together = "both".equals(data.path("who").asString(""));
+                String[] meal = MEALS.getOrDefault(slot, MEALS.get("snack"));
+                String where = place.isBlank() ? "" : " 📍 " + place;
+                activity(from, new PushService.Message(
+                        meal[0] + " " + name + (together ? " logged our " : " had ") + meal[1],
+                        text + where,
+                        meal[0] + " " + name + (together ? " 记录了我们的" : " 吃了") + meal[2],
+                        text + where, "meal"));
+            }
+            case "poop" -> {
+                if (!data.path("endAt").isNull() && !data.path("endAt").asString("").isBlank()) {
+                    activity(from, poopDone(name, data));
+                }
+            }
+            case "water" -> waterGoal(item, from, name);
+            case "expense" -> {
+                if ("personal".equals(data.path("split").asString("")) || "Settle up".equals(data.path("category").asString(""))) {
+                    return;
+                }
+                String amount = money(data.path("amount").asLong(0));
+                String note = data.path("note").asString("");
+                String category = data.path("category").asString("");
+                activity(from, new PushService.Message(
+                        "💸 " + name + " added " + amount, (note.isBlank() ? category : note + " · " + category),
+                        "💸 " + name + " 记了一笔 " + amount, (note.isBlank() ? category : note + " · " + category), "money"));
+            }
+            case "memory" -> {
+                String title = data.path("title").asString("");
+                if (!data.path("recap").asString("").isBlank()) {
+                    return; // a saved monthly recap, not news
+                }
+                activity(from, new PushService.Message("📸 " + name + " added a memory", title, "📸 " + name + " 添加了一段回忆", title, "memory"));
+            }
+            case "todo" -> {
+                String assignee = data.path("assignee").asString("both");
+                if (assignee.equals(from.id().toString())) {
+                    return; // their own to-do
+                }
+                String text = data.path("text").asString("");
+                activity(from, new PushService.Message("📝 " + name + " added a to-do for us", text, "📝 " + name + " 添加了一个待办", text, "todo"));
+            }
             case "sleep" -> partners(from).forEach(id -> push.notify(id, new PushService.Message(
                     "🌙 " + name + " is going to sleep", "Good night 💤", "🌙 " + name + " 要睡觉了", "晚安 💤", "sleep")));
             case "bucket" -> {
@@ -213,7 +258,120 @@ public class Notifier {
             makeupUpdated(before, after, by);
         } else if ("chat".equals(after.kind()) && !after.ownerId().equals(by)) {
             chatReacted(before, after, by);
+        } else {
+            activityUpdated(before, after, by);
         }
+    }
+
+    /** Finished a poop, woke up, ticked off a to-do: tell the partner (unless they muted it). */
+    private void activityUpdated(Item before, Item after, UUID by) {
+        Member who = members.findById(by).orElse(null);
+        if (who == null) {
+            return;
+        }
+        JsonNode old = json.readTree(before.data());
+        JsonNode now = json.readTree(after.data());
+        String name = who.shortName();
+        switch (after.kind()) {
+            case "poop" -> {
+                if (blank(old, "endAt") && !blank(now, "endAt")) {
+                    activity(who, poopDone(name, now));
+                }
+            }
+            case "sleep" -> {
+                if (blank(old, "end") && !blank(now, "end")) {
+                    String hours = hoursBetween(now.path("start").asString(""), now.path("end").asString(""));
+                    activity(who, new PushService.Message("☀️ " + name + " is awake", hours.isBlank() ? "Good morning! 🌤️" : "Slept " + hours + " · Good morning! 🌤️",
+                            "☀️ " + name + " 起床了", hours.isBlank() ? "早安！🌤️" : "睡了 " + hours + " · 早安！🌤️", "sleep"));
+                }
+            }
+            case "todo" -> {
+                if (!old.path("done").asBoolean(false) && now.path("done").asBoolean(false)) {
+                    String text = now.path("text").asString("");
+                    activity(who, new PushService.Message("✅ " + name + " finished a to-do", text, "✅ " + name + " 完成了一个待办", text, "todo"));
+                }
+            }
+            default -> {
+                // nothing to tell
+            }
+        }
+    }
+
+    private static boolean blank(JsonNode data, String field) {
+        return data.path(field).isNull() || data.path(field).asString("").isBlank();
+    }
+
+    private static final java.util.Map<String, String[]> MEALS = java.util.Map.of(
+            "breakfast", new String[] {"🍳", "breakfast", "早餐"},
+            "lunch", new String[] {"🍱", "lunch", "午餐"},
+            "dinner", new String[] {"🍲", "dinner", "晚餐"},
+            "supper", new String[] {"🌙", "supper", "宵夜"},
+            "snack", new String[] {"🧋", "a snack", "零食"});
+
+    private PushService.Message poopDone(String name, JsonNode data) {
+        String took = minutesBetween(data.path("startAt").asString(""), data.path("endAt").asString(""));
+        return new PushService.Message("💩 " + name + " just pooped", took.isBlank() ? "All done ✨" : "Took " + took + " ✨",
+                "💩 " + name + " 刚便便完", took.isBlank() ? "搞定 ✨" : "用了 " + took + " ✨", "body");
+    }
+
+    private static String minutesBetween(String from, String to) {
+        try {
+            long s = java.time.Duration.between(java.time.Instant.parse(from), java.time.Instant.parse(to)).toSeconds();
+            return s <= 0 ? "" : s < 60 ? s + " s" : (s / 60) + " min";
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    private static String hoursBetween(String from, String to) {
+        try {
+            long m = java.time.Duration.between(java.time.Instant.parse(from), java.time.Instant.parse(to)).toMinutes();
+            return m <= 0 ? "" : (m / 60) + " h " + (m % 60) + " m";
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /** "RM 12.50", in our budget's currency. */
+    private String money(long cents) {
+        String currency = items.allOfKind("budget").stream()
+                .map(b -> json.readTree(b.data()).path("currency").asString(""))
+                .filter(c -> !c.isBlank())
+                .findFirst()
+                .orElse("RM");
+        return currency + " " + String.format("%,.2f", cents / 100.0);
+    }
+
+    /** Hit today's water goal with this drink: tell the partner, once a day. */
+    private void waterGoal(Item drink, Member from, String name) {
+        java.time.ZoneId zone = Reminders.zoneOf(items.allOfKind("prefs").stream()
+                .filter(p -> p.ownerId().equals(from.id())).findFirst().map(p -> json.readTree(p.data())).orElse(null));
+        java.time.LocalDate today = drink.createdAt().toInstant().atZone(zone).toLocalDate();
+        int goal = items.allOfKind("body_goal").stream()
+                .filter(g -> g.ownerId().equals(from.id()))
+                .map(g -> json.readTree(g.data()).path("waterMl").asInt(2000))
+                .findFirst().orElse(2000);
+        int total = items.allOfKind("water").stream()
+                .filter(w -> w.ownerId().equals(from.id()) && w.createdAt().toInstant().atZone(zone).toLocalDate().equals(today))
+                .mapToInt(w -> json.readTree(w.data()).path("ml").asInt(0))
+                .sum();
+        int before = total - json.readTree(drink.data()).path("ml").asInt(0);
+        if (before < goal && total >= goal) {
+            String litres = String.format("%.1f L", total / 1000.0);
+            activity(from, new PushService.Message("💧 " + name + " hit today's water goal", litres + " 🎉 Proud of you!",
+                    "💧 " + name + " 今天喝够水了", litres + " 🎉 真棒！", "body"));
+        }
+    }
+
+    /** Everyday news about my partner (meals, poops, water…). Each of us can turn these off in Settings. */
+    private void activity(Member from, PushService.Message message) {
+        java.util.Set<UUID> muted = new java.util.HashSet<>();
+        for (Item p : items.allOfKind("prefs")) {
+            if (!json.readTree(p.data()).path("partnerActivity").asBoolean(true)) {
+                muted.add(p.ownerId());
+            }
+        }
+        partners(from).filter(id -> !muted.contains(id)).forEach(id -> push.notify(id, message));
     }
 
     private void makeupUpdated(Item before, Item after, UUID by) {

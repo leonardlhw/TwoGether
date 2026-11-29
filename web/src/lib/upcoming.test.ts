@@ -504,3 +504,37 @@ describe('my status', () => {
     expect(currentStatus([...list, s('3', 'a', '2026-11-29T09:10:00Z', '', null)], 'a', at('2026-11-29T09:30:00Z'))).toBeNull()
   })
 })
+
+import { timeline } from '../features/timeline/timelineLogic'
+import { todayISO as dayOf } from './dates'
+
+describe('today timeline', () => {
+  const it_ = <T,>(id: string, owner: string, createdAt: string, data: T, updatedAt = createdAt) => ({ id, kind: 'x', owner, visibility: 'shared' as const, createdAt, updatedAt, data })
+  const none = { meals: [], poops: [], water: [], sleeps: [], moods: [], statuses: [], moments: [], todos: [], choreDones: [], expenses: [], memories: [], checkins: [], loveTaps: [], waterGoal: () => 500, money: (c: number) => `RM ${(c / 100).toFixed(2)}` }
+  const day = dayOf(new Date())
+  const at = (h: number, m = 0) => new Date(new Date(`${day}T00:00:00`).getTime() + (h * 60 + m) * 60_000).toISOString()
+
+  it('lists what each of us did today, in order, with shared meals for both', () => {
+    const events = timeline(
+      {
+        ...none,
+        meals: [it_('m', 'a', at(12, 30), { date: day, slot: 'lunch' as const, text: 'Laksa', who: 'both', place: '', photoId: null, rating: 0 as const })],
+        poops: [it_('p', 'b', at(9), { startAt: at(9), endAt: at(9, 6) })],
+        water: [it_('w1', 'b', at(10), { ml: 250 }), it_('w2', 'b', at(11), { ml: 250 })],
+        sleeps: [it_('s', 'b', at(0, 30), { start: at(0, 30), end: at(7, 45) })],
+      },
+      ['a', 'b'],
+      day,
+    )
+    expect(events.map((e) => `${e.who} ${e.text}`)).toEqual([
+      'b Went to sleep',
+      'b Woke up (slept 7 h 15 min)',
+      'b Pooped (6 min)',
+      'b Drank 250 ml (0.3 L today)',
+      'b Water goal reached! 0.5 L',
+      'a Lunch: Laksa · 💕',
+      'b Lunch: Laksa · 💕',
+    ])
+    expect(timeline({ ...none, poops: [it_('p', 'b', at(9), { startAt: at(9), endAt: null })] }, ['a'], day)).toEqual([])
+  })
+})

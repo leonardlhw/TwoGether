@@ -4761,3 +4761,29 @@ body[style*='overflow: hidden'] main.content { overflow-y: hidden; }
 .chat-bar { top: 0 !important; }
 .search-box { top: 0; }
 .talk-dock { bottom: 8px; }
+
+/* Timeline (Us) */
+.timeline-card { display: grid; gap: 10px; }
+.timeline-card .card-head { margin: 0; }
+.timeline-day { display: flex; align-items: center; gap: 2px; color: var(--muted); }
+.timeline-day .icon-button { width: 30px; height: 30px; font-size: 1.2rem; }
+.timeline-day .icon-button:disabled { opacity: 0.3; }
+.timeline-day .small { min-width: 64px; text-align: center; font-weight: 600; }
+.timeline { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: 2px; }
+/* The vertical line, through the middle of the dots. */
+.timeline::before { content: ''; position: absolute; left: 76px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: linear-gradient(var(--accent), var(--border)); opacity: 0.5; }
+.timeline li { display: grid; grid-template-columns: 58px 38px minmax(0, 1fr); align-items: center; gap: 0 4px; min-height: 40px; animation: rise 0.3s ease backwards; }
+.timeline-time { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; padding-right: 2px; white-space: nowrap; }
+.timeline-dot { position: relative; z-index: 1; justify-self: center; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 1rem; background: var(--accent-soft); border: 2px solid var(--surface); }
+.timeline.both .timeline-dot.mine { background: color-mix(in srgb, #3c8ce6 18%, var(--surface)); }
+.timeline-dot.now { width: 12px; height: 12px; background: var(--accent); border: 3px solid var(--accent-soft); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); animation: now-pulse 2s ease-in-out infinite; }
+@keyframes now-pulse { 50% { box-shadow: 0 0 0 8px transparent; } }
+.timeline-now { min-height: 22px !important; }
+.timeline-now .timeline-time { color: var(--accent); font-weight: 700; }
+.timeline-text { display: grid; gap: 1px; text-align: left; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; min-width: 0; }
+.timeline-text:active { background: var(--surface-2); }
+.timeline-who { font-size: 0.75rem; color: var(--accent); }
+.timeline-who.mine { color: #3c8ce6; }
+.timeline-more { justify-self: center; }
+.timeline-empty { margin: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .timeline li, .timeline-dot.now { animation: none; } }

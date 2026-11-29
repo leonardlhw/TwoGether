@@ -117,6 +117,7 @@ export function NotificationsCard({ me }: { me: string }) {
         <>
           <p className="small">✅ {t('Notifications are on for this phone.')}</p>
           <WaterReminderToggle me={me} />
+          <PartnerActivityToggle me={me} />
           <div className="row">
             <button className="button" onClick={test} disabled={busy}>
               {t('Send a test')}
@@ -152,6 +153,28 @@ function WaterReminderToggle({ me }: { me: string }) {
         }
       />
       <span className="field-hint">{t('Around 3 pm, if you are under half your water goal.')}</span>
+    </div>
+  )
+}
+
+function PartnerActivityToggle({ me }: { me: string }) {
+  const prefs = useItems<PrefsData>('prefs')
+  const item = myPrefs(prefs.data, me)
+  const on = item?.data.partnerActivity !== false
+  return (
+    <div className="field">
+      <span className="field-label">🔔 {t('My partner’s updates')}</span>
+      <Segmented
+        label={t('My partner’s updates')}
+        value={on ? 'on' : 'off'}
+        options={[{ value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
+        onChange={(v) =>
+          savePrefs(item, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...item?.data, partnerActivity: v === 'on' })
+            .then(prefs.reload)
+            .catch(() => {})
+        }
+      />
+      <span className="field-hint">{t('Meals, poops, water goal, waking up, to-dos, spending and memories.')}</span>
     </div>
   )
 }
