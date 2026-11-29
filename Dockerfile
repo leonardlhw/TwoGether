@@ -21,7 +21,7 @@ RUN ./mvnw -B -q -DskipTests package
 # 3. Run it.
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --uid 10001 twogether
+RUN useradd --system --uid 10001 twogether && mkdir /app/data && chown twogether /app/data
 COPY --from=server /server/target/twogether-server-*.jar app.jar
 USER twogether
 EXPOSE 8080
