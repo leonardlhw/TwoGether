@@ -97,3 +97,27 @@ describe('goals', () => {
     expect(pace(g, '2027-02-01')?.daysLeft).toBeLessThan(0)
   })
 })
+
+import { stepCorners, todaysMoodLines } from '../features/us/moodTimelineLogic'
+
+describe("today's mood timeline", () => {
+  const at = (h: number, m: number, owner: string, level: 1 | 2 | 3 | 4 | 5, day = 29) => ({
+    id: `${owner}${h}${m}`, kind: 'mood', owner, visibility: 'shared' as const, updatedAt: '',
+    createdAt: new Date(2026, 10, day, h, m).toISOString(), data: { level },
+  })
+
+  it("keeps only today's check-ins per person, in time order, from 6 am at the latest", () => {
+    const moods = [at(14, 30, 'a', 4), at(8, 15, 'a', 2), at(9, 0, 'b', 3), at(22, 0, 'a', 5, 28)]
+    const { lines, from, to, now } = todaysMoodLines(moods, ['a', 'b'], new Date(2026, 10, 29, 16, 0))
+    expect(lines.map((l) => l.points.map((p) => [p.minute, p.level]))).toEqual([[[495, 2], [870, 4]], [[540, 3]]])
+    expect([from, to, now]).toEqual([360, 1020, 960])
+    const early = todaysMoodLines([at(5, 40, 'a', 3)], ['a'], new Date(2026, 10, 29, 7, 0))
+    expect([early.from, early.to]).toEqual([300, 660]) // at least 6 hours shown
+  })
+
+  it('holds each mood until the next check-in, then until now', () => {
+    const { lines } = todaysMoodLines([at(8, 0, 'a', 2), at(12, 0, 'a', 4)], ['a'], new Date(2026, 10, 29, 15, 0))
+    expect(stepCorners(lines[0].points, 900)).toEqual([[480, 2], [720, 2], [720, 4], [900, 4]])
+    expect(stepCorners([], 900)).toEqual([])
+  })
+})

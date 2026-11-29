@@ -12,6 +12,7 @@ import { unopenedLetters, type LetterData } from '../letters/LettersScreen'
 import { MemoryCard, onThisDay, yearsAgo, type MemoryData } from '../memories/MemoriesScreen'
 import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
+import { MoodTimeline } from './MoodTimeline'
 import { latestMood, moodFor, MOODS, quickReplies } from './moods'
 import { t } from '../../lib/i18n'
 
@@ -19,7 +20,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const today = todayISO()
   const me = space.members.find((m) => m.id === space.me)!
   const partner = space.members.find((m) => m.id !== space.me) ?? null
-  const moods = useItems<MoodData>('mood', 30)
+  const moods = useItems<MoodData>('mood', 60)
   const nudges = useItems<NudgeData>('nudge', 10)
   const meals = useItems<MealData>('meal', 5)
   const tonight = meals.data?.find((m) => m.data.date === today) ?? null
@@ -353,13 +354,13 @@ function UpcomingCard({ space, today }: { space: Space; today: string }) {
 
 function MoodHistory({ space, moods }: { space: Space; moods: Item<MoodData>[] | null }) {
   const [all, setAll] = useState(false)
-  if (!moods || moods.length === 0) return null
-  const list = all ? moods : moods.slice(0, 6)
+  const list = all ? (moods ?? []) : (moods ?? []).slice(0, 6)
   const name = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? '?'))
 
   return (
     <section className="card">
       <h2>{t('Mood history')}</h2>
+      <MoodTimeline moods={moods} space={space} />
       <ul className="list mood-history">
         {list.map((mood) => {
           const m = moodFor(mood.data.level)
@@ -380,7 +381,7 @@ function MoodHistory({ space, moods }: { space: Space; moods: Item<MoodData>[] |
           )
         })}
       </ul>
-      {moods.length > 6 && (
+      {(moods?.length ?? 0) > 6 && (
         <button className="button small" onClick={() => setAll((v) => !v)}>
           {all ? t('Show less') : t('Show more')}
         </button>

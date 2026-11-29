@@ -422,4 +422,8 @@ export const zh: Record<string, string> = {
   "Every {day}": "每周{day}",
   "Until (optional)": "直到（可选）",
   "Leave empty to repeat every week.": "留空就每周都重复。",
+  "No check-ins yet today.": "今天还没有打卡。",
+  "Today's moods for both of us, by time of day": "我们俩今天每个时段的心情",
+  "now": "现在",
+  "Check in to start today’s line": "打卡后开始今天的心情线",
 }
