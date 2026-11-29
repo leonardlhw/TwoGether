@@ -8,7 +8,12 @@ export type SpaceState = 'NEW' | 'WAITING_FOR_PARTNER' | 'FULL'
 
 export interface Member {
   id: string
+  /** The short name shown in most places (my display name, or my first name). */
   displayName: string
+  /** My full name, for when it matters: emergencies, leaving our space, my profile. */
+  fullName?: string
+  /** The display name I chose, if any (null: first name is used). */
+  nickname?: string | null
   birthday: ISODate | null
 }
 
@@ -57,4 +62,9 @@ export interface NudgeData {
 export interface CountdownData {
   title: string
   date: ISODate
+}
+
+/** Someone's full name (older saved data may not have it yet). */
+export function fullNameOf(m: Member | undefined | null): string {
+  return m?.fullName || m?.displayName || ''
 }

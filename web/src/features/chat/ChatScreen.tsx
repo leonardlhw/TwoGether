@@ -146,7 +146,7 @@ function PartnerBusyHint({ space }: { space: Space }) {
   if (!partner || !busy) return null
   return (
     <p className="busy-hint small">
-      🤫 {t('{name} is busy', { name: partner.displayName.trim().split(/\s+/)[0] })}: <StatusLine status={busy} />
+      🤫 {t('{name} is busy', { name: partner.displayName })}: <StatusLine status={busy} />
     </p>
   )
 }

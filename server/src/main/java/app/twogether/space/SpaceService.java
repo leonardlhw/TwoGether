@@ -23,7 +23,8 @@ public class SpaceService {
     /** What the sign-in screen should offer: set up, join with a code, or sign in. */
     public enum State { NEW, WAITING_FOR_PARTNER, FULL }
 
-    public record MemberView(UUID id, String displayName, LocalDate birthday) {}
+    /** `displayName` is the short name shown in most places; `fullName` is for when it matters. */
+    public record MemberView(UUID id, String displayName, String fullName, String nickname, LocalDate birthday) {}
 
     /** `leaveRequest`: someone asked to leave and is waiting for the other to approve, or null. */
     public record SpaceView(String name, LocalDate startDate, String inviteCode, List<MemberView> members, UUID me,
@@ -99,7 +100,7 @@ public class SpaceService {
     public SpaceView view(UUID me) {
         OurSpace space = spaces.find().orElseThrow(() -> ApiException.notFound("Our space does not exist yet."));
         List<MemberView> people = members.findAll().stream()
-                .map(m -> new MemberView(m.id(), m.displayName(), m.birthday()))
+                .map(m -> new MemberView(m.id(), m.shortName(), m.displayName(), m.nickname(), m.birthday()))
                 .toList();
         // My own sign-in name only; my partner's is never sent to me.
         String myUsername = members.findById(me).map(Member::username).orElse(null);
@@ -115,11 +116,14 @@ public class SpaceService {
     }
 
     @Transactional
-    public void updateProfile(UUID me, String displayName, LocalDate birthday) {
-        if (displayName == null || displayName.isBlank()) {
+    public void updateProfile(UUID me, String fullName, String nickname, LocalDate birthday) {
+        if (fullName == null || fullName.isBlank()) {
             throw ApiException.badRequest("Your name cannot be empty.");
         }
-        members.updateProfile(me, displayName.trim(), birthday);
+        members.updateProfile(me, fullName.trim(), birthday);
+        if (nickname != null) {
+            members.updateNickname(me, nickname.isBlank() ? null : nickname.trim());
+        }
     }
 
     /**

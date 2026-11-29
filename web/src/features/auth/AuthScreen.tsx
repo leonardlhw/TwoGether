@@ -80,7 +80,7 @@ function SetUpForm() {
     <form className="card form" onSubmit={submit}>
       <h2>{t('Set up our space')}</h2>
       <p className="muted">{t("You'll get an invite code for your partner. Only the two of you can ever join.")}</p>
-      <Field label={t('Your name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} autoComplete="given-name" />
+      <Field label={t('Full name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} autoComplete="name" hint={t('You can add a short display name later in Settings.')} />
       <Field label={t('Username')} value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" autoCapitalize="none" hint={t('3 to 40 letters, numbers, dots, dashes or underscores')} />
       <Field label={t('Password')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} maxLength={100} autoComplete="new-password" hint={t('At least 8 characters')} />
       <Field label={t('The day we got together')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} hint={t('Optional. Used for the days-together counter and anniversaries.')} />
@@ -109,7 +109,7 @@ function JoinForm() {
       <h2>{t('Join your partner')}</h2>
       <p className="muted">{t('Enter the invite code your partner sent you.')}</p>
       <Field label={t('Invite code')} value={inviteCode} onChange={(e) => setInviteCode(e.target.value.toUpperCase())} required maxLength={20} autoCapitalize="characters" autoComplete="off" placeholder="ABCD-2345" className="code-input" />
-      <Field label={t('Your name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} autoComplete="given-name" />
+      <Field label={t('Full name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} autoComplete="name" hint={t('You can add a short display name later in Settings.')} />
       <Field label={t('Username')} value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} autoComplete="username" autoCapitalize="none" />
       <Field label={t('Password')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} maxLength={100} autoComplete="new-password" hint={t('At least 8 characters')} />
       {error && <p className="error" role="alert">{error}</p>}

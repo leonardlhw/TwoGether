@@ -40,7 +40,9 @@ public class Notifier {
             return;
         }
         JsonNode data = json.readTree(item.data());
-        String name = from.displayName();
+        // Day to day we use the short display name; in an emergency (kiss & make up), the full name.
+        boolean serious = item.kind().startsWith("makeup");
+        String name = serious ? from.displayName() : from.shortName();
         switch (item.kind()) {
             case "mood" -> {
                 int level = data.path("level").asInt(3);
@@ -255,8 +257,8 @@ public class Notifier {
         String quote = text.isBlank() ? "your message" : "\u201c" + shorten(text) + "\u201d";
         String quoteZh = text.isBlank() ? "你的消息" : "\u201c" + shorten(text) + "\u201d";
         push.notify(after.ownerId(), new PushService.Message(
-                who.displayName() + " reacted " + emoji, "to " + quote,
-                who.displayName() + " 回应了 " + emoji, quoteZh, "chat"));
+                who.shortName() + " reacted " + emoji, "to " + quote,
+                who.shortName() + " 回应了 " + emoji, quoteZh, "chat"));
     }
 
     /** The habit's data if this newest coin just made it reach its limit, else null. */
@@ -300,7 +302,7 @@ public class Notifier {
     }
 
     private String nameOf(String memberId) {
-        return members.findAll().stream().filter(m -> m.id().toString().equals(memberId)).map(Member::displayName).findFirst().orElse("");
+        return members.findAll().stream().filter(m -> m.id().toString().equals(memberId)).map(Member::shortName).findFirst().orElse("");
     }
 
     private Stream<UUID> partners(Member from) {

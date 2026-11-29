@@ -1242,4 +1242,9 @@ export const zh: Record<string, string> = {
   "⏰ {name}, a reminder: “{todo}” ({due})": "⏰ {name}，提醒你一下：“{todo}”（{due}）",
   "⏰ {name}, a reminder: “{todo}”": "⏰ {name}，提醒你一下：“{todo}”",
   "Remind {name}": "提醒 {name}",
+  "Full name": "全名",
+  "Used when it matters: Kiss & make up (emergency) and leaving our space.": "重要场合使用：亲亲和好（紧急）和离开我们的空间。",
+  "Display name": "显示名称",
+  "Short name shown everywhere else: chat, Us, notifications. Leave empty to use “{name}”.": "其他地方都显示这个短名字：聊天、我们、通知。留空则使用“{name}”。",
+  "You can add a short display name later in Settings.": "之后可以在设置里加一个简短的显示名称。",
 }

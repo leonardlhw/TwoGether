@@ -171,9 +171,32 @@ class TwoPartnersFlowTest {
         assertThat(afterLeave.body().get("members").size()).isEqualTo(1);
         assertThat(afterLeave.body().get("inviteCode").asString()).hasSize(8).isNotEqualTo(code);
 
+        // Full name and a short display name: the short one is shown, the full one kept for when it matters.
+        assertThat(call("PUT", "/api/me", alex, """
+                {"fullName":"Alex Tan Wei Ming","nickname":"Lexie","birthday":null}""").status()).isEqualTo(200);
+        JsonNode me = memberNamed(call("GET", "/api/space", alex, null).body(), "Alex Tan Wei Ming");
+        assertThat(me.get("displayName").asString()).isEqualTo("Lexie");
+        assertThat(me.get("nickname").asString()).isEqualTo("Lexie");
+        // Older app versions send just "displayName" (the full name): the display name stays.
+        call("PUT", "/api/me", alex, """
+                {"displayName":"Alex Tan","birthday":null}""");
+        assertThat(memberNamed(call("GET", "/api/space", alex, null).body(), "Alex Tan").get("displayName").asString()).isEqualTo("Lexie");
+        // Clearing it falls back to the first name.
+        call("PUT", "/api/me", alex, """
+                {"fullName":"Alex Tan","nickname":"","birthday":null}""");
+        assertThat(memberNamed(call("GET", "/api/space", alex, null).body(), "Alex Tan").get("displayName").asString()).isEqualTo("Alex");
+
         // Signing out ends that token.
+
         assertThat(call("POST", "/api/auth/logout", alex, null).status()).isEqualTo(204);
         assertThat(call("GET", "/api/space", alex, null).status()).isEqualTo(401);
+    }
+
+    private static JsonNode memberNamed(JsonNode space, String fullName) {
+        for (JsonNode m : space.get("members")) {
+            if (fullName.equals(m.get("fullName").asString())) return m;
+        }
+        throw new AssertionError("No member called " + fullName);
     }
 
     private Res call(String method, String path, String token, String body) throws Exception {

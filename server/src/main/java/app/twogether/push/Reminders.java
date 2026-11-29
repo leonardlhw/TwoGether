@@ -217,7 +217,7 @@ public class Reminders {
     }
 
     static String nameOf(List<Member> all, String id) {
-        return all.stream().filter(m -> m.id().toString().equals(id)).map(Member::displayName).findFirst().orElse("");
+        return all.stream().filter(m -> m.id().toString().equals(id)).map(Member::shortName).findFirst().orElse("");
     }
 
     private static Instant instant(String iso) {

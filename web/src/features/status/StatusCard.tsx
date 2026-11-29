@@ -42,7 +42,7 @@ export function StatusCard({ space }: { space: Space }) {
   const partner = space.members.find((m) => m.id !== space.me)
   const mine = currentStatus(statuses.data, space.me, now)
   const theirs = partner ? currentStatus(statuses.data, partner.id, now) : null
-  const first = partner?.displayName.trim().split(/\s+/)[0] ?? ''
+  const first = partner?.displayName ?? ''
 
   async function free(el: Element) {
     if (await run(() => api.addItem<StatusData>('status', { emoji: '🙌', text: '', textZh: '', until: null }))) {

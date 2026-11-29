@@ -109,7 +109,7 @@ public class AiBot {
 
     /** The last messages as "Name: text" lines, oldest first; photos and stickers in brackets. */
     private String transcript() {
-        Map<UUID, String> names = members.findAll().stream().collect(Collectors.toMap(Member::id, Member::displayName));
+        Map<UUID, String> names = members.findAll().stream().collect(Collectors.toMap(Member::id, Member::shortName));
         // Only shared messages: the bot never sees anyone's private items.
         List<Item> recent = new ArrayList<>(items.latestShared("chat", HISTORY));
         Collections.reverse(recent);

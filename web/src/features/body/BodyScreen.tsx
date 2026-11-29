@@ -160,7 +160,7 @@ function RemindPartner({ me, partner, ml, goalMl }: { me: string; partner: Membe
   const prefs = useItems<PrefsData>('prefs')
   const mine = myPrefs(prefs.data, me)
   const { busy, error, run } = useSubmit()
-  const first = partner.displayName.trim().split(/\s+/)[0]
+  const first = partner.displayName
   const waiting = now - sentAt < REMIND_GAP
   const reached = ml >= goalMl
   const values = { name: first, a: (ml / 1000).toFixed(1), b: (goalMl / 1000).toFixed(1) }

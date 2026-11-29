@@ -444,7 +444,7 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const choreDones = useItems<ChoreDoneData>('chore_done')
   const sleeps = useItems<SleepData>('sleep')
   const partnerId = space.members.find((m) => m.id !== space.me)?.id
-  const partnerFirst = space.members.find((m) => m.id !== space.me)?.displayName.split(/\s+/)[0] ?? ''
+  const partnerFirst = space.members.find((m) => m.id !== space.me)?.displayName ?? ''
   const chorePoints = weekPoints(choreDones.data ?? [], space.members.map((m) => m.id), weekStart(today))
   const choresDue = (choreItems.data ?? []).filter((c) => choreStatus(c, choreDones.data ?? [], today).due).length
   const sleepList = [...(sleeps.data ?? [])].reverse()

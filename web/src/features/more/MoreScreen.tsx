@@ -8,7 +8,7 @@ import { Segmented } from '../../components/Segmented'
 import { AppearanceCard } from './AppearanceCard'
 import { AppIconCard } from './AppIconCard'
 import { NotificationsCard } from './NotificationsCard'
-import type { Space } from '../../lib/types'
+import { fullNameOf, type Space } from '../../lib/types'
 
 export function MoreScreen({ space }: { space: Space }) {
   const me = space.members.find((m) => m.id === space.me)!
@@ -25,7 +25,7 @@ export function MoreScreen({ space }: { space: Space }) {
       <AppIconCard me={space.me} />
       <NotificationsCard me={space.me} />
       <SpaceForm space={space} />
-      <ProfileForm displayName={me.displayName} birthday={me.birthday} username={space.myUsername ?? null} />
+      <ProfileForm fullName={fullNameOf(me)} nickname={me.nickname ?? ''} birthday={me.birthday} username={space.myUsername ?? null} />
       {!partner && space.inviteCode && (
         <section className="card">
           <h2>{t('Invite code')}</h2>
@@ -33,7 +33,7 @@ export function MoreScreen({ space }: { space: Space }) {
           <p className="muted small">{t('Your partner chooses "Join my partner" and enters this code.')}</p>
         </section>
       )}
-      <DataAndAccount space={space} partnerName={partner?.displayName} />
+      <DataAndAccount space={space} partnerName={partner ? fullNameOf(partner) : undefined} />
     </>
   )
 }
@@ -65,15 +65,17 @@ function SpaceForm({ space }: { space: Space }) {
   )
 }
 
-function ProfileForm(props: { displayName: string; birthday: string | null; username: string | null }) {
-  const [displayName, setDisplayName] = useState(props.displayName)
+function ProfileForm(props: { fullName: string; nickname: string; birthday: string | null; username: string | null }) {
+  const [fullName, setFullName] = useState(props.fullName)
+  const [nickname, setNickname] = useState(props.nickname)
+  const firstName = fullName.trim().split(/\s+/)[0] ?? ''
   const [birthday, setBirthday] = useState(props.birthday ?? '')
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useSubmit()
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    if (await run(() => api.updateMe(displayName, birthday || null))) {
+    if (await run(() => api.updateMe(fullName.trim(), nickname.trim(), birthday || null))) {
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     }
@@ -91,7 +93,22 @@ function ProfileForm(props: { displayName: string; birthday: string | null; user
           <span className="field-hint">{t('You sign in with this. It can’t be changed.')}</span>
         </div>
       )}
-      <Field label={t('My name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} />
+      <Field
+        label={t('Full name')}
+        value={fullName}
+        onChange={(e) => setFullName(e.target.value)}
+        required
+        maxLength={40}
+        hint={t('Used when it matters: Kiss & make up (emergency) and leaving our space.')}
+      />
+      <Field
+        label={t('Display name')}
+        value={nickname}
+        onChange={(e) => setNickname(e.target.value)}
+        maxLength={20}
+        placeholder={firstName}
+        hint={t('Short name shown everywhere else: chat, Us, notifications. Leave empty to use “{name}”.', { name: firstName })}
+      />
       <Field label={t('My birthday')} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} hint={t('Shows up in Coming up for both of us')} />
       {error && <p className="error">{error}</p>}
       <button className="button primary" disabled={busy}>

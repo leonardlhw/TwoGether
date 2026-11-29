@@ -7,7 +7,7 @@ import { formatLongDate, timeAgo, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { celebrate, haptic } from '../../lib/motion'
-import type { Item, NudgeData, Space } from '../../lib/types'
+import { fullNameOf, type Item, type NudgeData, type Space } from '../../lib/types'
 import {
   BREATHER_MS, bothReady, FEELINGS, NEEDS, openTalk, PEACE, PROMPTS, RULES, toneHint,
   type MakeupData, type MakeupMsgData,
@@ -43,7 +43,7 @@ export function MakeupScreen({ space }: { space: Space }) {
 }
 
 function nameOf(space: Space, id: string) {
-  return id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? '')
+  return id === space.me ? t('Me') : (fullNameOf(space.members.find((m) => m.id === id)))
 }
 
 function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: () => void; onRead: (t: Item<MakeupData>) => void }) {
@@ -81,7 +81,7 @@ function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: 
       {partner && (
         <section className="card">
           <h2>{t('Send a peace offering')}</h2>
-          <p className="muted small">{t('{name} gets it as a notification right away.', { name: partner.displayName })}</p>
+          <p className="muted small">{t('{name} gets it as a notification right away.', { name: fullNameOf(partner) })}</p>
           <div className="peace-grid">
             {PEACE.map((p) => (
               <button key={p} className={sent === p ? 'peace done' : 'peace'} onClick={(e) => offer(p, e.currentTarget)} disabled={busy}>
@@ -350,11 +350,11 @@ function TalkRoom(props: { space: Space; talk: Item<MakeupData>; msgs: Item<Make
                 </button>
                 <button className={iReady ? 'button small ready' : 'button primary small'} onClick={(e) => toggleReady(e.currentTarget)} disabled={busy}>
                   {iReady
-                    ? `💋 ${t('Ready')} · ${partner && d.ready.includes(partner.id) ? '' : t('waiting for {name}', { name: partner?.displayName ?? '' })}`
+                    ? `💋 ${t('Ready')} · ${partner && d.ready.includes(partner.id) ? '' : t('waiting for {name}', { name: fullNameOf(partner) })}`
                     : `💋 ${t('Ready to make up')}`}
                 </button>
               </div>
-              {partner && d.ready.includes(partner.id) && !iReady && <p className="talk-nudge">💋 {t('{name} is ready to make up', { name: partner.displayName })}</p>}
+              {partner && d.ready.includes(partner.id) && !iReady && <p className="talk-nudge">💋 {t('{name} is ready to make up', { name: fullNameOf(partner) })}</p>}
             </>
           )}
           {error && <p className="error">{error}</p>}

@@ -130,7 +130,7 @@ export function Shell({ space }: { space: Space }) {
 
   const partnerName = space.members.find((m) => m.id !== space.me)?.displayName
   // Short and sweet on Us: "Me ❤️ Sam" (just the first name), so it never runs off the top bar.
-  const partnerFirst = partnerName?.trim().split(/\s+/)[0] ?? ''
+  const partnerFirst = partnerName ?? ''
   const usTitle = partnerFirst ? (
     <>
       {t('Me')} <span className="title-heart" aria-label={t('and')}>❤️</span> {partnerFirst}

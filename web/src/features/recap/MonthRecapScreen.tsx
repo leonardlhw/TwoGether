@@ -154,7 +154,7 @@ function Recap(props: { recap: MonthRecap; space: Space; money: (c: number) => s
   const [viewing, setViewing] = useState<number | null>(null)
   const { busy, error, run } = useSubmit()
   const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1))
-  const name = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName.split(/\s+/)[0] ?? ''))
+  const name = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? ''))
   const title = t('Our {month} 💕', { month: monthName(r.month, true) })
   const saved = (memoriesItems.data ?? []).find((m) => m.data.recap === r.month || m.data.title === title)
   const choreWinner = people.length === 2 && r.people[people[0].id].chorePoints !== r.people[people[1].id].chorePoints

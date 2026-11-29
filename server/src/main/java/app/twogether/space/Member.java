@@ -10,4 +10,21 @@ public record Member(
         String passwordHash,
         String displayName,
         LocalDate birthday,
-        OffsetDateTime createdAt) {}
+        OffsetDateTime createdAt,
+        String nickname) {
+
+    /** `displayName` is the full name; `nickname` the optional short one shown in most places. */
+    public Member(UUID id, String username, String passwordHash, String displayName, LocalDate birthday, OffsetDateTime createdAt) {
+        this(id, username, passwordHash, displayName, birthday, createdAt, null);
+    }
+
+    /** The name to show day to day: my display name if I set one, else my first name. */
+    public String shortName() {
+        if (nickname != null && !nickname.isBlank()) {
+            return nickname;
+        }
+        String full = displayName == null ? "" : displayName.trim();
+        int space = full.indexOf(' ');
+        return space > 0 ? full.substring(0, space) : full;
+    }
+}

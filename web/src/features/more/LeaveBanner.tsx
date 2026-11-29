@@ -1,14 +1,14 @@
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { t } from '../../lib/i18n'
-import type { Space } from '../../lib/types'
+import { fullNameOf, type Space } from '../../lib/types'
 
 /** My partner asked to leave: ask me on every screen until I answer. */
 export function LeaveBanner({ space, onTalk }: { space: Space; onTalk: () => void }) {
   const { busy, error, run } = useSubmit()
   const r = space.leaveRequest
   if (!r || r.by === space.me) return null
-  const name = space.members.find((m) => m.id === r.by)?.displayName ?? ''
+  const name = fullNameOf(space.members.find((m) => m.id === r.by))
 
   function approve() {
     if (window.confirm(t("Let {name} leave? Their account and everything they added will be deleted. This can't be undone.", { name }))) {

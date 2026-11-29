@@ -99,7 +99,7 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   async function remind(todo: Item<TodoData>, el: Element) {
     if (!partner) return
     const due = dueLabel(todo.data, today)
-    const first = partner.displayName.trim().split(/\s+/)[0]
+    const first = partner.displayName
     const text = due
       ? t('⏰ {name}, a reminder: “{todo}” ({due})', { name: first, todo: todo.data.text, due: due.text })
       : t('⏰ {name}, a reminder: “{todo}”', { name: first, todo: todo.data.text })
