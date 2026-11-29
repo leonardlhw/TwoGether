@@ -1,3 +1,4 @@
+import { onAnyScroll } from '../../lib/scroll'
 import { useEffect, useRef, useState } from 'react'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
@@ -184,9 +185,9 @@ export function FloatingPets({ space }: { space: Space }) {
       clearTimeout(timer)
       timer = setTimeout(() => setFaded(false), 700)
     }
-    addEventListener('scroll', onScroll, { passive: true })
+    const stop = onAnyScroll(onScroll)
     return () => {
-      removeEventListener('scroll', onScroll)
+      stop()
       clearTimeout(timer)
     }
   }, [])

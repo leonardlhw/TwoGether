@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { celebrate, floatText } from '../../lib/motion'
 import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
@@ -8,10 +8,11 @@ import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
+import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { playSound } from '../../lib/sound'
 import type { Item, Member, Space } from '../../lib/types'
 import {
-  formatDuration, goalOf, poopSeconds, poopsOn, runningPoop, waterOn, week,
+  fillWaterMessage, formatDuration, goalOf, WATER_MESSAGES, poopSeconds, poopsOn, runningPoop, waterOn, week,
   type BodyGoalData, type PoopData, type WaterData,
 } from './bodyLogic'
 
@@ -101,7 +102,7 @@ export function BodyScreen({ space }: { space: Space }) {
         {myWaterToday.length > 0 && (
           <button className="button small" onClick={undoDrink} disabled={busy}>↶ {t('Undo last drink')}</button>
         )}
-        {partner && <RemindPartner partner={partner} ml={waterOn(all.water, partner.id, today)} goalMl={goalOf(goals.data, partner.id).waterMl} />}
+        {partner && <RemindPartner me={space.me} partner={partner} ml={waterOn(all.water, partner.id, today)} goalMl={goalOf(goals.data, partner.id).waterMl} />}
       </section>
 
       <section className={running ? 'card poop-card running' : 'card poop-card'}>
@@ -145,8 +146,8 @@ export function BodyScreen({ space }: { space: Space }) {
 const REMIND_KEY = 'twogether.waterRemindAt'
 const REMIND_GAP = 10 * 60_000
 
-/** Nudge my partner to drink: a message in our chat, which also pings their phone. */
-function RemindPartner({ partner, ml, goalMl }: { partner: Member; ml: number; goalMl: number }) {
+/** Nudge my partner to drink: a message in our chat (one I pick or write), which also pings their phone. */
+function RemindPartner({ me, partner, ml, goalMl }: { me: string; partner: Member; ml: number; goalMl: number }) {
   const [sentAt, setSentAt] = useState<number>(() => {
     try {
       return Number(localStorage.getItem(REMIND_KEY)) || 0
@@ -155,10 +156,21 @@ function RemindPartner({ partner, ml, goalMl }: { partner: Member; ml: number; g
     }
   })
   const [now, setNow] = useState(Date.now())
+  const [choosing, setChoosing] = useState(false)
+  const prefs = useItems<PrefsData>('prefs')
+  const mine = myPrefs(prefs.data, me)
   const { busy, error, run } = useSubmit()
   const first = partner.displayName.trim().split(/\s+/)[0]
   const waiting = now - sentAt < REMIND_GAP
   const reached = ml >= goalMl
+  const values = { name: first, a: (ml / 1000).toFixed(1), b: (goalMl / 1000).toFixed(1) }
+  const custom = mine?.data.waterCustom ?? []
+  const pick = mine?.data.waterMsg ?? 'd0'
+  const textOf = (choice: string) => {
+    const i = /^d\d+$/.test(choice) ? Number(choice.slice(1)) : -1
+    return i >= 0 && i < WATER_MESSAGES.length ? t(WATER_MESSAGES[i], values) : fillWaterMessage(choice, values)
+  }
+  const message = textOf(custom.includes(pick) || /^d\d+$/.test(pick) ? pick : 'd0')
 
   useEffect(() => {
     if (!waiting) return
@@ -167,12 +179,7 @@ function RemindPartner({ partner, ml, goalMl }: { partner: Member; ml: number; g
   }, [waiting])
 
   async function remind(el: Element) {
-    const text = t('💧 {name}, time to drink some water! You’re at {a} / {b} L today. Stay hydrated for me 💕', {
-      name: first,
-      a: (ml / 1000).toFixed(1),
-      b: (goalMl / 1000).toFixed(1),
-    })
-    if (await run(() => api.addItem('chat', { text }))) {
+    if (await run(() => api.addItem('chat', { text: message }))) {
       const at = Date.now()
       setSentAt(at)
       setNow(at)
@@ -186,19 +193,99 @@ function RemindPartner({ partner, ml, goalMl }: { partner: Member; ml: number; g
     }
   }
 
+  const savePick = (data: Partial<PrefsData>) => run(() => savePrefs(mine, { tz: mine?.data.tz ?? '', ...mine?.data, ...data })).then(prefs.reload)
+
   return (
     <div className="water-remind">
       <p className="muted small">
         {reached
-          ? t('{name} has hit today’s target ({a} L) 🎉', { name: first, a: (ml / 1000).toFixed(1) })
-          : t('{name} is at {a} / {b} L today', { name: first, a: (ml / 1000).toFixed(1), b: (goalMl / 1000).toFixed(1) })}
+          ? t('{name} has hit today’s target ({a} L) 🎉', { name: first, a: values.a })
+          : t('{name} is at {a} / {b} L today', values)}
       </p>
+      <button type="button" className="water-msg-preview" onClick={() => setChoosing(true)} aria-label={t('Change the reminder message')}>
+        <span>“{message}”</span>
+        <span className="water-msg-edit">✏️ {t('Change')}</span>
+      </button>
       <button className="button" onClick={(e) => remind(e.currentTarget)} disabled={busy || waiting}>
         {waiting ? `✓ ${t('Reminder sent')}` : `🔔 ${t('Remind {name} to drink', { name: first })}`}
       </button>
       {waiting && <p className="muted small">{t('Sent to your chat and their phone. You can remind again in a few minutes.')}</p>}
       {error && <p className="error">{error}</p>}
+      {choosing && (
+        <WaterMessageSheet
+          name={first}
+          pick={pick}
+          custom={custom}
+          preview={textOf}
+          onPick={(choice) => savePick({ waterMsg: choice }).then(() => setChoosing(false))}
+          onAdd={(text) => savePick({ waterCustom: [text, ...custom.filter((c) => c !== text)].slice(0, 8), waterMsg: text })}
+          onRemove={(text) => savePick({ waterCustom: custom.filter((c) => c !== text), ...(pick === text ? { waterMsg: 'd0' } : {}) })}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </div>
+  )
+}
+
+/** Pick the reminder message: one of the ready-made ones, or write my own (kept for next time). */
+function WaterMessageSheet(props: {
+  name: string
+  pick: string
+  custom: string[]
+  preview: (choice: string) => string
+  onPick: (choice: string) => void
+  onAdd: (text: string) => Promise<unknown>
+  onRemove: (text: string) => void
+  onClose: () => void
+}) {
+  const [draft, setDraft] = useState('')
+  const options = [...WATER_MESSAGES.map((_, i) => `d${i}`), ...props.custom]
+  const selected = options.includes(props.pick) ? props.pick : 'd0'
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    const text = draft.trim()
+    if (!text) return
+    await props.onAdd(text)
+    setDraft('')
+  }
+
+  return (
+    <Sheet title={`💧 ${t('Reminder message')}`} onClose={props.onClose}>
+      <div className="form">
+        <ul className="water-msg-list" role="radiogroup" aria-label={t('Reminder message')}>
+          {options.map((choice) => {
+            const mineToo = !/^d\d+$/.test(choice)
+            return (
+              <li key={choice}>
+                <button type="button" role="radio" aria-checked={selected === choice} className={selected === choice ? 'water-msg selected' : 'water-msg'} onClick={() => props.onPick(choice)}>
+                  <span className="water-msg-dot" aria-hidden />
+                  <span>{props.preview(choice)}</span>
+                </button>
+                {mineToo && (
+                  <button type="button" className="icon-button" onClick={() => props.onRemove(choice)} aria-label={t('Delete')}>
+                    ×
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+        <form className="form" onSubmit={add}>
+          <Field
+            label={t('Write my own')}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            maxLength={160}
+            placeholder={t('Drink up, {name}! 💧', { name: props.name })}
+            hint={t('Tip: {name} becomes their name, {a} / {b} their litres today / target.')}
+          />
+          <button className="button" disabled={!draft.trim()}>
+            {t('Save and use it')}
+          </button>
+        </form>
+      </div>
+    </Sheet>
   )
 }
 

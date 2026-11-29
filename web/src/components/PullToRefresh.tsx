@@ -1,3 +1,4 @@
+import { scrollTop } from '../lib/scroll'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../lib/i18n'
 import { refreshAll } from '../lib/live'
@@ -24,7 +25,7 @@ export function PullToRefresh() {
       (target instanceof Element && !!target.closest('.sheet-backdrop, .floating-pet, .composer-wrap, input, textarea, canvas'))
 
     function down(e: TouchEvent) {
-      if (busy.current || e.touches.length !== 1 || window.scrollY > 0 || blocked(e.target)) return
+      if (busy.current || e.touches.length !== 1 || scrollTop() > 0 || blocked(e.target)) return
       start.current = { y: e.touches[0].clientY, x: e.touches[0].clientX }
       pulling.current = false
       armed.current = false
@@ -35,7 +36,7 @@ export function PullToRefresh() {
       const dy = e.touches[0].clientY - s.y
       const dx = e.touches[0].clientX - s.x
       if (!pulling.current) {
-        if (dy > 8 && dy > Math.abs(dx) * 1.5 && window.scrollY <= 0) pulling.current = true
+        if (dy > 8 && dy > Math.abs(dx) * 1.5 && scrollTop() <= 0) pulling.current = true
         else if (Math.abs(dx) > 8 || dy < -4) {
           start.current = null
           return

@@ -131,7 +131,8 @@ class RemindersAndReactionsTest {
             reminders.run(fourPm.plusSeconds(600)); // nothing twice
             List<String> titles = new ArrayList<>();
             for (JsonNode n; (n = nextOrNull(inbox, phone, auth)) != null; ) {
-                titles.add(n.get("title").asString());
+                String title = n.get("title").asString();
+                if (!title.startsWith("🎁")) titles.add(title); // the monthly recap, if this runs on the 1st to 3rd
             }
             assertThat(titles).containsExactlyInAnyOrder("💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema");
 
@@ -151,6 +152,18 @@ class RemindersAndReactionsTest {
             assertThat(rents).isEqualTo(1);
             JsonNode due = next(inbox, phone, auth);
             assertThat(due.get("title").asString()).isEqualTo("🔁 Netflix is due tomorrow");
+
+            // Early next month at 10 am: "last month's recap is ready", once.
+            java.time.YearMonth thisMonth = java.time.YearMonth.now(ZoneOffset.UTC);
+            Instant nextMonth = thisMonth.plusMonths(1).atDay(1).atTime(10, 0).toInstant(ZoneOffset.UTC);
+            reminders.run(nextMonth);
+            reminders.run(nextMonth.plusSeconds(3600));
+            List<String> recaps = new ArrayList<>();
+            for (JsonNode n; (n = nextOrNull(inbox, phone, auth)) != null; ) {
+                recaps.add(n.get("title").asString());
+            }
+            String monthName = thisMonth.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+            assertThat(recaps).containsExactly("🎁 Our " + monthName + " together is ready");
         } finally {
             pushService.stop(0);
         }

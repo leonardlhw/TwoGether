@@ -61,3 +61,18 @@ export function week(water: Item<WaterData>[], poops: Item<PoopData>[], member: 
     return { day, water: waterOn(water, member, day), poops: poopsOn(poops, member, day).length }
   })
 }
+
+/** Ready-made "drink water" reminders for my partner. {name}, {a} and {b} (litres so far / target) are filled in. */
+export const WATER_MESSAGES = [
+  '💧 {name}, time to drink some water! You’re at {a} / {b} L today. Stay hydrated for me 💕',
+  '🥤 Drink some water, baby! I’m watching 👀',
+  '💧 Water break! One glass for me? 🥺',
+  '🌊 Hydration check! {a} / {b} L so far. Keep going 💪',
+  '💦 Your skin will thank you. Drink water now 😘',
+  '🐳 Be a happy fish, {name}, go drink some water!',
+]
+
+/** Fills in a reminder: my own messages can use {name}, {a} and {b} too. */
+export function fillWaterMessage(template: string, values: { name: string; a: string; b: string }): string {
+  return template.replace(/\{(name|a|b)\}/g, (_, k: 'name' | 'a' | 'b') => values[k])
+}

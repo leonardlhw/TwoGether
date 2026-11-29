@@ -1,3 +1,4 @@
+import { scrollToTop } from '../lib/scroll'
 import { useEffect, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { haptic, reducedMotion } from '../lib/motion'
@@ -29,13 +30,14 @@ import { SleepScreen } from './sleep/SleepScreen'
 import { SearchScreen } from './search/SearchScreen'
 import { AlbumScreen } from './album/AlbumScreen'
 import { TripsScreen } from './trips/TripsScreen'
+import { MonthRecapScreen } from './recap/MonthRecapScreen'
 import { MomentsScreen } from './moments/MomentsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -62,10 +64,11 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   search: () => t('Search'),
   album: () => t('Our album'),
   trips: () => t('Trips'),
+  recap: () => t('Monthly recap'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap']
 
 function savedTab(): Tab {
   try {
@@ -117,7 +120,7 @@ export function Shell({ space }: { space: Space }) {
 
   useEffect(() => {
     // Each tab opens at its top, except chat, which opens at the newest message.
-    if (tab !== 'chat') window.scrollTo(0, 0)
+    if (tab !== 'chat') scrollToTop()
     try {
       localStorage.setItem(TAB_KEY, tab)
     } catch {
@@ -190,6 +193,7 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'search' && <SearchScreen goTo={setTab} />}
         {tab === 'album' && <AlbumScreen />}
         {tab === 'trips' && <TripsScreen space={space} />}
+        {tab === 'recap' && <MonthRecapScreen space={space} goTo={setTab} />}
       </main>
 
       <MoodBurst space={space} />

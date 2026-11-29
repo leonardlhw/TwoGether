@@ -430,3 +430,77 @@ describe('meal diary', () => {
     expect(favourites(list)).toEqual([{ text: 'Laksa', count: 2 }])
   })
 })
+
+import { lastDayOf, monthRecap, previousMonth, shiftMonth } from '../features/recap/monthLogic'
+
+describe('monthly recap', () => {
+  const it_ = <T,>(id: string, kind: string, owner: string, createdAt: string, data: T) => ({ id, kind, owner, visibility: 'shared' as const, createdAt, updatedAt: createdAt, data })
+  const none = { chat: [], moments: [], memories: [], meals: [], wheelMeals: [], expenses: [], todos: [], bucket: [], trips: [], choreDones: [], water: [], poops: [], sleeps: [], moods: [], loveTaps: [] }
+
+  it('knows which month to look back at', () => {
+    expect(previousMonth('2026-12-01')).toBe('2026-11')
+    expect(previousMonth('2027-01-03')).toBe('2026-12')
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(lastDayOf('2028-02')).toBe('2028-02-29')
+  })
+
+  it('adds up a month: talk, food, money, memories and each of us', () => {
+    const r = monthRecap(
+      {
+        ...none,
+        members: ['a', 'b'],
+        startDate: '2026-11-01',
+        chat: [
+          it_('1', 'chat', 'a', '2026-11-03T10:00:00', { text: 'Miss you 🥰🥰' }),
+          it_('2', 'chat', 'b', '2026-11-04T10:00:00', { text: 'me too 🥰', photoId: 'p1' }),
+          it_('3', 'chat', 'b', '2026-10-30T10:00:00', { text: 'old' }),
+          it_('4', 'chat', 'b', '2026-11-05T10:00:00', { text: 'hi', unsent: true }),
+        ],
+        meals: [
+          it_('m1', 'meal_log', 'a', '2026-11-02T12:00:00', { date: '2026-11-02', slot: 'lunch' as const, text: 'Laksa', who: 'both', place: 'Kopitiam', photoId: null, rating: 3 as const }),
+          it_('m2', 'meal_log', 'a', '2026-11-09T12:00:00', { date: '2026-11-09', slot: 'lunch' as const, text: 'laksa', who: 'a', place: 'Kopitiam', photoId: 'p2', rating: 0 as const }),
+        ],
+        expenses: [
+          it_('e1', 'expense', 'a', '2026-11-02T12:00:00', { amount: 3000, note: '', category: 'Food', paidBy: 'a', split: 'equal' as const, date: '2026-11-02' }),
+          it_('e2', 'expense', 'a', '2026-11-02T12:00:00', { amount: 9000, note: '', category: 'Shopping', paidBy: 'a', split: 'personal' as const, date: '2026-11-02' }),
+        ],
+        memories: [it_('mem', 'memory', 'a', '2026-11-20T12:00:00', { title: 'Beach day', date: '2026-11-15', place: '', note: '', photoIds: ['p0'] })],
+        water: [it_('w', 'water', 'b', '2026-11-04T10:00:00', { ml: 1500 })],
+      },
+      '2026-11',
+      '2026-12-02',
+    )
+    expect(r.daysTogether).toBe(29) // same count as on Us
+    expect(monthRecap({ ...none, members: ['a'], startDate: '2026-11-01' }, '2026-11', '2026-11-10').daysTogether).toBe(9)
+    expect(r.messages).toBe(2)
+    expect(r.people.b.messages).toBe(1)
+    expect(r.topEmojis).toEqual(['🥰'])
+    expect(r.meals).toMatchObject({ logged: 2, together: 1, topDishes: [{ text: 'Laksa', count: 2 }], topPlaces: [{ text: 'Kopitiam', count: 2 }], loved: ['Laksa'] })
+    expect(r.spent).toBe(3000)
+    expect(r.topCategory).toEqual({ category: 'Food', amount: 3000 })
+    expect(r.memories.map((m) => m.title)).toEqual(['Beach day'])
+    expect(r.photos).toEqual(['p0', 'p2', 'p1'])
+    expect(r.people.b.waterLitres).toBe(1.5)
+    expect(r.empty).toBe(false)
+  })
+
+  it('is empty for a month with nothing in it', () => {
+    expect(monthRecap({ ...none, members: ['a'], startDate: null }, '2020-01').empty).toBe(true)
+  })
+})
+
+import { currentStatus } from '../features/status/statusLogic'
+
+describe('my status', () => {
+  const s = (id: string, owner: string, createdAt: string, text: string, until: string | null) => ({ id, kind: 'status', owner, visibility: 'shared' as const, createdAt, updatedAt: createdAt, data: { emoji: '💼', text, textZh: text, until } })
+  const at = (iso: string) => new Date(iso).getTime()
+
+  it('shows the newest status until it ends, is cleared, or goes stale', () => {
+    const list = [s('1', 'a', '2026-11-29T09:00:00Z', 'In a meeting', '2026-11-29T10:00:00Z'), s('2', 'b', '2026-11-29T08:00:00Z', 'Working', null)]
+    expect(currentStatus(list, 'a', at('2026-11-29T09:30:00Z'))?.id).toBe('1')
+    expect(currentStatus(list, 'a', at('2026-11-29T10:01:00Z'))).toBeNull()
+    expect(currentStatus(list, 'b', at('2026-11-29T19:00:00Z'))?.id).toBe('2')
+    expect(currentStatus(list, 'b', at('2026-11-29T21:00:00Z'))).toBeNull()
+    expect(currentStatus([...list, s('3', 'a', '2026-11-29T09:10:00Z', '', null)], 'a', at('2026-11-29T09:30:00Z'))).toBeNull()
+  })
+})

@@ -163,6 +163,17 @@ public class Notifier {
                         topic.isBlank() ? "准备好了就打开「亲亲和好」。" : topic,
                         "makeup")));
             }
+            case "status" -> {
+                // "💼 Sam: In a meeting (until 3:00 PM)" when busy; "🙌 Sam is free now" when cleared.
+                String text = data.path("text").asString("");
+                String textZh = data.path("textZh").asString(text);
+                String emoji = data.path("emoji").asString("");
+                var message = text.isBlank()
+                        ? new PushService.Message("🙌 " + name + " is free now", "You can chat again 💬", "🙌 " + name + " 现在有空了", "可以聊天啦 💬", "status")
+                        : new PushService.Message(emoji + " " + name + ": " + text, "Busy for now. They'll reply when they can 🤫",
+                                emoji + " " + name + "：" + textZh, "现在在忙，忙完会回复你 🤫", "status");
+                partners(from).forEach(id -> push.notify(id, message));
+            }
             case "love_tap" -> partners(from).forEach(id -> push.notify(id, new PushService.Message(
                     "❤️ " + name + " sent you love today", "Tap the heart to send some back 💕",
                     "❤️ " + name + " 今天给你送了爱", "点爱心回送一份吧 💕", "love")));

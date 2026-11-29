@@ -4644,3 +4644,120 @@ img, video, canvas, svg { max-width: 100%; }
 .title-block,
 .today-list { grid-template-columns: minmax(0, 1fr); }
 .today-list > li { min-width: 0; }
+
+/* Monthly recap */
+.recap-hero { text-align: center; background: linear-gradient(160deg, var(--accent-soft), var(--surface) 70%); }
+.recap-title { font-size: 2.2rem; margin: 2px 0 4px; letter-spacing: -0.02em; }
+.recap-days { margin: 0 0 12px; }
+.recap-days strong { font-size: 1.6rem; color: var(--accent); }
+.recap-collage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-radius: 16px; overflow: hidden; }
+.recap-collage.n1 { grid-template-columns: 1fr; }
+.recap-collage.n2, .recap-collage.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.recap-photo { aspect-ratio: 1; padding: 0; border: 0; background: var(--border); overflow: hidden; display: block; }
+.recap-collage.n1 .recap-photo { aspect-ratio: 4 / 3; }
+.recap-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.recap-love { margin: 12px 0 0; font-weight: 600; }
+.recap-slide { animation: rise 0.35s ease backwards; }
+.recap-slide h2 { margin: 0 0 10px; }
+.recap-slide.tone-rose { background: linear-gradient(160deg, rgba(232, 87, 143, 0.14), transparent 65%), var(--surface); }
+.recap-slide.tone-peach { background: linear-gradient(160deg, rgba(255, 150, 90, 0.16), transparent 65%), var(--surface); }
+.recap-slide.tone-lilac { background: linear-gradient(160deg, rgba(140, 100, 230, 0.15), transparent 65%), var(--surface); }
+.recap-slide.tone-mint { background: linear-gradient(160deg, rgba(40, 170, 120, 0.15), transparent 65%), var(--surface); }
+.recap-slide.tone-sky { background: linear-gradient(160deg, rgba(60, 140, 230, 0.14), transparent 65%), var(--surface); }
+.recap-big { display: flex; flex-direction: column; }
+.recap-big strong { font-size: clamp(1.35rem, 6.5vw, 2rem); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recap-big span { color: var(--muted); font-size: 0.9rem; }
+.recap-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 6px; }
+.recap-versus { display: grid; gap: 6px; margin: 12px 0 8px; }
+.recap-versus > div { display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; gap: 8px; font-size: 0.9rem; }
+.recap-versus > div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recap-versus strong { text-align: right; font-variant-numeric: tabular-nums; }
+.recap-bar { height: 10px; border-radius: 99px; background: var(--border); overflow: hidden; }
+.recap-bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.recap-emojis { margin: 10px 0 0; display: grid; gap: 2px; }
+.recap-emojis > span:last-child { font-size: 1.6rem; letter-spacing: 4px; }
+.recap-sub { margin: 12px 0 6px; font-weight: 700; font-size: 0.9rem; }
+.recap-rank { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.recap-rank li { font-weight: 600; }
+.recap-rank li span + span { margin-left: 6px; }
+.recap-loved { margin: 10px 0 0; }
+.recap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-weight: 600; }
+.recap-list .link-button { font-size: 1rem; padding: 0; text-align: left; }
+.recap-crown { margin: 10px 0 0; font-weight: 700; }
+.recap-save { display: grid; gap: 10px; text-align: center; }
+.recap-save p { margin: 0; }
+.recap-banner { display: flex; align-items: center; gap: 4px; padding: 12px 8px 12px 14px; background: linear-gradient(120deg, var(--accent-soft), transparent 80%), var(--surface); }
+.recap-banner-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; }
+.recap-banner-open > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.recap-banner-gift { font-size: 2rem; animation: gift-wiggle 2.4s ease-in-out infinite; }
+@keyframes gift-wiggle { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-12deg); } 90% { transform: rotate(10deg); } 95% { transform: rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .recap-banner-gift, .recap-slide { animation: none; } }
+
+/* Water reminder message */
+.water-msg-preview { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--border); background: var(--surface-2); color: inherit; font: inherit; font-size: 0.92rem; cursor: pointer; }
+.water-msg-edit { color: var(--accent); font-weight: 600; font-size: 0.82rem; }
+.water-msg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.water-msg-list li { display: flex; align-items: center; gap: 6px; }
+.water-msg { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; font-size: 0.92rem; cursor: pointer; }
+.water-msg.selected { border-color: var(--accent); background: var(--accent-soft); }
+.water-msg-dot { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--border); }
+.water-msg.selected .water-msg-dot { border: 5px solid var(--accent); }
+
+/* My status */
+.status-card { display: grid; gap: 8px; padding-top: 12px; padding-bottom: 12px; }
+.status-card.partner-busy { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.status-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.status-who { flex: none; width: 52px; font-weight: 700; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-pill { flex: 1; min-width: 0; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2); color: inherit; font: inherit; font-size: 0.9rem; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-pill.free { color: var(--muted); font-weight: 500; }
+.status-pill.busy { background: var(--accent-soft); border-color: transparent; }
+.status-pill.set { color: var(--accent); border-style: dashed; cursor: pointer; }
+button.status-pill { cursor: pointer; }
+.status-until { font-weight: 500; color: var(--muted); }
+.status-hint { margin: -2px 0 2px 60px; color: var(--muted); }
+.status-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.status-option { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.status-option span { font-size: 1.2rem; }
+.status-option.selected { border-color: var(--accent); background: var(--accent-soft); }
+.status-custom { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: end; }
+.status-emoji-input { text-align: center; }
+.presence.busy { color: var(--accent); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presence.busy .status-until { color: inherit; opacity: 0.75; }
+.busy-hint { margin: 0; padding: 6px 14px; background: var(--accent-soft); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-remind { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); font-size: 1rem; }
+.todo-remind.sent { color: var(--accent); font-weight: 700; }
+
+/* ---------------------------------------------------------------------------------------------
+   App frame: only the middle scrolls. The top bar and tab bar stay put, and the scroll bar runs
+   beside the content only, not down the whole screen (on every page, chat included).
+   --------------------------------------------------------------------------------------------- */
+:root { --tabbar-h: calc(env(safe-area-inset-bottom) + 62px); }
+html, body { height: 100%; overflow: hidden; }
+#root { height: 100%; }
+.app { height: 100dvh; min-height: 0; display: flex; flex-direction: column; }
+.topbar { position: relative; flex: none; }
+main.content {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: start;
+  /* Rows keep their natural height (a sideways-scrolling row would otherwise be squeezed flat). */
+  grid-auto-rows: max-content;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: var(--tabbar-h);
+  padding-bottom: 24px;
+}
+/* The floating + and pets sit over the bottom of the list: a little room so nothing hides under them. */
+main.content::after { content: ''; height: 40px; }
+body.chat-typing main.content { margin-bottom: env(safe-area-inset-bottom); }
+/* Chat: the message box floats over the end of the list, and the keyboard covers more of it. */
+.chat-mode main.content { padding-bottom: calc(96px + var(--kb, 0px)); }
+.chat-mode main.content::after { display: none; }
+/* A sheet or photo is open: the page behind it stays still. */
+body[style*='overflow: hidden'] main.content { overflow-y: hidden; }
+/* Things that stick to the top or bottom of the list now stick inside it. */
+.chat-bar { top: 0 !important; }
+.search-box { top: 0; }
+.talk-dock { bottom: 8px; }

@@ -22,7 +22,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Timed reminders: an afternoon nudge to drink water, and "you earned your reward" for habit jars.
+ * Timed reminders: an afternoon nudge to drink water, "you earned your reward" for habit jars, to-dos,
+ * and "last month's recap is ready" at the start of each month.
  * Checked every 5 minutes while the server is awake (the free host sleeps when nobody uses the app,
  * so a reminder may wait until one of us opens it). Each reminder is sent at most once.
  */
@@ -68,6 +69,28 @@ public class Reminders {
         }
         rewards(all, now);
         todos(all, prefs, now);
+        for (Member m : all) {
+            monthRecap(m, prefs.get(m.id()), now);
+        }
+    }
+
+    /** Early in a new month (1st to 3rd, from 9 am my time): "last month's recap is ready", once per month. */
+    private void monthRecap(Member m, JsonNode prefs, Instant now) {
+        ZonedDateTime local = now.atZone(zoneOf(prefs));
+        if (local.getDayOfMonth() > 3 || local.getHour() < 9) {
+            return;
+        }
+        java.time.YearMonth last = java.time.YearMonth.from(local).minusMonths(1);
+        if (!once.claim("recap:" + m.id().toString().substring(0, 8) + ":" + last)) {
+            return;
+        }
+        String name = last.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
+        push.notify(m.id(), new PushService.Message(
+                "🎁 Our " + name + " together is ready",
+                "Everything we did, ate and shared last month. Tap to look back 💕",
+                "🎁 我们的" + last.getMonthValue() + "月回顾来啦",
+                "上个月我们一起做的、吃的、分享的，都在这里 💕",
+                "recap"));
     }
 
     /**

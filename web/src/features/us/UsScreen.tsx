@@ -23,6 +23,9 @@ import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
 import { RecapCard } from './RecapCard'
+import { StatusCard } from '../status/StatusCard'
+import { MonthRecapBanner, monthName } from '../recap/MonthRecapScreen'
+import { previousMonth } from '../recap/monthLogic'
 import { TodayCard } from './TodayCard'
 import { MilestoneCelebration, NextMilestone } from './MilestoneCelebration'
 import { QuickAdd } from './QuickAdd'
@@ -44,10 +47,12 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   return (
     <>
       <MomentsBar space={space} goTo={goTo} />
+      {partner && <StatusCard space={space} />}
       <TogetherCard space={space} today={today} goTo={goTo} />
       <TodayCard space={space} goTo={goTo} />
       <MilestoneCelebration space={space} />
       <QuickAdd space={space} goTo={goTo} />
+      <MonthRecapBanner goTo={goTo} />
       <RecapCard space={space} />
       {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
       <Shortcuts space={space} today={today} goTo={goTo} />
@@ -520,6 +525,13 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           </span>
           <span className="shortcut-label">{t('Our album')}</span>
           <span className="muted small">{t('All our photos')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('recap')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🎁
+          </span>
+          <span className="shortcut-label">{t('Monthly recap')}</span>
+          <span className="muted small">{t('Our {month}', { month: monthName(previousMonth(today)) })}</span>
         </button>
         <button className="card shortcut" onClick={() => goTo('trips')}>
           <span className="shortcut-emoji" aria-hidden>

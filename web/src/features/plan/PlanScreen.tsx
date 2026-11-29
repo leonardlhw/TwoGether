@@ -57,6 +57,17 @@ function whoOptions(space: Space) {
 }
 
 
+const REMINDED_KEY = 'twogether.todoReminded'
+const REMIND_GAP = 10 * 60_000
+
+function readReminded(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(REMINDED_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
 function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   const todos = useItems<TodoData>('todo')
   const [text, setText] = useState('')
@@ -78,6 +89,29 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
       setWithDate(false)
       setDueTime('')
       todos.reload()
+    }
+  }
+
+  const partner = space.members.find((m) => m.id !== space.me)
+  const [reminded, setReminded] = useState<Record<string, number>>(readReminded)
+
+  /** A to-do that includes my partner: send them a nudge in chat (which also pings their phone). */
+  async function remind(todo: Item<TodoData>, el: Element) {
+    if (!partner) return
+    const due = dueLabel(todo.data, today)
+    const first = partner.displayName.trim().split(/\s+/)[0]
+    const text = due
+      ? t('⏰ {name}, a reminder: “{todo}” ({due})', { name: first, todo: todo.data.text, due: due.text })
+      : t('⏰ {name}, a reminder: “{todo}”', { name: first, todo: todo.data.text })
+    if (await run(() => api.addItem('chat', { text }))) {
+      const next = { ...reminded, [todo.id]: Date.now() }
+      setReminded(next)
+      try {
+        localStorage.setItem(REMINDED_KEY, JSON.stringify(next))
+      } catch {
+        // the button just won't wait
+      }
+      celebrate(['🔔', '⏰'], el, 8)
     }
   }
 
@@ -137,6 +171,17 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
                     )}
                   </span>
                 </button>
+                {partner && !todo.data.done && (todo.data.assignee === partner.id || todo.data.assignee === 'both') && (
+                  <button
+                    className={Date.now() - (reminded[todo.id] ?? 0) < REMIND_GAP ? 'icon-button todo-remind sent' : 'icon-button todo-remind'}
+                    onClick={(e) => remind(todo, e.currentTarget)}
+                    disabled={busy || Date.now() - (reminded[todo.id] ?? 0) < REMIND_GAP}
+                    aria-label={t('Remind {name}', { name: partner.displayName })}
+                    title={t('Remind {name}', { name: partner.displayName })}
+                  >
+                    {Date.now() - (reminded[todo.id] ?? 0) < REMIND_GAP ? '✓' : '🔔'}
+                  </button>
+                )}
               </li>
             )
           })}

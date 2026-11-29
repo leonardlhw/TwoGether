@@ -17,6 +17,8 @@ export interface MemoryData {
   place: string
   note: string
   photoIds: string[]
+  /** Set on a memory saved from the monthly recap ('YYYY-MM'). */
+  recap?: string
 }
 
 const MAX_PHOTOS = 10

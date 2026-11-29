@@ -1,3 +1,6 @@
+import { nearBottom, scrollToBottom } from '../../lib/scroll'
+import { currentStatus, type StatusData } from '../status/statusLogic'
+import { StatusLine, useNowTick } from '../status/StatusCard'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { celebrate } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
@@ -60,7 +63,7 @@ const JUMP_KEY = 'twogether.chatJump'
  * (Lining the last message up with the screen's bottom edge would hide it behind the box.)
  */
 function scrollToEnd(smooth = false) {
-  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+  scrollToBottom(smooth)
 }
 
 /** Search asks the chat to open at a message. */
@@ -120,8 +123,32 @@ export function preview(d: ChatData): string {
 export function ChatPresence({ space }: { space: Space }) {
   const partner = space.members.find((m) => m.id !== space.me)
   const { online, typing } = usePresence(partner?.id)
+  const statuses = useItems<StatusData>('status', 20)
+  const now = useNowTick()
+  const busy = partner ? currentStatus(statuses.data, partner.id, now) : null
   if (!partner) return null
+  if (busy && !typing) {
+    return (
+      <span className="presence busy">
+        <StatusLine status={busy} />
+      </span>
+    )
+  }
   return <span className={typing || online ? 'presence on' : 'presence'}>{typing ? t('typing…') : online ? t('online') : t('offline')}</span>
+}
+
+/** Above the message box while my partner is busy: a gentle "they'll reply later". */
+function PartnerBusyHint({ space }: { space: Space }) {
+  const partner = space.members.find((m) => m.id !== space.me)
+  const statuses = useItems<StatusData>('status', 20)
+  const now = useNowTick()
+  const busy = partner ? currentStatus(statuses.data, partner.id, now) : null
+  if (!partner || !busy) return null
+  return (
+    <p className="busy-hint small">
+      🤫 {t('{name} is busy', { name: partner.displayName.trim().split(/\s+/)[0] })}: <StatusLine status={busy} />
+    </p>
+  )
 }
 
 export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | null; onSent: () => void }) {
@@ -185,8 +212,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }, [newest, latestFromPartner, statuses, myStatus])
 
   useLayoutEffect(() => {
+    // Only the message list scrolls, and the keyboard doesn't shrink it: leave room so the newest message clears it.
+    document.documentElement.style.setProperty('--kb', `${keyboard}px`)
     scrollToEnd()
   }, [newest?.id, keyboard, panel])
+  useEffect(() => () => void document.documentElement.style.removeProperty('--kb'), [])
 
   // Always open at the latest message. Photos, stickers and voice notes finish loading a moment
   // later and push the bottom down, so keep following it while I'm at (or near) the bottom.
@@ -199,12 +229,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       const timers = [150, 500].map((ms) => setTimeout(() => jumpTo(target), ms))
       return () => timers.forEach(clearTimeout)
     }
-    const toBottom = () => window.scrollTo(0, document.documentElement.scrollHeight)
-    const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160
+    const toBottom = () => scrollToBottom()
     toBottom()
     const timers = [60, 250, 600].map((ms) => setTimeout(toBottom, ms))
     const onLoad = () => {
-      if (Date.now() - openedAt.current < 2500 || nearBottom()) toBottom()
+      if (Date.now() - openedAt.current < 2500 || nearBottom(160)) toBottom()
     }
     document.addEventListener('load', onLoad, true) // images load without bubbling, so listen while capturing
     return () => {
@@ -321,7 +350,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   // My partner is typing: show the "• • •" bubble at the bottom of the chat.
   const partnerTyping = usePresence(partner?.id).typing
   useEffect(() => {
-    if (partnerTyping && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 200) {
+    if (partnerTyping && nearBottom(200)) {
       requestAnimationFrame(() => scrollToEnd(true))
     }
   }, [partnerTyping])
@@ -415,6 +444,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         // With the keyboard up, sit right on its top edge (no gap); otherwise, above the tab bar.
         style={keyboardTop !== null ? { top: keyboardTop, bottom: 'auto', transform: 'translateY(-100%)' } : undefined}
       >
+        <PartnerBusyHint space={space} />
         {panel === 'stickers' && keyboard === 0 && <StickerPanel onPick={sendSticker} busy={busy} />}
         {replyTo && (
           <div className="reply-bar">

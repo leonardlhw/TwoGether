@@ -13,6 +13,10 @@ export interface PrefsData {
   waterReminder?: boolean
   /** My home screen icon, kept on the server so Safari (where "Add to Home Screen" happens) knows it too. */
   appIcon?: { id: string; photoId?: string | null }
+  /** The "drink water" reminder I send my partner: a default ('d0'…) or one of my own messages. */
+  waterMsg?: string
+  /** Reminder messages I wrote myself. */
+  waterCustom?: string[]
 }
 
 export function myPrefs(items: Item<PrefsData>[] | null, me: string): Item<PrefsData> | null {
