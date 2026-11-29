@@ -99,6 +99,17 @@ screen properly needs https, which hosting gives you.
 
 Data is saved in `server/data/`. Delete that folder to start over.
 
+### Use a Neon database instead (free, safer than keeping data only on your Mac)
+
+1. Sign up at [neon.com](https://neon.com) and create a project (pick the region closest to you).
+2. On the project dashboard, click **Connect** and copy the connection string. It looks like
+   `postgresql://neondb_owner:...@ep-....neon.tech/neondb?sslmode=require`.
+3. Open `server/.env` (copy `server/.env.example` if it is missing) and paste it after `DATABASE_URL=`.
+   This file is ignored by git, so the password never goes to GitHub.
+4. Restart the server (`cd server && ./mvnw spring-boot:run`). It creates its tables in Neon on first start.
+
+Empty `DATABASE_URL` = back to the local database.
+
 ## Tests
 
 ```bash
@@ -118,10 +129,8 @@ Hosting needs accounts that only you can create. One free setup:
 
 1. **Database:** create a free PostgreSQL database on [Neon](https://neon.tech). Note its host, database name, user and password.
 2. **Server:** on [Render](https://render.com), create a **Web Service** from this GitHub repository. Render finds the `Dockerfile`.
-3. Add these environment variables to the web service:
-   - `DATABASE_URL` = `jdbc:postgresql://<host>/<database>?sslmode=require`
-   - `DATABASE_USER` = the database user
-   - `DATABASE_PASSWORD` = the database password
+3. Add one environment variable to the web service: `DATABASE_URL` = Neon's connection string, pasted as it is
+   (`postgresql://...`). A `jdbc:postgresql://...` URL with separate `DATABASE_USER` and `DATABASE_PASSWORD` works too.
 4. Deploy, then open the `https://...onrender.com` address on both iPhones.
 
 Render's free plan sleeps after a period without visits, so the first open after a quiet spell can take
