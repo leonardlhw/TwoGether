@@ -236,7 +236,11 @@ function FloatingPet({ floater, index, faded }: { floater: Floater; index: numbe
   }
 
   function down(e: React.PointerEvent<HTMLButtonElement>) {
-    e.currentTarget.setPointerCapture(e.pointerId)
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // keeps working without capture
+    }
     drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, sx: e.clientX, sy: e.clientY, moved: false }
   }
   function move(e: React.PointerEvent<HTMLButtonElement>) {
@@ -264,28 +268,35 @@ function FloatingPet({ floater, index, faded }: { floater: Floater; index: numbe
   }
 
   const leftSide = pos.x < innerWidth / 2
+  // A tucked pet pokes past the screen edge. Nothing may actually stick out (iPhone would let the
+  // whole page slide sideways), so the box stays on screen and the part past the edge is clipped.
+  const visLeft = Math.max(0, pos.x)
+  const visWidth = Math.max(1, Math.min(innerWidth, pos.x + SIZE) - visLeft)
   return (
     <div
       className={`floating-pet${faded ? ' faded' : ''}${settling ? ' settling' : ''}`}
       // Its own layer in screen transitions, so it stays put while the page slides.
-      style={{ transform: `translate(${pos.x}px, ${pos.y}px)`, viewTransitionName: `pet-${index}` }}
+      style={{ transform: `translate(${visLeft}px, ${pos.y}px)`, width: visWidth, viewTransitionName: `pet-${index}` }}
     >
       {bubble && (
         <div className={leftSide ? 'pet-bubble left' : 'pet-bubble'} role="status">
           {bubble}
         </div>
       )}
-      <button
-        key={bounce}
-        className={`${customImage ? 'pet-float custom' : 'pet-float'}${bounce ? ' bounce' : ''}`}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={() => (drag.current = null)}
-        aria-label={t('Tap {name}', { name: floater.name || t('pet') })}
-      >
-        {customImage ? <img src={customImage} alt="" draggable={false} /> : petPhoto ? <img src={petPhoto} alt="" draggable={false} /> : <span>{emoji}</span>}
-      </button>
+      <div className="pet-clip">
+        <button
+          key={bounce}
+          className={`${customImage ? 'pet-float custom' : 'pet-float'}${bounce ? ' bounce' : ''}`}
+          style={{ marginLeft: pos.x - visLeft }}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={() => (drag.current = null)}
+          aria-label={t('Tap {name}', { name: floater.name || t('pet') })}
+        >
+          {customImage ? <img src={customImage} alt="" draggable={false} /> : petPhoto ? <img src={petPhoto} alt="" draggable={false} /> : <span>{emoji}</span>}
+        </button>
+      </div>
     </div>
   )
 }

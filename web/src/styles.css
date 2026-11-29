@@ -4590,3 +4590,14 @@ body.chat-typing .quick-add { display: none; }
 .once-button:disabled { cursor: default; opacity: 0.85; }
 .once-icon { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2px dashed currentColor; font-weight: 800; font-size: 0.85rem; }
 .edit-message { width: 100%; min-height: 90px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; resize: vertical; }
+
+/* Floating pets: clipped at the screen edge instead of sticking out (no sideways page scroll on iPhone). */
+.pet-clip { width: 100%; height: 100%; overflow: hidden; border-radius: 0; }
+.pet-clip .pet-float { flex: none; }
+.pet-bubble.left { left: 8px; }
+.pet-bubble { right: 8px; }
+/* Safety net: the page itself never scrolls sideways. */
+html { overflow-x: hidden; }
+/* Keyboard up: the message box rides on the keyboard's top edge (no gap, no slide-in delay). */
+.composer-wrap.on-keyboard { transition: none; padding-bottom: 0; }
+.composer-wrap.on-keyboard .composer { border-bottom: 0; }

@@ -138,7 +138,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const bottom = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const { busy, error, run } = useSubmit()
-  const keyboard = useKeyboardOffset()
+  const { covered: keyboard, top: keyboardTop } = useKeyboard()
   const recorder = useRecorder()
   const statuses = useItems<ChatStatusData>('chat_status')
   const themes = useItems<ChatThemeData>('chat_theme')
@@ -410,7 +410,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         <div ref={bottom} />
       </div>
 
-      <div className="composer-wrap" style={{ bottom: keyboard > 0 ? keyboard : undefined }}>
+      <div
+        className={keyboardTop !== null ? 'composer-wrap on-keyboard' : 'composer-wrap'}
+        // With the keyboard up, sit right on its top edge (no gap); otherwise, above the tab bar.
+        style={keyboardTop !== null ? { top: keyboardTop, bottom: 'auto', transform: 'translateY(-100%)' } : undefined}
+      >
         {panel === 'stickers' && keyboard === 0 && <StickerPanel onPick={sendSticker} busy={busy} />}
         {replyTo && (
           <div className="reply-bar">
@@ -765,14 +769,19 @@ function ChatPhoto({ photoId, onOpen }: { photoId: string; onOpen: () => void })
  * How far the on-screen keyboard covers the bottom of the page (0 when closed). iPhones do not
  * shrink the page for the keyboard, so the message box is lifted by this much to stay visible.
  */
-function useKeyboardOffset(): number {
-  const [offset, setOffset] = useState(0)
+/**
+ * Where the on-screen keyboard starts. `top` is the keyboard's top edge in page coordinates
+ * (the bottom of what you can see), so the message box can sit exactly on it. Measuring from the
+ * bottom of the screen instead left a gap on iPhone home-screen apps.
+ */
+function useKeyboard(): { covered: number; top: number | null } {
+  const [state, setState] = useState<{ covered: number; top: number | null }>({ covered: 0, top: null })
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
     const update = () => {
       const covered = window.innerHeight - vv.height - vv.offsetTop
-      setOffset(covered > 80 ? covered : 0)
+      setState(covered > 80 ? { covered, top: vv.offsetTop + vv.height } : { covered: 0, top: null })
     }
     vv.addEventListener('resize', update)
     vv.addEventListener('scroll', update)
@@ -782,7 +791,7 @@ function useKeyboardOffset(): number {
       vv.removeEventListener('scroll', update)
     }
   }, [])
-  return offset
+  return state
 }
 
 /** A moment shared into the chat: a small story card; tap to watch it. */
