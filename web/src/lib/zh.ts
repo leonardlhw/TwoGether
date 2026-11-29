@@ -1522,4 +1522,7 @@ export const zh: Record<string, string> = {
   "You unpinned “{text}”": "你取消置顶“{text}”",
   "You updated your avatar": "你更新了形象",
   "Sparkly": "闪亮",
+  "Swipe to change day": "左右滑动切换日期",
+  "{n} together": "{n} 餐一起吃",
+  "You": "你",
 }

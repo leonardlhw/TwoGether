@@ -5201,3 +5201,36 @@ body { background: transparent; }
 }
 /* Settings ⚙️: on phones only on Us; on wider screens (iPad) on every screen. */
 @media (max-width: 699px) { .gear.wide-only { display: none; } }
+
+/* ===================== Meal diary: side by side ===================== */
+.meal-glance { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.meal-glance > span { padding: 4px 10px; border-radius: 99px; background: var(--surface-2); font-size: 0.82rem; }
+.meal-glance strong { color: var(--accent); }
+.meal-glance-empty { text-align: center; margin: 8px 0 0; }
+.meal-board { display: grid; gap: 4px; padding: 12px 10px; touch-action: pan-y; }
+.meal-board.slide-left { animation: board-in-left 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.meal-board.slide-right { animation: board-in-right 0.3s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes board-in-left { from { transform: translateX(40px); opacity: 0; } }
+@keyframes board-in-right { from { transform: translateX(-40px); opacity: 0; } }
+.meal-cols-head { display: grid; grid-template-columns: 0 minmax(0, 1fr) minmax(0, 1fr); gap: 8px; position: sticky; top: 0; z-index: 2; padding: 2px 0 8px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.meal-col-who { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 0.9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-face { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; background: var(--accent-soft); display: grid; place-items: center; padding: 2px; }
+.meal-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px dashed var(--border); }
+.meal-row:last-child { border-bottom: 0; }
+.meal-row-label { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.85rem; color: var(--muted); }
+.meal-row-label > span:first-child { font-size: 1.1rem; }
+.meal-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.meal-cols.single { grid-template-columns: minmax(0, 1fr); }
+.meal-cell { display: grid; gap: 6px; align-content: start; min-height: 40px; }
+.meal-together { display: grid; gap: 6px; }
+.meal-chip { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--surface-2); min-width: 0; animation: chip-pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.meal-chip.together { background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), color-mix(in srgb, #ff9a8b 14%, var(--surface))); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); }
+@keyframes chip-pop { from { transform: scale(0.85); opacity: 0; } }
+.meal-chip .meal-thumb { width: 44px; height: 44px; border-radius: 10px; }
+.meal-chip.together .meal-thumb { width: 52px; height: 52px; }
+.meal-chip-text { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.meal-chip-text .meal-text { font-size: 0.9rem; }
+.meal-chip-text .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-add { min-height: 40px; border-radius: 14px; border: 1.5px dashed var(--border); background: none; color: var(--muted); font-size: 1.2rem; cursor: pointer; transition: background 0.15s ease; }
+.meal-add:active { background: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) { .meal-board, .meal-chip { animation: none; } }

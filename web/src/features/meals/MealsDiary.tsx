@@ -1,5 +1,7 @@
 import { Skeleton } from '../../components/Skeleton'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Avatar } from '../avatar/Avatar'
+import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
 import { Field } from '../../components/Field'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -29,16 +31,22 @@ function weekOf(day: ISODate): ISODate[] {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 }
 
-type Editing = { item: Item<MealLogData> | null; slot: Slot; date: ISODate }
+type Editing = { item: Item<MealLogData> | null; slot: Slot; date: ISODate; who?: string }
 
-/** Breakfast, lunch, dinner, supper and snacks: what we ate each day, with photos. */
+const SWIPE = 60
+
+/** Breakfast, lunch, dinner, supper and snacks, side by side for the two of us, with photos. */
 export function MealsDiary({ space }: { space: Space }) {
   const meals = useItems<MealLogData>('meal_log')
   const places = useItems<PlaceData>('place')
+  const avatars = useItems<AvatarData>('avatar')
   const today = todayISO()
-  const [day, setDay] = useState(today)
+  const [day, setDayNow] = useState(today)
+  const [dir, setDir] = useState<'left' | 'right' | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const swiped = useRef(false)
   const all = meals.data ?? []
   const list = mealsOn(all, day)
   const partner = space.members.find((m) => m.id !== space.me)
@@ -50,13 +58,27 @@ export function MealsDiary({ space }: { space: Space }) {
     if (takeIntent('add-meal')) setEditing({ item: null, slot: slotForTime(), date: todayISO() })
   }, [])
 
-  const whoLabel = (who: string) => (who === 'both' ? `💕 ${t('Together')}` : who === space.me ? t('Me') : (space.members.find((m) => m.id === who)?.displayName ?? ''))
+  /** Go to another day, sliding the way you swiped. */
+  function setDay(next: ISODate) {
+    if (next > today || next === day) return
+    setDir(next < day ? 'right' : 'left')
+    setDayNow(next)
+  }
+
   const dayLabel =
     day === today
       ? t('Today')
       : day === addDays(today, -1)
         ? t('Yesterday')
         : new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+
+  // Today at a glance: how many meals each of us had, how many together, what we loved.
+  const ateBy = (id: string) => list.filter((m) => m.data.who === id || m.data.who === 'both').length
+  const together = list.filter((m) => m.data.who === 'both').length
+  const loved = list.find((m) => m.data.rating === 3)
+  const myFace = avatarOf(avatars.data, space.me, 0)
+  const theirFace = partner ? avatarOf(avatars.data, partner.id, 1) : null
+  const first = partner?.displayName ?? ''
 
   return (
     <div className="stack">
@@ -67,18 +89,26 @@ export function MealsDiary({ space }: { space: Space }) {
           </button>
           <div className="meal-day-title">
             <strong>{dayLabel}</strong>
-            <span className="muted small">
-              {list.length === 0
-                ? t('Nothing logged yet')
-                : list.length === 1
-                  ? t('1 thing logged')
-                  : t('{n} things logged', { n: list.length })}
-            </span>
+            <span className="muted small">{t('Swipe to change day')}</span>
           </div>
           <button className="icon-button" onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label={t('Next day')}>
             ›
           </button>
         </div>
+        {list.length > 0 ? (
+          <div className="meal-glance">
+            <span>🧑 {t('You')} <strong>{ateBy(space.me)}</strong></span>
+            {partner && (
+              <span>
+                👩 {first} <strong>{ateBy(partner.id)}</strong>
+              </span>
+            )}
+            {together > 0 && <span>💕 {t('{n} together', { n: together })}</span>}
+            {loved && <span>😋 {t('Loved: {list}', { list: loved.data.text })}</span>}
+          </div>
+        ) : (
+          <p className="muted small meal-glance-empty">{t('Nothing logged yet')}</p>
+        )}
         {day !== today && (
           <button className="link-button" onClick={() => setDay(today)}>
             {t('Back to today')}
@@ -87,37 +117,91 @@ export function MealsDiary({ space }: { space: Space }) {
       </section>
 
       {!meals.data && <Skeleton rows={4} card />}
-      {meals.data && SLOTS.map((slot) => {
-        const items = list.filter((m) => m.data.slot === slot.id)
-        return (
-          <section key={slot.id} className={items.length ? 'card meal-slot' : 'card meal-slot empty'}>
-            <div className="meal-slot-head">
-              <h2>
-                <span aria-hidden>{slot.emoji}</span> {t(slot.label)}
-              </h2>
-              <button className="button small" onClick={() => setEditing({ item: null, slot: slot.id, date: day })} aria-label={t('Add to {meal}', { meal: t(slot.label) })}>
-                + {t('Add')}
-              </button>
-            </div>
-            {items.length > 0 && (
-              <ul className="meal-list">
-                {items.map((m) => (
-                  <li key={m.id}>
-                    {m.data.photoId && <MealThumb id={m.data.photoId} onOpen={() => setViewing(m.data.photoId)} />}
-                    <button className="meal-entry" onClick={() => setEditing({ item: m, slot: m.data.slot, date: m.data.date })}>
-                      <span className="meal-text">
-                        {m.data.text}
-                        {m.data.rating > 0 && <span aria-label={t('Rating')}> {RATINGS[m.data.rating]}</span>}
-                      </span>
-                      <span className="muted small">{[whoLabel(m.data.who), m.data.place && `📍 ${m.data.place}`].filter(Boolean).join(' · ')}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+      {meals.data && (
+        <section
+          key={day}
+          className={`card meal-board${dir ? ` slide-${dir}` : ''}`}
+          onPointerDown={(e) => {
+            swipe.current = { x: e.clientX, y: e.clientY }
+            swiped.current = false
+          }}
+          onPointerUp={(e) => {
+            const s = swipe.current
+            swipe.current = null
+            if (!s) return
+            const dx = e.clientX - s.x
+            if (Math.abs(dx) > SWIPE && Math.abs(dx) > Math.abs(e.clientY - s.y) * 1.5) {
+              swiped.current = true
+              setDay(addDays(day, dx > 0 ? -1 : 1))
+            }
+          }}
+          onPointerCancel={() => (swipe.current = null)}
+          // A swipe shouldn't also open the dish it ended on.
+          onClickCapture={(e) => {
+            if (swiped.current) {
+              e.stopPropagation()
+              swiped.current = false
+            }
+          }}
+        >
+          <div className="meal-cols-head">
+            <span />
+            <span className="meal-col-who">
+              <span className="meal-face">
+                <Avatar data={myFace} full={false} />
+              </span>
+              {t('Me')}
+            </span>
+            {partner && theirFace && (
+              <span className="meal-col-who">
+                <span className="meal-face">
+                  <Avatar data={theirFace} full={false} />
+                </span>
+                {first}
+              </span>
             )}
-          </section>
-        )
-      })}
+          </div>
+          {SLOTS.map((slot) => {
+            const items = list.filter((m) => m.data.slot === slot.id)
+            const shared = items.filter((m) => m.data.who === 'both')
+            const mine = items.filter((m) => m.data.who === space.me)
+            const theirs = partner ? items.filter((m) => m.data.who === partner.id) : []
+            const cell = (who: string, entries: Item<MealLogData>[]) => (
+              <div className="meal-cell">
+                {entries.map((m) => (
+                  <MealChip key={m.id} m={m} onOpen={() => setEditing({ item: m, slot: m.data.slot, date: m.data.date })} onPhoto={() => setViewing(m.data.photoId)} />
+                ))}
+                {entries.length === 0 && shared.length === 0 && (
+                  <button className="meal-add" onClick={() => setEditing({ item: null, slot: slot.id, date: day, who })} aria-label={t('Add to {meal}', { meal: t(slot.label) })}>
+                    ＋
+                  </button>
+                )}
+              </div>
+            )
+            return (
+              <div key={slot.id} className="meal-row">
+                <div className="meal-row-label">
+                  <span aria-hidden>{slot.emoji}</span>
+                  <span>{t(slot.label)}</span>
+                </div>
+                {shared.length > 0 && (
+                  <div className="meal-together">
+                    {shared.map((m) => (
+                      <MealChip key={m.id} m={m} together onOpen={() => setEditing({ item: m, slot: m.data.slot, date: m.data.date })} onPhoto={() => setViewing(m.data.photoId)} />
+                    ))}
+                  </div>
+                )}
+                {(mine.length > 0 || theirs.length > 0 || shared.length === 0) && (
+                  <div className={partner ? 'meal-cols' : 'meal-cols single'}>
+                    {cell(space.me, mine)}
+                    {partner && cell(partner.id, theirs)}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </section>
+      )}
 
       <section className="card meal-week">
         <h2>📅 {t('This week')}</h2>
@@ -168,6 +252,23 @@ export function MealsDiary({ space }: { space: Space }) {
   )
 }
 
+/** One dish: its photo (if any), name, rating and place. Pops in when added. */
+function MealChip({ m, together, onOpen, onPhoto }: { m: Item<MealLogData>; together?: boolean; onOpen: () => void; onPhoto: () => void }) {
+  return (
+    <div className={together ? 'meal-chip together' : 'meal-chip'}>
+      {m.data.photoId && <MealThumb id={m.data.photoId} onOpen={onPhoto} />}
+      <button className="meal-chip-text" onClick={onOpen}>
+        <span className="meal-text">
+          {together && '💕 '}
+          {m.data.text}
+          {m.data.rating > 0 && <span aria-label={t('Rating')}> {RATINGS[m.data.rating]}</span>}
+        </span>
+        {m.data.place && <span className="muted small">📍 {m.data.place}</span>}
+      </button>
+    </div>
+  )
+}
+
 function MealThumb({ id, onOpen }: { id: string; onOpen: () => void }) {
   const url = usePhotoUrl(id)
   return (
@@ -191,7 +292,7 @@ function MealSheet(props: {
   const [slot, setSlot] = useState<Slot>(editing.slot)
   const [date, setDate] = useState(editing.date)
   const [text, setText] = useState(old?.text ?? '')
-  const [who, setWho] = useState(old?.who ?? 'both')
+  const [who, setWho] = useState(old?.who ?? editing.who ?? 'both')
   const [place, setPlace] = useState(old?.place ?? '')
   const [rating, setRating] = useState<MealLogData['rating']>(old?.rating ?? 0)
   const [photoId, setPhotoId] = useState<string | null>(old?.photoId ?? null)
