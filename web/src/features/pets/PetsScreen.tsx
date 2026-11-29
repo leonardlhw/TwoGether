@@ -1,13 +1,15 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
+import { usePhotoPicker } from '../../components/PhotoPicker'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { timeAgo, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
-import { shrinkImage, usePhotoUrl } from '../../lib/photos'
+import { usePhotoUrl } from '../../lib/photos'
 import type { Item, Space } from '../../lib/types'
+import { PetGallery } from './PetGallery'
 import { PetIdCard } from './PetIdCard'
 import { CARE, careFor, SPECIES, speciesEmoji, type PetCareData, type PetData, type PetPhotoData } from './pets'
 
@@ -70,33 +72,13 @@ function who(space: Space, id: string) {
 
 
 
-/** Picks a photo from the phone (camera or library), shrinks it, uploads it, and returns its id. */
-function usePhotoPicker(onPicked: (photoId: string) => void) {
-  const input = useRef<HTMLInputElement>(null)
-  const { busy, error, run } = useSubmit()
-  const element = (
-    <input
-      ref={input}
-      type="file"
-      accept="image/*"
-      hidden
-      onChange={async (e) => {
-        const file = e.target.files?.[0]
-        e.target.value = ''
-        if (!file) return
-        await run(async () => onPicked(await api.uploadPhoto(await shrinkImage(file))))
-      }}
-    />
-  )
-  return { pick: () => input.current?.click(), busy, error, element }
-}
 
 function PetForm({ pet, onSaved }: { pet?: Item<PetData>; onSaved: () => void }) {
   const [name, setName] = useState(pet?.data.name ?? '')
   const [species, setSpecies] = useState(pet?.data.species ?? 'Dog')
   const [birthday, setBirthday] = useState(pet?.data.birthday ?? '')
   const [photoId, setPhotoId] = useState<string | null>(pet?.data.photoId ?? null)
-  const photo = usePhotoPicker(setPhotoId)
+  const photo = usePhotoPicker((ids) => setPhotoId(ids[0]), { multiple: false })
   const preview = usePhotoUrl(photoId)
   const { busy, error, run } = useSubmit()
 
@@ -140,18 +122,12 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
   const { pet, space } = props
   const photos = useItems<PetPhotoData>('pet_photo')
   const [editing, setEditing] = useState(false)
-  const [viewing, setViewing] = useState<string | null>(null)
   const [logged, setLogged] = useState<string | null>(null)
   const [nextVet, setNextVet] = useState(pet.data.nextVet ?? '')
   const closeEdit = useCallback(() => setEditing(false), [])
-  const closeView = useCallback(() => setViewing(null), [])
   const { busy, error, run } = useSubmit()
   const history = props.care.filter((c) => c.data.petId === pet.id)
   const gallery = (photos.data ?? []).filter((p) => p.data.petId === pet.id).reverse()
-  const picker = usePhotoPicker(async (photoId) => {
-    await api.addItem<PetPhotoData>('pet_photo', { petId: pet.id, photoId })
-    photos.reload()
-  })
 
   async function log(type: string) {
     if (await run(() => api.addItem<PetCareData>('pet_care', { petId: pet.id, type }))) {
@@ -210,25 +186,7 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
         <Field label={t('Date')} type="date" value={nextVet} onChange={(e) => saveVet(e.target.value)} hint={t('Shows in Coming up for both of us')} />
       </section>
 
-      <section className="card">
-        <div className="card-head">
-          <h2>{t('Photos')}</h2>
-          <button className="button small" onClick={picker.pick} disabled={picker.busy}>
-            {picker.busy ? t('Uploading…') : t('+ Add photo')}
-          </button>
-          {picker.element}
-        </div>
-        {picker.error && <p className="error">{picker.error}</p>}
-        {gallery.length === 0 ? (
-          <p className="muted small">{t('No photos yet.')}</p>
-        ) : (
-          <div className="gallery">
-            {gallery.map((p) => (
-              <GalleryPhoto key={p.id} photoId={p.data.photoId} onOpen={() => setViewing(p.data.photoId)} />
-            ))}
-          </div>
-        )}
-      </section>
+      <PetGallery pet={pet} photos={gallery} onChange={() => { photos.reload(); props.onChange() }} />
 
       <section className="card">
         <h2>{t('Care history')}</h2>
@@ -274,28 +232,8 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
           />
         </Sheet>
       )}
-      {viewing && <PhotoViewer photoId={viewing} onClose={closeView} />}
     </>
   )
 }
 
-function GalleryPhoto({ photoId, onOpen }: { photoId: string; onOpen: () => void }) {
-  const url = usePhotoUrl(photoId)
-  return (
-    <button className="gallery-item" onClick={onOpen} aria-label={t('Open photo')}>
-      {url ? <img src={url} alt="" loading="lazy" /> : <span className="gallery-loading" />}
-    </button>
-  )
-}
 
-function PhotoViewer({ photoId, onClose }: { photoId: string; onClose: () => void }) {
-  const url = usePhotoUrl(photoId)
-  return (
-    <div className="viewer" onClick={onClose} role="dialog" aria-label={t('Photo')}>
-      {url && <img src={url} alt="" />}
-      <button className="viewer-close" aria-label={t('Close sheet')}>
-        ×
-      </button>
-    </div>
-  )
-}

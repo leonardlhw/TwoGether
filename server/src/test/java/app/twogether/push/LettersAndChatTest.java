@@ -92,6 +92,12 @@ class LettersAndChatTest {
             assertThat(chatPush.get("title").asString()).isEqualTo("Alex");
             assertThat(chatPush.get("body").asString()).isEqualTo("Dinner at 7?");
             assertThat(call("GET", "/api/items?kind=chat&latest=50", sam, null).get(0).get("data").get("text").asString()).isEqualTo("Dinner at 7?");
+
+            // Stickers: an emoji sticker shows the emoji; one made from a photo says so.
+            call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"sticker\":\"e:🥰\"}}");
+            assertThat(json.readTree(PushTestSupport.decrypt(inbox.poll(10, TimeUnit.SECONDS), phone, auth)).get("body").asString()).isEqualTo("🥰");
+            call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"sticker\":\"p:3f2a91c0-1234-4abc-8def-000000000000\"}}");
+            assertThat(json.readTree(PushTestSupport.decrypt(inbox.poll(10, TimeUnit.SECONDS), phone, auth)).get("body").asString()).isEqualTo("😊 Sent a sticker");
         } finally {
             pushService.stop(0);
         }

@@ -1,12 +1,14 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
+import { usePhotoPicker } from '../../components/PhotoPicker'
+import { PhotoViewer } from '../../components/PhotoViewer'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { formatLongDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { getLang, t } from '../../lib/i18n'
-import { shrinkImage, usePhotoUrl } from '../../lib/photos'
+import { usePhotoUrl } from '../../lib/photos'
 import type { ISODate, Item } from '../../lib/types'
 
 export interface MemoryData {
@@ -114,19 +116,10 @@ function MemoryForm({ memory, onSaved }: { memory?: Item<MemoryData>; onSaved: (
   const [place, setPlace] = useState(memory?.data.place ?? '')
   const [note, setNote] = useState(memory?.data.note ?? '')
   const [photoIds, setPhotoIds] = useState<string[]>(memory?.data.photoIds ?? [])
-  const input = useRef<HTMLInputElement>(null)
-  const upload = useSubmit()
+  const upload = usePhotoPicker((ids) => setPhotoIds((current) => [...current, ...ids].slice(0, MAX_PHOTOS)), {
+    limit: MAX_PHOTOS - photoIds.length,
+  })
   const { busy, error, run } = useSubmit()
-
-  async function addPhotos(files: FileList) {
-    const room = MAX_PHOTOS - photoIds.length
-    await upload.run(async () => {
-      for (const file of [...files].slice(0, room)) {
-        const id = await api.uploadPhoto(await shrinkImage(file))
-        setPhotoIds((ids) => [...ids, id])
-      }
-    })
-  }
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -152,12 +145,13 @@ function MemoryForm({ memory, onSaved }: { memory?: Item<MemoryData>; onSaved: (
             <Thumb key={id} photoId={id} onRemove={() => setPhotoIds((ids) => ids.filter((x) => x !== id))} />
           ))}
           {photoIds.length < MAX_PHOTOS && (
-            <button type="button" className="gallery-add" onClick={() => input.current?.click()} disabled={upload.busy}>
+            <button type="button" className="gallery-add" onClick={upload.pick} disabled={upload.busy}>
               {upload.busy ? '…' : '+'}
             </button>
           )}
         </div>
-        <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { if (e.target.files?.length) addPhotos(e.target.files); e.target.value = '' }} />
+        {upload.element}
+        {upload.status && <p className="small accent">{upload.status}</p>}
         {upload.error && <p className="error">{upload.error}</p>}
       </div>
       {error && <p className="error">{error}</p>}
@@ -182,7 +176,7 @@ function Thumb({ photoId, onRemove }: { photoId: string; onRemove: () => void })
 
 export function MemoryDetail({ memory, onBack, onChange }: { memory: Item<MemoryData>; onBack: () => void; onChange: () => void }) {
   const [editing, setEditing] = useState(false)
-  const [viewing, setViewing] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<number | null>(null)
   const closeEdit = useCallback(() => setEditing(false), [])
   const { busy, error, run } = useSubmit()
   const today = todayISO()
@@ -213,8 +207,8 @@ export function MemoryDetail({ memory, onBack, onChange }: { memory: Item<Memory
         {memory.data.note && <p className="memory-note">{memory.data.note}</p>}
         {memory.data.photoIds.length > 0 && (
           <div className="gallery">
-            {memory.data.photoIds.map((id) => (
-              <GalleryPhoto key={id} photoId={id} onOpen={() => setViewing(id)} />
+            {memory.data.photoIds.map((id, i) => (
+              <GalleryPhoto key={id} photoId={id} onOpen={() => setViewing(i)} />
             ))}
           </div>
         )}
@@ -239,14 +233,7 @@ export function MemoryDetail({ memory, onBack, onChange }: { memory: Item<Memory
           />
         </Sheet>
       )}
-      {viewing && (
-        <div className="viewer" onClick={() => setViewing(null)} role="dialog" aria-label={t('Photo')}>
-          <ViewerImage photoId={viewing} />
-          <button className="viewer-close" aria-label={t('Close sheet')}>
-            ×
-          </button>
-        </div>
-      )}
+      {viewing !== null && <PhotoViewer photoIds={memory.data.photoIds} start={viewing} onClose={() => setViewing(null)} />}
     </>
   )
 }
@@ -260,7 +247,3 @@ function GalleryPhoto({ photoId, onOpen }: { photoId: string; onOpen: () => void
   )
 }
 
-function ViewerImage({ photoId }: { photoId: string }) {
-  const url = usePhotoUrl(photoId)
-  return url ? <img src={url} alt="" /> : null
-}

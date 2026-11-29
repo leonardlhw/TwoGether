@@ -61,8 +61,22 @@ public class Notifier {
             }
             case "chat" -> {
                 String text = data.path("text").asString("");
-                String body = text.isBlank() ? "📷 Photo" : text;
-                String bodyZh = text.isBlank() ? "📷 照片" : text;
+                String sticker = data.path("sticker").asString("");
+                String body;
+                String bodyZh;
+                if (!text.isBlank()) {
+                    body = text;
+                    bodyZh = text;
+                } else if (sticker.startsWith("e:") || sticker.startsWith("w:")) {
+                    body = sticker.substring(2); // the emoji or the sticker's words
+                    bodyZh = body;
+                } else if (!sticker.isBlank()) {
+                    body = "😊 Sent a sticker";
+                    bodyZh = "😊 发了一个贴图";
+                } else {
+                    body = "📷 Photo";
+                    bodyZh = "📷 照片";
+                }
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat")));
             }
             case "letter" -> {

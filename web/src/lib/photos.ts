@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getToken } from './api'
+import { api, getToken } from './api'
 
 /**
  * Photos need the sign-in token, which an <img src> cannot send, so they are fetched once and
@@ -33,8 +33,11 @@ export function usePhotoUrl(id: string | null | undefined): string | null {
   return url
 }
 
-/** Shrinks a photo from the phone to at most `max` pixels on its longest side, as JPEG. */
-export async function shrinkImage(file: File, max = 1280, quality = 0.82): Promise<Blob> {
+/**
+ * Shrinks a photo from the phone to at most `max` pixels on its longest side, as JPEG
+ * (or PNG, which keeps transparency, for stickers).
+ */
+export async function shrinkImage(file: File, max = 1280, quality = 0.82, type: 'image/jpeg' | 'image/png' = 'image/jpeg'): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
@@ -43,6 +46,36 @@ export async function shrinkImage(file: File, max = 1280, quality = 0.82): Promi
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not read that photo'))), 'image/jpeg', quality),
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not read that photo'))), type, quality),
   )
+}
+
+/** Loads a photo as a Blob (for saving or sharing). */
+export async function photoBlob(id: string): Promise<Blob> {
+  const url = await load(id)
+  return (await fetch(url)).blob()
+}
+
+/**
+ * Shrinks and uploads several photos one after another, reporting progress (done, total).
+ * Returns the ids of the photos that uploaded; any that failed are skipped.
+ */
+export async function uploadPhotos(
+  files: FileList | File[],
+  onProgress?: (done: number, total: number) => void,
+  options: { max?: number; type?: 'image/jpeg' | 'image/png' } = {},
+): Promise<{ ids: string[]; failed: number }> {
+  const list = [...files]
+  const ids: string[] = []
+  let failed = 0
+  onProgress?.(0, list.length)
+  for (const [i, file] of list.entries()) {
+    try {
+      ids.push(await api.uploadPhoto(await shrinkImage(file, options.max ?? 1280, 0.82, options.type ?? 'image/jpeg')))
+    } catch {
+      failed++
+    }
+    onProgress?.(i + 1, list.length)
+  }
+  return { ids, failed }
 }
