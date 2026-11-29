@@ -267,3 +267,30 @@ describe('daily love check-in', () => {
     expect(AFFIRMATIONS).toContain(affirmationFor('2026-11-30', AFFIRMATIONS))
   })
 })
+
+import { savingsHistory, savingsStreak } from './money'
+
+describe('monthly savings goal', () => {
+  const inc = (month: string, amount: number) => ({ id: 'i' + month, kind: 'income', owner: 'a', visibility: 'shared' as const, createdAt: '', updatedAt: '', data: { amount, note: '', category: 'Salary', date: `${month}-05` } })
+  const exp = (month: string, amount: number, category = 'Food') => ({ id: 'e' + month + amount, kind: 'expense', owner: 'a', visibility: 'shared' as const, createdAt: '', updatedAt: '', data: { amount, note: '', category, paidBy: 'a', split: 'equal' as const, date: `${month}-10` } })
+
+  it('marks each month hit or missed, the current one in progress, empty months as empty', () => {
+    const incomes = [inc('2026-09', 500000), inc('2026-10', 500000), inc('2026-11', 500000)]
+    const expenses = [exp('2026-09', 300000), exp('2026-10', 450000), exp('2026-11', 100000), exp('2026-10', 99999, 'Settle up')]
+    const h = savingsHistory(expenses, incomes, 100000, '2026-11', 4)
+    expect(h.map((m) => [m.month, m.saved, m.status])).toEqual([
+      ['2026-08', 0, 'empty'],
+      ['2026-09', 200000, 'hit'],
+      ['2026-10', 50000, 'missed'],
+      ['2026-11', 400000, 'hit'],
+    ])
+    expect(savingsStreak(h)).toBe(1)
+  })
+
+  it('counts a streak back from last month while this month is still going', () => {
+    const incomes = [inc('2026-09', 500000), inc('2026-10', 500000)]
+    const h = savingsHistory([], incomes, 100000, '2026-11', 3)
+    expect(h.map((m) => m.status)).toEqual(['hit', 'hit', 'progress'])
+    expect(savingsStreak(h)).toBe(2)
+  })
+})

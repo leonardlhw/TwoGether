@@ -20,6 +20,8 @@ export interface BudgetData {
   /** Monthly budget for shared spending, in cents. 0 means no budget. */
   monthly: number
   currency: string
+  /** How much we want to save together each month, in cents (income minus spending). 0 or missing: not set. */
+  savingsGoal?: number
 }
 
 export const DEFAULT_BUDGET: BudgetData = { monthly: 0, currency: 'RM' }
@@ -117,4 +119,39 @@ export function monthlyTotals(expenses: Item<ExpenseData>[], incomes: Item<Incom
       .filter((e) => isSpending(e.data) && e.data.date.startsWith(month))
       .reduce((s, e) => s + e.data.amount, 0),
   }))
+}
+
+export interface SavingsMonth {
+  month: string
+  income: number
+  spent: number
+  /** Income minus spending (can be negative). */
+  saved: number
+  /** 'hit' / 'missed' for finished months, 'progress' for this month, 'empty' when nothing was logged. */
+  status: 'hit' | 'missed' | 'progress' | 'empty'
+}
+
+/**
+ * Our savings goal, month by month: everything both of us earned minus everything spent
+ * (settle-ups don't count; they only move money between us). The current month is in progress.
+ */
+export function savingsHistory(expenses: Item<ExpenseData>[], incomes: Item<IncomeData>[], goal: number, thisMonth: string, count = 6): SavingsMonth[] {
+  return monthlyTotals(expenses, incomes, lastMonths(`${thisMonth}-01`, count)).map(({ month, income, spent }) => {
+    const saved = income - spent
+    const status: SavingsMonth['status'] =
+      month === thisMonth ? (goal > 0 && saved >= goal ? 'hit' : 'progress') : income === 0 && spent === 0 ? 'empty' : saved >= goal ? 'hit' : 'missed'
+    return { month, income, spent, saved, status }
+  })
+}
+
+/** Months in a row we hit the goal, counting back from this month (or last month if this one isn't hit yet). */
+export function savingsStreak(history: SavingsMonth[]): number {
+  let n = 0
+  for (let i = history.length - 1; i >= 0; i--) {
+    const s = history[i].status
+    if (s === 'hit') n++
+    else if (s === 'progress' && i === history.length - 1) continue
+    else break
+  }
+  return n
 }

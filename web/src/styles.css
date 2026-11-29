@@ -4350,3 +4350,28 @@ img.moment-avatar { object-fit: cover; object-position: center; }
   animation: sync-slide 1.2s ease-in-out infinite;
 }
 @keyframes sync-slide { from { left: -35%; } to { left: 100%; } }
+
+/* Money: savings goal */
+.savings { display: grid; gap: 8px; background: linear-gradient(160deg, #e9f7ef, var(--surface) 65%); }
+@media (prefers-color-scheme: dark) { :root:not([data-mode='light']) .savings { background: linear-gradient(160deg, #1d3a2c, var(--surface) 65%); } }
+:root[data-mode='dark'] .savings { background: linear-gradient(160deg, #1d3a2c, var(--surface) 65%); }
+.savings .card-head { margin-bottom: 0; }
+.savings h2, .savings p { margin: 0; }
+.savings-now strong { font-size: 1.6rem; color: #1b9470; font-variant-numeric: tabular-nums; }
+.savings-now strong.negative { color: var(--danger); }
+.savings-bar { height: 12px; background: color-mix(in srgb, #1b9470 15%, transparent); }
+.savings-bar > span { background: #3fb984; }
+.savings-bar > span.hit { background: linear-gradient(90deg, #1b9470, #3fb984, #f6c667); }
+.savings-months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 4px; }
+.savings-month {
+  display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border-radius: 12px; background: var(--surface);
+  border: 1px solid var(--border); font-variant-numeric: tabular-nums; animation: pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+.savings-month:nth-child(2) { animation-delay: 40ms; } .savings-month:nth-child(3) { animation-delay: 80ms; }
+.savings-month:nth-child(4) { animation-delay: 120ms; } .savings-month:nth-child(5) { animation-delay: 160ms; } .savings-month:nth-child(6) { animation-delay: 200ms; }
+.savings-month.hit { border-color: #3fb984; background: color-mix(in srgb, #3fb984 12%, var(--surface)); }
+.savings-month.missed { border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+.savings-month.progress { border-style: dashed; }
+.savings-mark { font-size: 1rem; line-height: 1.2; }
+.savings-label { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+.savings-amount { font-size: 0.72rem; font-weight: 700; }

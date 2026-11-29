@@ -28,6 +28,7 @@ import {
 } from '../../lib/money'
 import type { Item, Member, Space } from '../../lib/types'
 import { monthLabel, PersonCompare, TrendChart } from './charts'
+import { SavingsCard } from './SavingsCard'
 
 type Section = 'overview' | 'spending' | 'income'
 
@@ -67,6 +68,7 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'overview' && (
         <>
           {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} />}
+          <SavingsCard expenses={list} incomes={incomeList} budget={budget} budgetItem={budgetItem} onSaved={budgets.reload} />
           <div className="month-nav">
             <button className="button small" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={t('Previous month')}>
               ‹
@@ -311,7 +313,7 @@ function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: Bu
 
   async function saveBudget(e: FormEvent) {
     e.preventDefault()
-    const data: BudgetData = { monthly: parseAmount(limit) ?? 0, currency: currency.trim() || DEFAULT_BUDGET.currency }
+    const data: BudgetData = { ...props.budgetItem?.data, monthly: parseAmount(limit) ?? 0, currency: currency.trim() || DEFAULT_BUDGET.currency }
     const ok = await run(() => (props.budgetItem ? api.updateItem(props.budgetItem.id, data) : api.addItem('budget', data)))
     if (ok) {
       setEditing(false)
