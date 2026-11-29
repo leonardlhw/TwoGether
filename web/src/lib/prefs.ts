@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { api } from './api'
 import { useItems } from './hooks'
 import type { Item } from './types'
+import { syncIconFromAccount } from './appIcon'
+import { photoBlob } from './photos'
 
 /** My private settings the server needs for timed reminders (one "prefs" item each). */
 export interface PrefsData {
@@ -9,6 +11,8 @@ export interface PrefsData {
   tz: string
   /** The afternoon "drink some water" nudge; on unless I turn it off. */
   waterReminder?: boolean
+  /** My home screen icon, kept on the server so Safari (where "Add to Home Screen" happens) knows it too. */
+  appIcon?: { id: string; photoId?: string | null }
 }
 
 export function myPrefs(items: Item<PrefsData>[] | null, me: string): Item<PrefsData> | null {
@@ -36,4 +40,8 @@ export function useSyncTimeZone(me: string) {
     if (!prefs.data || item?.data.tz === tz) return
     savePrefs(item, { ...item?.data, tz }).catch(() => {})
   }, [prefs.data, item, tz])
+  // The icon I picked on another screen (or before re-adding the app) applies here too.
+  useEffect(() => {
+    syncIconFromAccount(item?.data.appIcon, photoBlob)
+  }, [item?.data.appIcon?.id, item?.data.appIcon?.photoId])
 }

@@ -6,6 +6,7 @@ import { api } from '../../lib/api'
 import { daysBetween, daysLeftLabel, formatDate, formatLongDate, timeAgo, todayISO } from '../../lib/dates'
 import { goalOf, waterOn, type BodyGoalData, type WaterData } from '../body/bodyLogic'
 import { toBuy, type ShoppingData } from '../shopping/ShoppingScreen'
+import { openTalk, type MakeupData } from '../makeup/makeupLogic'
 import { nextOccasion } from '../wishes/WishesScreen'
 import { jarState, type HabitData, type SlipData } from '../habits/habitLogic'
 import { useItems } from '../../lib/hooks'
@@ -19,6 +20,7 @@ import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
 import { RecapCard } from './RecapCard'
+import { MomentsBar } from '../moments/MomentsBar'
 import { CheckInCard } from './CheckInCard'
 import { latestMood, moodFor, MOODS, quickReplies } from './moods'
 import { t } from '../../lib/i18n'
@@ -34,6 +36,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
 
   return (
     <>
+      <MomentsBar space={space} goTo={goTo} />
       <TogetherCard space={space} today={today} goTo={goTo} />
       <RecapCard space={space} />
       {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
@@ -416,6 +419,8 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const shopping = useItems<ShoppingData>('shopping')
   const buying = toBuy(shopping.data)
   const occasion = nextOccasion(space, today)
+  const talks = useItems<MakeupData>('makeup')
+  const talking = !!openTalk(talks.data)
   const fullJars = (habits.data ?? []).filter((h) => jarState(h.data, h.id, slips.data ?? []).over).length
   const water = useItems<WaterData>('water')
   const goals = useItems<BodyGoalData>('body_goal')
@@ -484,6 +489,14 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
             {occasion ? (occasion.daysLeft === 0 ? `${occasion.title} · ${t('Today!')}` : t('{title} in {n} days', { title: occasion.title, n: occasion.daysLeft })) : t('Wishes & gift ideas')}
           </span>
           {occasion && occasion.daysLeft <= 7 && <span className="badge corner">!</span>}
+        </button>
+        <button className={talking ? 'card shortcut talking' : 'card shortcut'} onClick={() => goTo('makeup')}>
+          <span className="shortcut-emoji" aria-hidden>
+            💋
+          </span>
+          <span className="shortcut-label">{t('Kiss & make up')}</span>
+          <span className={talking ? 'small accent' : 'muted small'}>{talking ? t('A talk is open') : t('For after a fight')}</span>
+          {talking && <span className="badge corner">💬</span>}
         </button>
       </div>
     </>

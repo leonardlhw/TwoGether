@@ -91,14 +91,14 @@ export function MoneyScreen({ space }: { space: Space }) {
 
       {section === 'spending' && (
         <>
-          <AddExpense me={me} partner={partner} currency={budget.currency} onAdded={expenses.reload} />
+          <AddExpense me={me} partner={partner} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} onAdded={expenses.reload} />
           <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
         </>
       )}
 
       {section === 'income' && (
         <>
-          <AddIncome currency={budget.currency} onAdded={incomes.reload} />
+          <AddIncome currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} onAdded={incomes.reload} />
           <IncomeList list={incomeList} space={space} currency={budget.currency} onChange={incomes.reload} />
         </>
       )}
@@ -148,16 +148,66 @@ function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Me
   )
 }
 
-function AddExpense(props: { me: Member; partner: Member | null; currency: string; onAdded: () => void }) {
-  const { me, partner } = props
+function AddExpense(props: { me: Member; partner: Member | null; currency: string; used: string[]; onAdded: () => void }) {
   const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState('')
-  const [note, setNote] = useState('')
-  const [category, setCategory] = useState<string>('Food')
-  const [paidBy, setPaidBy] = useState(me.id)
-  const [split, setSplit] = useState<Split>(partner ? 'equal' : 'personal')
   const close = useCallback(() => setOpen(false), [])
-  const [date, setDate] = useState(todayISO())
+  return (
+    <>
+      <button className="button primary" onClick={() => setOpen(true)}>
+        {t('+ Add an expense')}
+      </button>
+      {open && <ExpenseSheet item={null} me={props.me} partner={props.partner} currency={props.currency} used={props.used} onClose={close} onSaved={props.onAdded} />}
+    </>
+  )
+}
+
+/** Categories: the usual ones, plus any custom ones we've used before, plus "Custom…". */
+function CategoryPicker(props: { value: string; options: readonly string[]; used: string[]; onChange: (c: string) => void }) {
+  const known = [...props.options, ...props.used.filter((u) => !props.options.includes(u) && u !== SETTLE_UP)]
+  const [custom, setCustom] = useState(!known.includes(props.value) && props.value !== SETTLE_UP ? props.value : '')
+  const [typing, setTyping] = useState(!!custom)
+  return (
+    <div className="field">
+      <span className="field-label">{t('Category')}</span>
+      <div className="chips">
+        {known.map((c) => (
+          <button type="button" key={c} className={c === props.value ? 'chip selected' : 'chip'} onClick={() => { setTyping(false); props.onChange(c) }}>
+            {t(c)}
+          </button>
+        ))}
+        <button type="button" className={typing ? 'chip selected' : 'chip'} onClick={() => setTyping(true)}>
+          ✏️ {t('Custom…')}
+        </button>
+      </div>
+      {typing && (
+        <input
+          className="custom-category"
+          value={custom}
+          autoFocus
+          maxLength={24}
+          placeholder={t('e.g. Pets, Gym, Travel')}
+          aria-label={t('Custom category')}
+          onChange={(e) => {
+            setCustom(e.target.value)
+            props.onChange(e.target.value.trim() || 'Other')
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Add a new expense, or change any part of one (tap it in the list). */
+function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partner: Member | null; currency: string; used?: string[]; onClose: () => void; onSaved: () => void }) {
+  const { me, partner, item } = props
+  const d = item?.data
+  const mineItem = !item || item.owner === me.id
+  const [amount, setAmount] = useState(d ? String(d.amount / 100) : '')
+  const [note, setNote] = useState(d?.note ?? '')
+  const [category, setCategory] = useState<string>(d?.category ?? 'Food')
+  const [paidBy, setPaidBy] = useState(d?.paidBy ?? me.id)
+  const [split, setSplit] = useState<Split>(d?.split ?? (partner ? 'equal' : 'personal'))
+  const [date, setDate] = useState(d?.date ?? todayISO())
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
@@ -168,86 +218,73 @@ function AddExpense(props: { me: Member; partner: Member | null; currency: strin
       return
     }
     const personal = split === 'personal'
-    const data: ExpenseData = { amount: cents, note: note.trim(), category, paidBy: personal ? me.id : paidBy, split, date }
-    if (await run(() => api.addItem('expense', data, personal ? 'private' : 'shared'))) {
-      setAmount('')
-      setNote('')
-      setOpen(false)
-      props.onAdded()
+    const data: ExpenseData = { amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: personal ? item?.owner ?? me.id : paidBy, split, date }
+    const visibility = personal ? 'private' : 'shared'
+    if (await run(() => (item ? api.updateItem(item.id, data, mineItem ? visibility : undefined) : api.addItem('expense', data, visibility)))) {
+      props.onSaved()
+      props.onClose()
     }
   }
 
-  const addButton = (
-    <button className="button primary" onClick={() => setOpen(true)}>
-      {t('+ Add an expense')}
-    </button>
-  )
-  if (!open) return addButton
+  async function remove() {
+    if (item && window.confirm(t('Delete this expense?')) && (await run(() => api.removeItem(item.id)))) {
+      props.onSaved()
+      props.onClose()
+    }
+  }
 
   const other = partner?.displayName ?? ''
   return (
-    <>
-      {addButton}
-      <Sheet title={t('Add an expense')} onClose={close}>
+    <Sheet title={item ? t('Edit expense') : t('Add an expense')} onClose={props.onClose}>
       <form className="form" onSubmit={save}>
-
-      <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="25.00" required autoFocus />
-      <Field label={t('What for')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('Dinner at the night market')} />
-      <div className="field">
-        <span className="field-label">{t('Category')}</span>
-        <div className="chips">
-          {CATEGORIES.map((c) => (
-            <button type="button" key={c} className={c === category ? 'chip selected' : 'chip'} onClick={() => setCategory(c)}>
-              {t(c)}
-            </button>
-          ))}
-        </div>
-      </div>
-      {partner && (
-        <>
-          <div className="field">
-            <span className="field-label">{t('Split')}</span>
-            <Segmented
-              label={t('Split')}
-              value={split}
-              onChange={setSplit}
-              options={[
-                { value: 'equal', label: t('Half each') },
-                { value: 'other', label: t('For them') },
-                { value: 'personal', label: t('Just mine') },
-              ]}
-            />
-          </div>
-          {split !== 'personal' && (
+        <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="25.00" required autoFocus={!item} />
+        <Field label={t('What for')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('Dinner at the night market')} />
+        {category !== SETTLE_UP && <CategoryPicker value={category} options={CATEGORIES} used={props.used ?? []} onChange={setCategory} />}
+        {partner && category !== SETTLE_UP && (
+          <>
             <div className="field">
-              <span className="field-label">{t('Who paid')}</span>
+              <span className="field-label">{t('Split')}</span>
               <Segmented
-                label={t('Who paid')}
-                value={paidBy}
-                onChange={setPaidBy}
+                label={t('Split')}
+                value={split}
+                onChange={setSplit}
                 options={[
-                  { value: me.id, label: t('Me') },
-                  { value: partner.id, label: other },
+                  { value: 'equal', label: t('Half each') },
+                  { value: 'other', label: t('For them') },
+                  // Only the person who added it can make it private.
+                  ...(mineItem ? [{ value: 'personal' as Split, label: t('Just mine') }] : []),
                 ]}
               />
             </div>
-          )}
-          {split === 'personal' && <p className="muted small">{t('Only you will see this one.')}</p>}
-        </>
-      )}
-      <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-      {error && <p className="error">{error}</p>}
-      <div className="row">
+            {split !== 'personal' && (
+              <div className="field">
+                <span className="field-label">{t('Who paid')}</span>
+                <Segmented
+                  label={t('Who paid')}
+                  value={paidBy}
+                  onChange={setPaidBy}
+                  options={[
+                    { value: me.id, label: t('Me') },
+                    { value: partner.id, label: other },
+                  ]}
+                />
+              </div>
+            )}
+            {split === 'personal' && <p className="muted small">{t('Only you will see this one.')}</p>}
+          </>
+        )}
+        <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        {error && <p className="error">{error}</p>}
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
-        <button type="button" className="button" onClick={() => setOpen(false)}>
-          {t('Cancel')}
-        </button>
-      </div>
-    </form>
-      </Sheet>
-    </>
+        {item && (
+          <button type="button" className="button danger" onClick={remove} disabled={busy}>
+            {t('Delete')}
+          </button>
+        )}
+      </form>
+    </Sheet>
   )
 }
 
@@ -325,56 +362,82 @@ function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: Bu
   )
 }
 
-function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: string; onChange: () => void }) {
-  const { run, error } = useSubmit()
-  const recent = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 30)
-  const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
+const PAGE = 30
 
-  async function remove(item: Item<ExpenseData>) {
-    if (window.confirm(t('Delete this expense?'))) {
-      if (await run(() => api.removeItem(item.id))) props.onChange()
-    }
-  }
+function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: string; onChange: () => void }) {
+  const [shown, setShown] = useState(PAGE)
+  const [editing, setEditing] = useState<Item<ExpenseData> | null>(null)
+  const close = useCallback(() => setEditing(null), [])
+  const all = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt))
+  const recent = all.slice(0, shown)
+  const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
+  const me = props.space.members.find((m) => m.id === props.space.me)!
+  const partner = props.space.members.find((m) => m.id !== props.space.me) ?? null
+  const used = [...new Set(props.list.map((e) => e.data.category))]
 
   return (
     <section className="card">
-      <h2>{t('Recent')}</h2>
+      <div className="card-head">
+        <h2>{t('Recent')}</h2>
+        {all.length > 0 && <span className="muted small">{t('Tap one to change it')}</span>}
+      </div>
       {recent.length === 0 ? (
         <p className="muted small">{t('Nothing logged yet.')}</p>
       ) : (
-        <ul className="list">
+        <ul className="list money-list">
           {recent.map((item) => (
             <li key={item.id}>
-              <div>
-                <p>
-                  {item.data.note || t(item.data.category)}
-                  {item.data.split === 'personal' && <span className="tag">{t('Only me')}</span>}
-                </p>
-                <p className="muted small">
-                  {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(item.data.paidBy) })}
-                </p>
-              </div>
-              <span className="num">{formatMoney(item.data.amount, props.currency)}</span>
-              <button className="icon-button" onClick={() => remove(item)} aria-label={t('Delete')}>
-                ×
+              <button className="money-row" onClick={() => setEditing(item)}>
+                <div>
+                  <p>
+                    {item.data.note || t(item.data.category)}
+                    {item.data.split === 'personal' && <span className="tag">{t('Only me')}</span>}
+                  </p>
+                  <p className="muted small">
+                    {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(item.data.paidBy) })}
+                  </p>
+                </div>
+                <span className="num">{formatMoney(item.data.amount, props.currency)}</span>
+                <span className="chevron" aria-hidden>
+                  ›
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
-      {error && <p className="error">{error}</p>}
+      {all.length > shown && (
+        <button className="button small" onClick={() => setShown((n) => n + PAGE)}>
+          {t('Show more ({n} older)', { n: all.length - shown })}
+        </button>
+      )}
+      {editing && <ExpenseSheet item={editing} me={me} partner={partner} currency={props.currency} used={used} onClose={close} onSaved={props.onChange} />}
     </section>
   )
 }
 
-function AddIncome(props: { currency: string; onAdded: () => void }) {
+function AddIncome(props: { currency: string; used: string[]; onAdded: () => void }) {
   const [open, setOpen] = useState(false)
-  const [amount, setAmount] = useState('')
-  const [note, setNote] = useState('')
-  const [category, setCategory] = useState<string>('Salary')
   const close = useCallback(() => setOpen(false), [])
-  const [date, setDate] = useState(todayISO())
-  const [isPrivate, setIsPrivate] = useState(false)
+  return (
+    <>
+      <button className="button primary" onClick={() => setOpen(true)}>
+        {t('+ Add income')}
+      </button>
+      {open && <IncomeSheet item={null} currency={props.currency} used={props.used} onClose={close} onSaved={props.onAdded} />}
+    </>
+  )
+}
+
+/** Add income, or change your own (tap it in the list). */
+function IncomeSheet(props: { item: Item<IncomeData> | null; currency: string; used: string[]; onClose: () => void; onSaved: () => void }) {
+  const { item } = props
+  const d = item?.data
+  const [amount, setAmount] = useState(d ? String(d.amount / 100) : '')
+  const [note, setNote] = useState(d?.note ?? '')
+  const [category, setCategory] = useState<string>(d?.category ?? 'Salary')
+  const [date, setDate] = useState(d?.date ?? todayISO())
+  const [isPrivate, setIsPrivate] = useState(item?.visibility === 'private')
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
@@ -384,100 +447,106 @@ function AddIncome(props: { currency: string; onAdded: () => void }) {
       setError(t('Enter an amount above zero.'))
       return
     }
-    const data: IncomeData = { amount: cents, note: note.trim(), category, date }
-    if (await run(() => api.addItem('income', data, isPrivate ? 'private' : 'shared'))) {
-      setAmount('')
-      setNote('')
-      setOpen(false)
-      props.onAdded()
+    const data: IncomeData = { amount: cents, note: note.trim(), category: category.trim() || 'Other', date }
+    const visibility = isPrivate ? 'private' : 'shared'
+    if (await run(() => (item ? api.updateItem(item.id, data, visibility) : api.addItem('income', data, visibility)))) {
+      props.onSaved()
+      props.onClose()
     }
   }
 
-  const addButton = (
-    <button className="button primary" onClick={() => setOpen(true)}>
-      {t('+ Add income')}
-    </button>
-  )
-  if (!open) return addButton
+  async function remove() {
+    if (item && window.confirm(t('Delete this income?')) && (await run(() => api.removeItem(item.id)))) {
+      props.onSaved()
+      props.onClose()
+    }
+  }
 
   return (
-    <>
-      {addButton}
-      <Sheet title={t('Add income')} onClose={close}>
+    <Sheet title={item ? t('Edit income') : t('Add income')} onClose={props.onClose}>
       <form className="form" onSubmit={save}>
-
-      <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="2500.00" required autoFocus />
-      <div className="field">
-        <span className="field-label">{t('Source')}</span>
-        <div className="chips">
-          {INCOME_CATEGORIES.map((c) => (
-            <button type="button" key={c} className={c === category ? 'chip selected' : 'chip'} onClick={() => setCategory(c)}>
-              {t(c)}
-            </button>
-          ))}
-        </div>
-      </div>
-      <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('November salary')} />
-      <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-      <label className="check">
-        <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
-        {t('Only me')}
-      </label>
-      {error && <p className="error">{error}</p>}
-      <div className="row">
+        <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="2500.00" required autoFocus={!item} />
+        <CategoryPicker value={category} options={INCOME_CATEGORIES} used={props.used} onChange={setCategory} />
+        <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('November salary')} />
+        <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <label className="check">
+          <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+          {t('Only me')}
+        </label>
+        {error && <p className="error">{error}</p>}
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
-        <button type="button" className="button" onClick={() => setOpen(false)}>
-          {t('Cancel')}
-        </button>
-      </div>
-    </form>
-      </Sheet>
-    </>
+        {item && (
+          <button type="button" className="button danger" onClick={remove} disabled={busy}>
+            {t('Delete')}
+          </button>
+        )}
+      </form>
+    </Sheet>
   )
 }
 
 function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: string; onChange: () => void }) {
-  const { run, error } = useSubmit()
-  const recent = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 30)
+  const [shown, setShown] = useState(PAGE)
+  const [editing, setEditing] = useState<Item<IncomeData> | null>(null)
+  const close = useCallback(() => setEditing(null), [])
+  const all = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt))
+  const recent = all.slice(0, shown)
   const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
-
-  async function remove(item: Item<IncomeData>) {
-    if (window.confirm(t('Delete this income?'))) {
-      if (await run(() => api.removeItem(item.id))) props.onChange()
-    }
-  }
+  const used = [...new Set(props.list.map((e) => e.data.category))]
 
   return (
     <section className="card">
-      <h2>{t('Recent')}</h2>
+      <div className="card-head">
+        <h2>{t('Recent')}</h2>
+        {all.some((i) => i.owner === props.space.me) && <span className="muted small">{t('Tap yours to change it')}</span>}
+      </div>
       {recent.length === 0 ? (
         <p className="muted small">{t('Nothing logged yet.')}</p>
       ) : (
-        <ul className="list">
-          {recent.map((item) => (
-            <li key={item.id}>
-              <div>
-                <p>
-                  {item.data.note || t(item.data.category)}
-                  {item.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
-                </p>
-                <p className="muted small">
-                  {name(item.owner)} · {t(item.data.category)} · {formatDate(item.data.date)}
-                </p>
-              </div>
-              <span className="num income-text">+{formatMoney(item.data.amount, props.currency)}</span>
-              {item.owner === props.space.me && (
-                <button className="icon-button" onClick={() => remove(item)} aria-label={t('Delete')}>
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
+        <ul className="list money-list">
+          {recent.map((item) => {
+            const mine = item.owner === props.space.me
+            const body = (
+              <>
+                <div>
+                  <p>
+                    {item.data.note || t(item.data.category)}
+                    {item.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
+                  </p>
+                  <p className="muted small">
+                    {name(item.owner)} · {t(item.data.category)} · {formatDate(item.data.date)}
+                  </p>
+                </div>
+                <span className="num income-text">+{formatMoney(item.data.amount, props.currency)}</span>
+                {mine && (
+                  <span className="chevron" aria-hidden>
+                    ›
+                  </span>
+                )}
+              </>
+            )
+            return (
+              <li key={item.id}>
+                {mine ? (
+                  <button className="money-row" onClick={() => setEditing(item)}>
+                    {body}
+                  </button>
+                ) : (
+                  <div className="money-row">{body}</div>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
-      {error && <p className="error">{error}</p>}
+      {all.length > shown && (
+        <button className="button small" onClick={() => setShown((n) => n + PAGE)}>
+          {t('Show more ({n} older)', { n: all.length - shown })}
+        </button>
+      )}
+      {editing && <IncomeSheet item={editing} currency={props.currency} used={used} onClose={close} onSaved={props.onChange} />}
     </section>
   )
 }

@@ -6,6 +6,7 @@ import { useLang, useLiveStatus } from '../../lib/hooks'
 import { setLang, t } from '../../lib/i18n'
 import { Segmented } from '../../components/Segmented'
 import { AppearanceCard } from './AppearanceCard'
+import { AppIconCard } from './AppIconCard'
 import { FloatingPetCard } from './FloatingPetCard'
 import { NotificationsCard } from './NotificationsCard'
 import type { Space } from '../../lib/types'
@@ -22,6 +23,7 @@ export function MoreScreen({ space }: { space: Space }) {
         <Segmented label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }]} />
       </section>
       <AppearanceCard />
+      <AppIconCard me={space.me} />
       <NotificationsCard me={space.me} />
       <FloatingPetCard space={space} />
       <SpaceForm space={space} />
@@ -33,7 +35,7 @@ export function MoreScreen({ space }: { space: Space }) {
           <p className="muted small">{t('Your partner chooses "Join my partner" and enters this code.')}</p>
         </section>
       )}
-      <DataAndAccount partnerName={partner?.displayName} />
+      <DataAndAccount space={space} partnerName={partner?.displayName} />
     </>
   )
 }
@@ -92,7 +94,7 @@ function ProfileForm(props: { displayName: string; birthday: string | null }) {
   )
 }
 
-function DataAndAccount({ partnerName }: { partnerName?: string }) {
+function DataAndAccount({ space, partnerName }: { space: Space; partnerName?: string }) {
   const live = useLiveStatus()
   const { busy, error, run } = useSubmit()
 
@@ -108,10 +110,17 @@ function DataAndAccount({ partnerName }: { partnerName?: string }) {
     })
   }
 
+  const asked = space.leaveRequest
+  const iAsked = asked?.by === space.me
+
   function leave() {
-    const who = partnerName ? t('{name} keeps their own things and gets a new invite code.', { name: partnerName }) : t('Our space will be reset.')
-    if (window.confirm(`${t('Leave our space? Your account and everything you added will be deleted for good.')} ${who}`)) {
-      run(api.leave)
+    if (!partnerName) {
+      if (window.confirm(`${t('Leave our space? Your account and everything you added will be deleted for good.')} ${t('Our space will be reset.')}`)) run(api.leave)
+      return
+    }
+    // With a partner, leaving needs their OK.
+    if (window.confirm(t('Ask {name} to let you leave? They will get a notification and must approve.', { name: partnerName }))) {
+      run(api.requestLeave)
     }
   }
 
@@ -127,9 +136,20 @@ function DataAndAccount({ partnerName }: { partnerName?: string }) {
       <button className="button" onClick={() => run(api.signOut)} disabled={busy}>
         {t('Sign out')}
       </button>
-      <button className="button danger" onClick={leave} disabled={busy}>
-        {t('Leave our space')}
-      </button>
+      {iAsked ? (
+        <div className="leave-waiting">
+          <p className="small">⏳ {t('Waiting for {name} to approve your request to leave.', { name: partnerName ?? '' })}</p>
+          <button className="button" onClick={() => run(api.cancelLeave)} disabled={busy}>
+            {t('Call it off, I am staying')}
+          </button>
+        </div>
+      ) : asked ? (
+        <p className="muted small">{t('{name} asked to leave. Answer at the top of the screen.', { name: partnerName ?? '' })}</p>
+      ) : (
+        <button className="button danger" onClick={leave} disabled={busy}>
+          {partnerName ? t('Ask to leave our space') : t('Leave our space')}
+        </button>
+      )}
       {error && <p className="error">{error}</p>}
       <p className="muted small version">{t('Version')} {__APP_VERSION__}</p>
     </section>

@@ -208,3 +208,45 @@ describe('weekly recap', () => {
     expect([r.messages, r.spent]).toEqual([2, 1000])
   })
 })
+
+import { activeMoments, hasUnseen, startIndex } from '../features/moments/momentsLogic'
+
+describe('moments', () => {
+  const now = new Date('2026-11-29T12:00:00.000Z').getTime()
+  const m = (id: string, owner: string, hoursAgo: number) => {
+    const at = new Date(now - hoursAgo * 3_600_000).toISOString()
+    return { id, kind: 'moment', owner, visibility: 'shared' as const, createdAt: at, updatedAt: at, data: { photoId: null, text: id, bg: 'rose', caption: '' } }
+  }
+  const all = [m('old', 'a', 30), m('m2', 'a', 2), m('m1', 'a', 5), m('b1', 'b', 1)]
+
+  it('keeps the last 24 hours, oldest first, per person', () => {
+    expect(activeMoments(all, 'a', now).map((x) => x.id)).toEqual(['m1', 'm2'])
+    expect(activeMoments(all, 'b', now).map((x) => x.id)).toEqual(['b1'])
+  })
+
+  it('starts at the first unseen moment', () => {
+    const list = activeMoments(all, 'a', now)
+    expect(hasUnseen(list, '')).toBe(true)
+    expect(startIndex(list, list[0].createdAt)).toBe(1)
+    expect(hasUnseen(list, list[1].createdAt)).toBe(false)
+    expect(startIndex(list, list[1].createdAt)).toBe(0)
+  })
+})
+
+import { bothReady, toneHint } from '../features/makeup/makeupLogic'
+
+describe('kiss and make up', () => {
+  it('gently flags shouting and blaming, not calm messages', () => {
+    expect(toneHint('WHY DID YOU DO THAT')).toBe('caps')
+    expect(toneHint('You always forget')).toBe('blame')
+    expect(toneHint('你总是这样')).toBe('blame')
+    expect(toneHint('I feel hurt when plans change last minute')).toBeNull()
+    expect(toneHint('OK')).toBeNull()
+  })
+
+  it('makes up only when both are ready', () => {
+    const talk = { topic: '', feelings: {}, needs: {}, status: 'open' as const, ready: ['a'], pauseUntil: null, agreement: '', resolvedAt: null }
+    expect(bothReady(talk, ['a', 'b'])).toBe(false)
+    expect(bothReady({ ...talk, ready: ['a', 'b'] }, ['a', 'b'])).toBe(true)
+  })
+})

@@ -21,6 +21,8 @@ export interface Space {
   members: Member[]
   /** My member id. */
   me: string
+  /** Someone asked to leave and is waiting for the other to approve. */
+  leaveRequest?: { by: string; at: string } | null
 }
 
 /**

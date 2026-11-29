@@ -114,6 +114,9 @@ export const api = {
     await request<void>('DELETE', '/api/me')
     setToken(null)
   },
+  requestLeave: () => request<Space>('POST', '/api/me/leave-request'),
+  approveLeave: () => request<void>('POST', '/api/me/leave-request/approve'),
+  cancelLeave: () => request<Space>('DELETE', '/api/me/leave-request'),
   exportData: () => request<unknown>('GET', '/api/export'),
 
   /** Uploads an image (already shrunk by the app) and returns its id. */

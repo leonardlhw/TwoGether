@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,20 +25,24 @@ public class SpaceService {
 
     public record MemberView(UUID id, String displayName, LocalDate birthday) {}
 
-    public record SpaceView(String name, LocalDate startDate, String inviteCode, List<MemberView> members, UUID me) {}
+    /** `leaveRequest`: someone asked to leave and is waiting for the other to approve, or null. */
+    public record SpaceView(String name, LocalDate startDate, String inviteCode, List<MemberView> members, UUID me,
+            LeaveRequests.LeaveRequest leaveRequest) {}
 
     private static final String USERNAME_RULE = "[a-z0-9._-]{3,40}";
 
     private final SpaceRepository spaces;
     private final MemberRepository members;
     private final PasswordEncoder passwords;
+    private final LeaveRequests leaveRequests;
     /** Checked when a username does not exist, so a wrong username takes as long as a wrong password. */
     private final String dummyHash;
 
-    public SpaceService(SpaceRepository spaces, MemberRepository members, PasswordEncoder passwords) {
+    public SpaceService(SpaceRepository spaces, MemberRepository members, PasswordEncoder passwords, LeaveRequests leaveRequests) {
         this.spaces = spaces;
         this.members = members;
         this.passwords = passwords;
+        this.leaveRequests = leaveRequests;
         this.dummyHash = passwords.encode("not-a-real-password");
     }
 
@@ -96,7 +101,7 @@ public class SpaceService {
         List<MemberView> people = members.findAll().stream()
                 .map(m -> new MemberView(m.id(), m.displayName(), m.birthday()))
                 .toList();
-        return new SpaceView(space.name(), space.startDate(), space.inviteCode(), people, me);
+        return new SpaceView(space.name(), space.startDate(), space.inviteCode(), people, me, leaveRequests.current().orElse(null));
     }
 
     @Transactional
@@ -121,12 +126,49 @@ public class SpaceService {
      */
     @Transactional
     public void leave(UUID me) {
+        leaveRequests.clear();
         members.delete(me);
         if (members.count() == 0) {
             spaces.delete();
         } else {
             spaces.setInviteCode(InviteCodes.generate());
         }
+    }
+
+    /** Asking to leave while my partner is here: they must approve. */
+    @Transactional
+    public void requestLeave(UUID me) {
+        if (members.count() < 2) {
+            throw ApiException.badRequest("You're the only one here, so you can leave straight away.");
+        }
+        leaveRequests.current().filter(r -> !r.by().equals(me)).ifPresent(r -> {
+            throw ApiException.conflict("Your partner has asked to leave. Answer their request first.");
+        });
+        leaveRequests.create(me);
+    }
+
+    /** My partner's request to leave, approved by me: their account and what they added are removed. */
+    @Transactional
+    public UUID approveLeave(UUID me) {
+        LeaveRequests.LeaveRequest r = leaveRequests.current()
+                .orElseThrow(() -> ApiException.notFound("Nobody has asked to leave."));
+        if (r.by().equals(me)) {
+            throw ApiException.forbidden("Your partner has to approve this, not you.");
+        }
+        leave(r.by());
+        return r.by();
+    }
+
+    /** Calls off a request to leave: the asker changed their mind, or the partner said no. */
+    @Transactional
+    public Optional<UUID> cancelLeave() {
+        Optional<UUID> by = leaveRequests.current().map(LeaveRequests.LeaveRequest::by);
+        leaveRequests.clear();
+        return by;
+    }
+
+    public boolean alone() {
+        return members.count() < 2;
     }
 
     private Member newMember(String username, String password, String displayName, OffsetDateTime now) {

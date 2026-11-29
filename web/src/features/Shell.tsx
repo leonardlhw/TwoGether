@@ -15,17 +15,20 @@ import { HabitsScreen } from './habits/HabitsScreen'
 import { LettersScreen } from './letters/LettersScreen'
 import { MemoriesScreen } from './memories/MemoriesScreen'
 import { MoneyScreen } from './money/MoneyScreen'
+import { LeaveBanner } from './more/LeaveBanner'
 import { MoreScreen } from './more/MoreScreen'
 import { FloatingPets } from './pets/FloatingPet'
 import { PetsScreen } from './pets/PetsScreen'
 import { ShoppingScreen } from './shopping/ShoppingScreen'
 import { WishesScreen } from './wishes/WishesScreen'
+import { MakeupScreen } from './makeup/MakeupScreen'
+import { MomentsScreen } from './moments/MomentsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -44,10 +47,12 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   body: () => t('Water & poop'),
   shopping: () => t('Shopping list'),
   wishes: () => t('Wishlist'),
+  makeup: () => t('Kiss & make up'),
+  moments: () => t('Moments'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments']
 
 function savedTab(): Tab {
   try {
@@ -106,10 +111,18 @@ export function Shell({ space }: { space: Space }) {
     }
   }, [tab])
 
-  const names = space.members.map((m) => m.displayName).join(' & ')
   const partnerName = space.members.find((m) => m.id !== space.me)?.displayName
+  // Short and sweet on Us: "Me ❤️ Sam" (just the first name), so it never runs off the top bar.
+  const partnerFirst = partnerName?.trim().split(/\s+/)[0] ?? ''
+  const usTitle = partnerFirst ? (
+    <>
+      {t('Me')} <span className="title-heart" aria-label={t('and')}>❤️</span> {partnerFirst}
+    </>
+  ) : (
+    t('Me')
+  )
   const title =
-    tab === 'us' ? names : tab === 'chat' && partnerName ? partnerName : (PAGE_TITLES[tab]?.() ?? TABS.find((x) => x.id === tab)!.label())
+    tab === 'us' ? usTitle : tab === 'chat' && partnerName ? partnerName : (PAGE_TITLES[tab]?.() ?? TABS.find((x) => x.id === tab)!.label())
 
   return (
     <div className={tab === 'chat' ? 'app chat-mode' : 'app'}>
@@ -135,6 +148,7 @@ export function Shell({ space }: { space: Space }) {
 
       <PullToRefresh />
       <main className="content">
+        <LeaveBanner space={space} onTalk={() => setTab('makeup')} />
         {tab === 'us' && <UsScreen space={space} goTo={setTab} />}
         {tab === 'chat' && <ChatScreen space={space} messages={chat.data} onSent={chat.reload} />}
         {tab === 'plan' && <PlanScreen space={space} />}
@@ -148,6 +162,8 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'body' && <BodyScreen space={space} />}
         {tab === 'shopping' && <ShoppingScreen space={space} />}
         {tab === 'wishes' && <WishesScreen space={space} />}
+        {tab === 'moments' && <MomentsScreen space={space} />}
+        {tab === 'makeup' && <MakeupScreen space={space} />}
       </main>
 
       <MoodBurst space={space} />

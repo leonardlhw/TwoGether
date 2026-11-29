@@ -3,13 +3,42 @@ import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
 import { formatSeconds } from '../../lib/recorder'
 
-/** A voice message: play/pause, a progress bar you can tap to jump, and the time. */
+const SPEEDS = [1, 1.5, 2]
+const SPEED_KEY = 'twogether.voiceSpeed'
+
+function savedSpeed(): number {
+  try {
+    const n = Number(localStorage.getItem(SPEED_KEY))
+    return SPEEDS.includes(n) ? n : 1
+  } catch {
+    return 1
+  }
+}
+
+/** A voice message: play/pause, a progress bar you can tap to jump, the time, and 1× / 1.5× / 2× speed. */
 export function VoiceNote({ audioId, seconds }: { audioId: string; seconds?: number }) {
   const url = usePhotoUrl(audioId) // voice files are fetched the same way as photos
   const audio = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState(0)
   const [length, setLength] = useState(seconds ?? 0)
+  const [speed, setSpeed] = useState(savedSpeed)
+
+  // One speed for every voice message, like WhatsApp; it sticks for next time.
+  useEffect(() => {
+    if (audio.current) audio.current.playbackRate = speed
+  }, [speed, url])
+
+  function nextSpeed(e: React.MouseEvent) {
+    e.stopPropagation()
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]
+    setSpeed(next)
+    try {
+      localStorage.setItem(SPEED_KEY, String(next))
+    } catch {
+      // only this time
+    }
+  }
 
   useEffect(() => {
     const a = audio.current
@@ -38,6 +67,7 @@ export function VoiceNote({ audioId, seconds }: { audioId: string; seconds?: num
       a.pause()
       setPlaying(false)
     } else {
+      a.playbackRate = speed
       a.play().then(() => setPlaying(true), () => setPlaying(false))
     }
   }
@@ -59,6 +89,9 @@ export function VoiceNote({ audioId, seconds }: { audioId: string; seconds?: num
         <span style={{ width: `${length ? Math.min(100, (position / length) * 100) : 0}%` }} />
       </div>
       <span className="voice-time">{formatSeconds(playing || position ? position : length)}</span>
+      <button className={speed !== 1 ? 'voice-speed on' : 'voice-speed'} onClick={nextSpeed} aria-label={t('Playback speed {n}×', { n: speed })}>
+        {speed}×
+      </button>
       {url && <audio ref={audio} src={url} preload="metadata" />}
     </div>
   )

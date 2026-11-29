@@ -140,17 +140,70 @@ public class Notifier {
                 String bodyZh = place.isBlank() ? "点开看看" : place;
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(t[0], body, t[1], bodyZh, "checkin")));
             }
+            case "moment" -> {
+                String caption = data.path("caption").asString("");
+                String text = data.path("text").asString("");
+                String about = !caption.isBlank() ? caption : !text.isBlank() ? text : "Tap to see";
+                String aboutZh = !caption.isBlank() ? caption : !text.isBlank() ? text : "点开看看";
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                        "📸 " + name + " shared a moment", shorten(about), "📸 " + name + " 分享了此刻", shorten(aboutZh), "moment")));
+            }
+            case "makeup" -> {
+                String topic = data.path("topic").asString("");
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                        "💌 " + name + " wants to talk things through",
+                        topic.isBlank() ? "Open Kiss & make up when you're ready." : topic,
+                        "💌 " + name + " 想和你好好谈谈",
+                        topic.isBlank() ? "准备好了就打开「亲亲和好」。" : topic,
+                        "makeup")));
+            }
+            case "makeup_msg" -> {
+                String text = data.path("text").asString("");
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                        "💬 " + name + " · make-up talk", shorten(text), "💬 " + name + " · 和好谈话", shorten(text), "makeup")));
+            }
             default -> {
                 // other kinds do not notify (yet)
             }
         }
     }
 
-    /** Someone reacted to a chat message: tell the person who wrote it (not for the AI's messages). */
-    public void chatUpdated(Item before, Item after, UUID by) {
-        if (!"chat".equals(after.kind()) || !after.isShared() || after.ownerId().equals(by)) {
+    /** Changes worth a notification: a reaction to my message, or my partner being ready to make up. */
+    public void itemUpdated(Item before, Item after, UUID by) {
+        if (!after.isShared()) {
             return;
         }
+        if ("makeup".equals(after.kind())) {
+            makeupUpdated(before, after, by);
+        } else if ("chat".equals(after.kind()) && !after.ownerId().equals(by)) {
+            chatReacted(before, after, by);
+        }
+    }
+
+    private void makeupUpdated(Item before, Item after, UUID by) {
+        JsonNode old = json.readTree(before.data());
+        JsonNode now = json.readTree(after.data());
+        String name = members.findById(by).map(Member::displayName).orElse("");
+        Member who = members.findById(by).orElse(null);
+        if (who == null) {
+            return;
+        }
+        if ("resolved".equals(now.path("status").asString("")) && !"resolved".equals(old.path("status").asString(""))) {
+            String agreement = now.path("agreement").asString("");
+            partners(who).forEach(id -> push.notify(id, new PushService.Message(
+                    "💋 We made up!", agreement.isBlank() ? "Kiss & make up 💕" : "We agreed: " + agreement,
+                    "💋 我们和好啦！", agreement.isBlank() ? "亲亲和好 💕" : "我们约定：" + agreement, "makeup")));
+            return;
+        }
+        boolean wasReady = old.path("ready").toString().contains(by.toString());
+        boolean isReady = now.path("ready").toString().contains(by.toString());
+        if (isReady && !wasReady) {
+            partners(who).forEach(id -> push.notify(id, new PushService.Message(
+                    "💋 " + name + " is ready to make up", "Are you?", "💋 " + name + " 准备好和好了", "你呢？", "makeup")));
+        }
+    }
+
+    private void chatReacted(Item before, Item after, UUID by) {
         JsonNode old = json.readTree(before.data());
         JsonNode now = json.readTree(after.data());
         if (now.path("bot").asBoolean(false)) {

@@ -85,6 +85,19 @@ class RemindersAndReactionsTest {
             call("POST", "/api/items", alex, "{\"kind\":\"checkin\",\"data\":{\"type\":\"home\"}}");
             assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("🏠 Alex is home safe");
 
+            // A moment, a make-up talk, a message in it, and Alex being ready to make up.
+            call("POST", "/api/items", alex, "{\"kind\":\"moment\",\"data\":{\"photoId\":null,\"text\":\"Coffee time\",\"bg\":\"rose\",\"caption\":\"\"}}");
+            assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("📸 Alex shared a moment");
+            String talk = "{\"topic\":\"Last night\",\"feelings\":{},\"needs\":{},\"status\":\"open\",\"ready\":[%s],\"pauseUntil\":null,\"agreement\":\"\",\"resolvedAt\":null}";
+            String talkId = call("POST", "/api/items", alex, "{\"kind\":\"makeup\",\"data\":" + talk.formatted("") + "}").get("id").asString();
+            JsonNode talkPush = next(inbox, phone, auth);
+            assertThat(talkPush.get("title").asString()).isEqualTo("💌 Alex wants to talk things through");
+            assertThat(talkPush.get("body").asString()).isEqualTo("Last night");
+            call("POST", "/api/items", alex, "{\"kind\":\"makeup_msg\",\"data\":{\"talkId\":\"" + talkId + "\",\"text\":\"I feel hurt\",\"style\":\"feel\"}}");
+            assertThat(next(inbox, phone, auth).get("body").asString()).isEqualTo("I feel hurt");
+            call("PUT", "/api/items/" + talkId, alex, "{\"data\":" + talk.formatted("\"" + alexId + "\"") + "}");
+            assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("💋 Alex is ready to make up");
+
             // Alex's jar holds 2 coins: the first is a normal coin, the second fills it.
             String longAgo = Instant.now().minus(10, ChronoUnit.DAYS).toString();
             String habitId = call("POST", "/api/items", sam, "{\"kind\":\"habit\",\"data\":{\"title\":\"Procrastinating\",\"who\":\"" + alexId

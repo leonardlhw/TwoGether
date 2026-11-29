@@ -96,7 +96,7 @@ public class ItemController {
         Item updated = new Item(id, old.kind(), old.ownerId(), visibility, json(r.data()), old.createdAt(), Times.now());
         items.update(id, updated.visibility(), updated.data(), updated.updatedAt());
         announce(old.kind(), old.isShared() || updated.isShared(), old.ownerId());
-        notifier.chatUpdated(old, updated, me);
+        notifier.itemUpdated(old, updated, me);
         return updated;
     }
 

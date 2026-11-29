@@ -146,9 +146,21 @@ class TwoPartnersFlowTest {
         intruder.sendText("AUTH not-a-token", true).get(5, TimeUnit.SECONDS);
         assertThat(closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
 
-        // Sam leaves: Sam's sign-in stops working and the space reopens with a new invite code.
+        // Sam can't just leave: Alex has to approve. Sam can call it off, and Alex can say no.
         samInbox.clear();
-        assertThat(call("DELETE", "/api/me", sam, null).status()).isEqualTo(204);
+        Res refused = call("DELETE", "/api/me", sam, null);
+        assertThat(refused.status()).isEqualTo(403);
+        assertThat(refused.body().get("error").asString()).contains("approve");
+        assertThat(call("POST", "/api/me/leave-request", sam, null).body().get("leaveRequest").get("by").asString())
+                .isEqualTo(call("GET", "/api/space", sam, null).body().get("me").asString());
+        assertThat(call("POST", "/api/me/leave-request/approve", sam, null).status()).isEqualTo(403); // not your own
+        assertThat(call("POST", "/api/me/leave-request", alex, null).status()).isEqualTo(409); // one request at a time
+        assertThat(call("DELETE", "/api/me/leave-request", alex, null).body().get("leaveRequest").isNull()).isTrue(); // Alex says no
+        assertThat(call("GET", "/api/space", sam, null).body().get("members").size()).isEqualTo(2);
+
+        // Asked again, and this time Alex approves: Sam's sign-in stops working and the space reopens.
+        call("POST", "/api/me/leave-request", sam, null);
+        assertThat(call("POST", "/api/me/leave-request/approve", alex, null).status()).isEqualTo(204);
         assertThat(call("GET", "/api/space", sam, null).status()).isEqualTo(401);
         assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("WAITING_FOR_PARTNER");
         Res afterLeave = call("GET", "/api/space", alex, null);

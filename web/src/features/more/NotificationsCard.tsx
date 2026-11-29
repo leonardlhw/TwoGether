@@ -146,7 +146,7 @@ function WaterReminderToggle({ me }: { me: string }) {
         value={on ? 'on' : 'off'}
         options={[{ value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
         onChange={(v) =>
-          savePrefs(item, { tz: item?.data.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone, waterReminder: v === 'on' })
+          savePrefs(item, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...item?.data, waterReminder: v === 'on' })
             .then(prefs.reload)
             .catch(() => {})
         }
