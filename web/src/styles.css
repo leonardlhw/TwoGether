@@ -4628,3 +4628,19 @@ html { overflow-x: hidden; }
 .water-remind { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
 .water-remind p { margin: 0; }
 .water-remind .button { width: 100%; }
+
+/* Never wider than the phone. Columns can't stretch to fit long content, long words
+   (links, names, emoji runs) wrap instead of pushing the page wide, and as a last guard
+   the page itself can't pan sideways. */
+.content,
+.stack { grid-template-columns: minmax(0, 1fr); }
+.content > *,
+.stack > * { min-width: 0; max-width: 100%; }
+body { overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { overflow-x: hidden; }
+@supports (overflow: clip) { html, body, .app { overflow-x: clip; } }
+.app { width: 100%; }
+img, video, canvas, svg { max-width: 100%; }
+.title-block,
+.today-list { grid-template-columns: minmax(0, 1fr); }
+.today-list > li { min-width: 0; }
