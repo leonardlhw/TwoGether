@@ -4787,3 +4787,66 @@ body[style*='overflow: hidden'] main.content { overflow-y: hidden; }
 .timeline-more { justify-self: center; }
 .timeline-empty { margin: 4px 0; }
 @media (prefers-reduced-motion: reduce) { .timeline li, .timeline-dot.now { animation: none; } }
+
+/* Bucket list: which days */
+.day-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-size: 0.75rem; }
+.day-chip.today { background: color-mix(in srgb, #1b9470 16%, var(--surface)); color: #1b9470; font-weight: 600; }
+.weekday-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.weekday { padding: 7px 0; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.weekday.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.due-chip.repeat { background: var(--surface-2); color: var(--muted); }
+
+/* A story reaction: one emoji pops and floats up, a few small ones rise beside it. */
+.fx-react { position: absolute; left: var(--x); top: var(--y); font-size: var(--s); line-height: 1; transform: translate(-50%, -50%); opacity: 0; animation: fx-react 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+.fx-react.main { animation-duration: 1.25s; }
+@keyframes fx-react {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  18% { opacity: 1; transform: translate(calc(-50% + var(--dx) * 0.3), calc(-50% - 30px)) scale(1.15); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% - 150px)) scale(0.9); }
+}
+
+/* ---------- Us, decluttered ---------- */
+/* Shortcuts: a compact icon grid (4 per row) instead of big tiles. Details live in each screen. */
+.shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.shortcut { justify-items: center; text-align: center; padding: 10px 4px 8px; gap: 3px; border-radius: 18px; }
+.shortcut-emoji { font-size: 1.55rem; line-height: 1.1; }
+.shortcut-label { font-size: 0.72rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.shortcut > .muted.small { display: none; }
+.shortcut > .small.accent, .shortcut > .small.sos-text { font-size: 0.62rem; line-height: 1.1; }
+.shortcut .badge.corner { top: 4px; right: 4px; }
+/* The emergency one stays big and obvious: a full-width row. */
+.shortcut.emergency { grid-column: 1 / -1; grid-template-columns: auto 1fr auto; justify-items: start; align-items: center; text-align: left; padding: 10px 14px; gap: 2px 12px; }
+.shortcut.emergency .shortcut-emoji { grid-row: span 2; font-size: 1.7rem; }
+.shortcut.emergency .shortcut-label { font-size: 0.95rem; font-weight: 700; }
+.shortcut.emergency > .muted.small { display: block; grid-column: 2; }
+.shortcut.emergency .sos-tag { position: static; grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+
+/* Mood history: folded away until opened. */
+.mood-history-open { display: flex; align-items: center; justify-content: space-between; width: 100%; font: inherit; color: inherit; font-weight: 600; text-align: left; padding-top: 12px; padding-bottom: 12px; }
+.mood-grid.partner-low .card.mood:last-child { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+
+/* My partner isn't doing well: hard to miss. */
+.mood-alert { display: grid; gap: 10px; border: 1.5px solid color-mix(in srgb, var(--danger) 55%, var(--border)); background: linear-gradient(150deg, color-mix(in srgb, var(--danger) 14%, var(--surface)), var(--surface) 75%); animation: rise 0.35s ease backwards, alert-glow 2.6s ease-in-out 0.4s infinite; }
+@keyframes alert-glow { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 14%, transparent), var(--shadow); } }
+.mood-alert-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.mood-alert-face { font-size: 2.6rem; line-height: 1; animation: wobble 2.4s ease-in-out infinite; }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
+.mood-alert-title { margin: 0; font-weight: 800; font-size: 1.05rem; }
+.mood-alert-note { margin: 2px 0; font-style: italic; }
+.mood-alert-head p { margin: 0; }
+.mood-alert-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .mood-alert, .mood-alert-face { animation: none; } }
+
+/* Customise Us */
+.customise-us { justify-self: center; background: none; border-style: dashed; color: var(--muted); }
+.customise-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.customise-list li { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.customise-list li.off { opacity: 0.55; }
+.customise-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.92rem; }
+.customise-toggle input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.customise-list .icon-button { width: 34px; height: 34px; }
+.customise-list .icon-button:disabled { opacity: 0.25; }
+/* Dropdowns look like the other fields. */
+.field select { width: 100%; min-height: 44px; padding: 10px 36px 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; color: var(--text); font: inherit; font-size: 16px; appearance: none; -webkit-appearance: none; }
+.field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.due-fields > .field:has(select) { grid-column: 1 / -1; }

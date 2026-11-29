@@ -1,3 +1,4 @@
+import { canDoOn, DAY_PRESETS, DAY_SHORT, daysLabel, type Days } from './bucketDays'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -20,6 +21,8 @@ export interface BucketData {
   done: boolean
   doneOn: ISODate | null
   memoryId: string | null
+  /** Only on certain days (e.g. church: Sundays). Empty or missing = any day. */
+  days?: Days | null
 }
 
 export const BUCKET_CATEGORIES = ['Date', 'Adventure', 'Travel', 'Food', 'Cozy', 'Learn']
@@ -53,6 +56,7 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
   const [title, setTitle] = useState('')
   const [emoji, setEmoji] = useState(EMOJIS[0])
   const [category, setCategory] = useState(BUCKET_CATEGORIES[0])
+  const [days, setDays] = useState<Days>([])
   const [open, setOpen] = useState<Item<BucketData> | null>(null)
   const [drawn, setDrawn] = useState<Item<BucketData> | null>(null)
   const [rolling, setRolling] = useState<string | null>(null)
@@ -67,6 +71,7 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
     if (!data.title.trim()) return
     if (await run(() => api.addItem<BucketData>('bucket', { ...data, title: data.title.trim(), done: false, doneOn: null, memoryId: null }))) {
       setTitle('')
+      setDays([])
       bucket.reload()
     }
   }
@@ -74,16 +79,19 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
   // Slot-machine style: flick through our ideas, then land on one.
   const rollTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   function surprise(el: Element) {
-    if (!todo.length) return
+    // Prefer things we can actually do today (no church on a Tuesday).
+    const todayOk = todo.filter((b) => canDoOn(b.data.days))
+    const pool = todayOk.length ? todayOk : todo
+    if (!pool.length) return
     setDrawn(null)
     clearInterval(rollTimer.current)
     let n = 0
     rollTimer.current = setInterval(() => {
-      setRolling(todo[Math.floor(Math.random() * todo.length)].data.title)
+      setRolling(pool[Math.floor(Math.random() * pool.length)].data.title)
       haptic(5)
       if (++n >= 14) {
         clearInterval(rollTimer.current)
-        const pick = todo[Math.floor(Math.random() * todo.length)]
+        const pick = pool[Math.floor(Math.random() * pool.length)]
         setRolling(null)
         setDrawn(pick)
         celebrate([pick.data.emoji, '✨', '💕'], el, 18)
@@ -127,7 +135,7 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
         className="card form"
         onSubmit={(e: FormEvent) => {
           e.preventDefault()
-          add({ title, emoji, category })
+          add({ title, emoji, category, days })
         }}
       >
         <h2>{t('Add to our list')}</h2>
@@ -146,6 +154,7 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
             </button>
           ))}
         </div>
+        <DayPicker value={days} onChange={setDays} />
         <button className="button primary" disabled={busy || !title.trim()}>
           + {t('Add')}
         </button>
@@ -176,7 +185,15 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
                   </span>
                   <div>
                     <p>{b.data.title}</p>
-                    <p className="muted small">{t(b.data.category)}</p>
+                    <p className="muted small">
+                      {t(b.data.category)}
+                      {daysLabel(b.data.days) && (
+                        <span className={canDoOn(b.data.days) ? 'day-chip today' : 'day-chip'}>
+                          🗓️ {daysLabel(b.data.days)}
+                          {canDoOn(b.data.days) ? ` · ${t('today works')}` : ''}
+                        </span>
+                      )}
+                    </p>
                   </div>
                   <span className="chevron" aria-hidden>
                     ›
@@ -233,7 +250,9 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
   const [note, setNote] = useState('')
   const [date, setDate] = useState(todayISO())
   const [title, setTitle] = useState(d.title)
+  const [days, setDays] = useState<Days>(d.days ?? [])
   const { busy, error, run } = useSubmit()
+  const changed = title.trim() !== d.title || (days ?? []).join() !== (d.days ?? []).join()
   const picker = usePhotoPicker((ids) => setPhotoIds((p) => [...p, ...ids]), { multiple: true, limit: 10 })
 
   async function did() {
@@ -257,7 +276,7 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
   }
 
   async function saveTitle() {
-    if (await run(() => api.updateItem<BucketData>(item.id, { ...d, title: title.trim() || d.title }))) {
+    if (await run(() => api.updateItem<BucketData>(item.id, { ...d, title: title.trim() || d.title, days }))) {
       onChanged()
       onClose()
     }
@@ -283,6 +302,7 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
         ) : (
           <>
             <Field label={t('Name')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
+            <DayPicker value={days} onChange={setDays} />
             <p className="field-label">✅ {t('Did it? Save it as a memory')}</p>
             <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             <Field label={t('How was it? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
@@ -293,9 +313,9 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
             <button className="button primary" onClick={did} disabled={busy || picker.busy}>
               🎉 {t('We did it!')}
             </button>
-            {title.trim() !== d.title && (
+            {changed && (
               <button className="button" onClick={saveTitle} disabled={busy}>
-                {t('Save name only')}
+                {t('Save changes')}
               </button>
             )}
           </>
@@ -306,5 +326,34 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
         </button>
       </div>
     </Sheet>
+  )
+}
+
+/** When can we do it? Presets (weekdays, Sundays only…) or pick the days. */
+function DayPicker({ value, onChange }: { value: Days; onChange: (days: Days) => void }) {
+  const toggle = (d: number) => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d].sort())
+  return (
+    <div className="field">
+      <span className="field-label">🗓️ {t('When can we do it?')}</span>
+      <div className="chips">
+        {DAY_PRESETS.map((p) => (
+          <button
+            type="button"
+            key={p.label}
+            className={p.days.join() === [...value].sort().join() ? 'chip selected' : 'chip'}
+            onClick={() => onChange(p.days)}
+          >
+            {t(p.label)}
+          </button>
+        ))}
+      </div>
+      <div className="weekday-row" role="group" aria-label={t('Days')}>
+        {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+          <button type="button" key={d} aria-pressed={value.includes(d)} className={value.includes(d) ? 'weekday on' : 'weekday'} onClick={() => toggle(d)}>
+            {t(DAY_SHORT[d])}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }

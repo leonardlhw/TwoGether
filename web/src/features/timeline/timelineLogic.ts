@@ -118,6 +118,10 @@ export function timeline(input: TimelineInput, members: string[], day: ISODate):
   for (const x of input.todos) {
     if (on(x.createdAt)) add({ key: `todo-${x.id}`, at: x.createdAt, who: x.owner, emoji: '📝', text: t('Added a to-do: {text}', { text: x.data.text }), tab: 'plan' })
     // Who ticked it off isn't stored; the person it's for (or whoever added a shared one) gets the credit.
+    if (x.data.repeat && x.data.lastDoneAt && on(x.data.lastDoneAt)) {
+      const who = x.data.assignee && x.data.assignee !== 'both' ? x.data.assignee : x.owner
+      add({ key: `redo-${x.id}`, at: x.data.lastDoneAt, who, emoji: '✅', text: t('Finished: {text}', { text: x.data.text }), tab: 'plan' })
+    }
     if (x.data.done && on(x.updatedAt) && x.updatedAt !== x.createdAt) {
       const who = x.data.assignee && x.data.assignee !== 'both' ? x.data.assignee : x.owner
       add({ key: `done-${x.id}`, at: x.updatedAt, who, emoji: '✅', text: t('Finished: {text}', { text: x.data.text }), tab: 'plan' })

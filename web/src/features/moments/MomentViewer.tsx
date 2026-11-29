@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../../lib/api'
 import { timeAgo } from '../../lib/dates'
 import { t } from '../../lib/i18n'
-import { celebrate, haptic } from '../../lib/motion'
+import { haptic, popReaction } from '../../lib/motion'
 import { usePhotoUrl } from '../../lib/photos'
 import type { Item, Space } from '../../lib/types'
 import type { ChatData } from '../chat/ChatScreen'
@@ -216,7 +216,7 @@ export function MomentViewer(props: {
                     <button
                       key={e}
                       onClick={(ev) => {
-                        celebrate([e], ev.currentTarget, 10)
+                        popReaction(e, ev.currentTarget)
                         send(e)
                       }}
                     >

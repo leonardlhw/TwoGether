@@ -1,4 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
+import { Sheet } from '../../components/Sheet'
+import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
+import { move, resolveLayout, US_SECTIONS, type UsLayout } from './usLayout'
+import { PartnerMoodAlert, partnerFeelsBad } from './PartnerMoodAlert'
 import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { useSubmit } from '../../components/useSubmit'
@@ -45,22 +49,28 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const meals = useItems<MealData>('meal', 5)
   const tonight = meals.data?.find((m) => m.data.date === today) ?? null
 
-  return (
-    <>
-      <MomentsBar space={space} goTo={goTo} />
-      {partner && <StatusCard space={space} />}
-      <TogetherCard space={space} today={today} goTo={goTo} />
-      <TodayCard space={space} goTo={goTo} />
-      <TimelineCard space={space} goTo={goTo} />
-      <MilestoneCelebration space={space} />
-      <QuickAdd space={space} goTo={goTo} />
-      <MonthRecapBanner goTo={goTo} />
-      <RecapCard space={space} />
-      {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
-      <Shortcuts space={space} today={today} goTo={goTo} />
-      {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
-      {partner && <CheckInCard space={space} />}
+  const prefs = useItems<PrefsData>('prefs')
+  const myPrefItem = myPrefs(prefs.data, space.me)
+  const layout = resolveLayout(myPrefItem?.data.usLayout)
+  const [customising, setCustomising] = useState(false)
+  const partnerLatest = partner ? latestMood(moods.data, partner.id) : null
 
+  const sections: Record<string, React.ReactNode> = {
+    status: partner && <StatusCard space={space} />,
+    together: <TogetherCard space={space} today={today} goTo={goTo} />,
+    today: <TodayCard space={space} goTo={goTo} />,
+    mood: (
+      <>
+        <section className={partner && partnerFeelsBad(partnerLatest) ? 'mood-grid partner-low' : 'mood-grid'} aria-label={t("How we're feeling")}>
+          <MyMood me={me} latest={latestMood(moods.data, me.id)} onSaved={moods.reload} />
+          {partner && <PartnerMood partner={partner} latest={partnerLatest} />}
+        </section>
+        <MoodHistory space={space} moods={moods.data} />
+      </>
+    ),
+    timeline: <TimelineCard space={space} goTo={goTo} />,
+    shortcuts: <Shortcuts space={space} today={today} goTo={goTo} />,
+    tonight: (
       <section className="card tonight-card">
         <div>
           <p className="eyebrow">{t('Tonight we eat')}</p>
@@ -70,16 +80,82 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
           {tonight ? t('Change') : t('Spin 🎡')}
         </button>
       </section>
+    ),
+    checkin: partner && <CheckInCard space={space} />,
+    upcoming: <UpcomingCard space={space} today={today} />,
+    recap: <RecapCard space={space} />,
+  }
 
-      <section className="mood-grid" aria-label={t("How we're feeling")}>
-        <MyMood me={me} latest={latestMood(moods.data, me.id)} onSaved={moods.reload} />
-        {partner && <PartnerMood partner={partner} latest={latestMood(moods.data, partner.id)} />}
-      </section>
-
-      <MoodHistory space={space} moods={moods.data} />
-
-      <UpcomingCard space={space} today={today} />
+  return (
+    <>
+      <MomentsBar space={space} goTo={goTo} />
+      {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
+      {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
+      <MonthRecapBanner goTo={goTo} />
+      {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
+      {layout.order
+        .filter((id) => !layout.hidden.includes(id))
+        .map((id) => (
+          <Fragment key={id}>{sections[id]}</Fragment>
+        ))}
+      <button className="button customise-us" onClick={() => setCustomising(true)}>
+        ✏️ {t('Customise Us')}
+      </button>
+      <MilestoneCelebration space={space} />
+      <QuickAdd space={space} goTo={goTo} />
+      {customising && (
+        <CustomiseSheet
+          layout={layout}
+          onChange={(next) =>
+            savePrefs(myPrefItem, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...myPrefItem?.data, usLayout: next })
+              .then(prefs.reload)
+              .catch(() => {})
+          }
+          onClose={() => setCustomising(false)}
+        />
+      )}
     </>
+  )
+}
+
+/** Hide, show and reorder the cards on Us (saved to my account). */
+function CustomiseSheet({ layout, onChange, onClose }: { layout: UsLayout; onChange: (l: UsLayout) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState(layout)
+  const update = (next: UsLayout) => {
+    setDraft(next)
+    onChange(next)
+  }
+  return (
+    <Sheet title={`✏️ ${t('Customise Us')}`} onClose={onClose}>
+      <p className="muted small">{t('Show only what you use, in the order you like. Everything stays in its own screen.')}</p>
+      <ul className="customise-list">
+        {draft.order.map((id, i) => {
+          const s = US_SECTIONS.find((x) => x.id === id)!
+          const shown = !draft.hidden.includes(id)
+          return (
+            <li key={id} className={shown ? '' : 'off'}>
+              <label className="customise-toggle">
+                <input
+                  type="checkbox"
+                  checked={shown}
+                  onChange={() => update({ ...draft, hidden: shown ? [...draft.hidden, id] : draft.hidden.filter((h) => h !== id) })}
+                />
+                <span aria-hidden>{s.emoji}</span> {t(s.label)}
+              </label>
+              <button className="icon-button" onClick={() => update({ ...draft, order: move(draft.order, id, -1) })} disabled={i === 0} aria-label={t('Move up')}>
+                ↑
+              </button>
+              <button className="icon-button" onClick={() => update({ ...draft, order: move(draft.order, id, 1) })} disabled={i === draft.order.length - 1} aria-label={t('Move down')}>
+                ↓
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <button className="button" onClick={() => update(resolveLayout(null))}>
+        ↺ {t('Back to the default')}
+      </button>
+    </Sheet>
   )
 }
 
@@ -393,12 +469,29 @@ function UpcomingCard({ space, today }: { space: Space; today: string }) {
 
 function MoodHistory({ space, moods }: { space: Space; moods: Item<MoodData>[] | null }) {
   const [all, setAll] = useState(false)
+  const [open, setOpen] = useState(false)
   const list = all ? (moods ?? []) : (moods ?? []).slice(0, 6)
   const name = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? '?'))
 
+  if (!open) {
+    return (
+      <button className="card mood-history-open" onClick={() => setOpen(true)}>
+        <span>📈 {t('Mood history')}</span>
+        <span className="chevron" aria-hidden>
+          ›
+        </span>
+      </button>
+    )
+  }
+
   return (
     <section className="card">
-      <h2>{t('Mood history')}</h2>
+      <div className="card-head">
+        <h2>{t('Mood history')}</h2>
+        <button className="icon-button" onClick={() => setOpen(false)} aria-label={t('Close')}>
+          ×
+        </button>
+      </div>
       <MoodTimeline moods={moods} space={space} />
       <ul className="list mood-history">
         {list.map((mood) => {

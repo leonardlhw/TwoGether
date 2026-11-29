@@ -286,7 +286,11 @@ public class Notifier {
                 }
             }
             case "todo" -> {
-                if (!old.path("done").asBoolean(false) && now.path("done").asBoolean(false)) {
+                boolean ticked = !old.path("done").asBoolean(false) && now.path("done").asBoolean(false);
+                // A repeating to-do doesn't stay done: it moves on, and records when it was ticked.
+                boolean repeated = !now.path("lastDoneAt").asString("").isBlank()
+                        && !now.path("lastDoneAt").asString("").equals(old.path("lastDoneAt").asString(""));
+                if (ticked || repeated) {
                     String text = now.path("text").asString("");
                     activity(who, new PushService.Message("✅ " + name + " finished a to-do", text, "✅ " + name + " 完成了一个待办", text, "todo"));
                 }

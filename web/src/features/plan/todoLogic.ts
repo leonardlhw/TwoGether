@@ -10,6 +10,63 @@ export interface TodoData {
   /** Optional due day and time ('HH:MM'). With a date, a reminder is sent (at the time, or 9 am). */
   dueDate?: ISODate | null
   dueTime?: string | null
+  /** Comes back after it's ticked off: on its next day (the date moves on, it stays not done). */
+  repeat?: Repeat | null
+  /** When a repeating to-do was last ticked off (ISO time). */
+  lastDoneAt?: string | null
+}
+
+export type Repeat = 'daily' | 'weekdays' | 'weekends' | 'weekly' | 'monthly'
+
+export const REPEATS: { value: Repeat | ''; label: string }[] = [
+  { value: '', label: 'Doesn’t repeat' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekdays', label: 'Every weekday (Mon–Fri)' },
+  { value: 'weekends', label: 'Every weekend (Sat & Sun)' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'monthly', label: 'Every month' },
+]
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const at = (day: ISODate) => new Date(`${day}T12:00:00`)
+
+/** Does this day fit the pattern? (weekly and monthly fit any day: they step from their own date) */
+function fits(day: Date, repeat: Repeat) {
+  const w = day.getDay()
+  if (repeat === 'weekdays') return w >= 1 && w <= 5
+  if (repeat === 'weekends') return w === 0 || w === 6
+  return true
+}
+
+/** The first day on or after `day` that fits (e.g. a weekday to-do set on Saturday starts Monday). */
+export function alignToRepeat(day: ISODate, repeat: Repeat): ISODate {
+  const d = at(day)
+  while (!fits(d, repeat)) d.setDate(d.getDate() + 1)
+  return iso(d)
+}
+
+/** The next day after `after` that a repeating to-do is due, counting from its own date `from`. */
+export function nextDue(from: ISODate, repeat: Repeat, after: ISODate): ISODate {
+  const d = at(from)
+  const step = () => {
+    if (repeat === 'weekly') d.setDate(d.getDate() + 7)
+    else if (repeat === 'monthly') {
+      const want = at(from).getDate()
+      d.setDate(1)
+      d.setMonth(d.getMonth() + 1)
+      d.setDate(Math.min(want, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+    } else d.setDate(d.getDate() + 1)
+  }
+  do step()
+  while (iso(d) <= after || !fits(d, repeat))
+  return iso(d)
+}
+
+/** Ticking off a repeating to-do: it moves to its next day after today (or after its date, if that's later). */
+export function tickRepeating(d: TodoData, today: ISODate, now = new Date()): TodoData {
+  const from = d.dueDate ?? today
+  const after = from > today ? from : today
+  return { ...d, done: false, dueDate: nextDue(from, d.repeat!, after), lastDoneAt: now.toISOString() }
 }
 
 /** "Today 5:00 PM", "Tomorrow", "Mon 2 Dec", "Overdue · 28 Nov". */

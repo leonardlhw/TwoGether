@@ -538,3 +538,50 @@ describe('today timeline', () => {
     expect(timeline({ ...none, poops: [it_('p', 'b', at(9), { startAt: at(9), endAt: null })] }, ['a'], day)).toEqual([])
   })
 })
+
+import { alignToRepeat, nextDue, tickRepeating } from '../features/plan/todoLogic'
+
+describe('repeating to-dos', () => {
+  // 2026-11-27 is a Friday.
+  it('finds the next day for each kind of repeat', () => {
+    expect(nextDue('2026-11-27', 'daily', '2026-11-27')).toBe('2026-11-28')
+    expect(nextDue('2026-11-27', 'weekdays', '2026-11-27')).toBe('2026-11-30')
+    expect(nextDue('2026-11-27', 'weekends', '2026-11-27')).toBe('2026-11-28')
+    expect(nextDue('2026-11-27', 'weekly', '2026-11-27')).toBe('2026-12-04')
+    expect(nextDue('2026-01-31', 'monthly', '2026-01-31')).toBe('2026-02-28')
+    expect(alignToRepeat('2026-11-28', 'weekdays')).toBe('2026-11-30')
+  })
+
+  it('moves on after ticking, never back into the past', () => {
+    const late = tickRepeating({ text: 'Gym', done: false, assignee: 'both', dueDate: '2026-11-20', repeat: 'weekly' }, '2026-11-29')
+    expect(late).toMatchObject({ done: false, dueDate: '2026-12-04' })
+    expect(late.lastDoneAt).toBeTruthy()
+    const early = tickRepeating({ text: 'Bins', done: false, assignee: 'both', dueDate: '2026-11-30', repeat: 'weekdays' }, '2026-11-29')
+    expect(early.dueDate).toBe('2026-12-01')
+  })
+})
+
+import { canDoOn, daysLabel } from '../features/bucket/bucketDays'
+import { resolveLayout } from '../features/us/usLayout'
+
+describe('bucket list days and Us layout', () => {
+  it('knows which days fit', () => {
+    const sunday = new Date(2026, 10, 29)
+    expect(canDoOn([0], sunday)).toBe(true)
+    expect(canDoOn([1, 2, 3, 4, 5], sunday)).toBe(false)
+    expect(canDoOn([], sunday)).toBe(true)
+    expect(daysLabel([0])).toBe('Sundays only')
+    expect(daysLabel([6, 0])).toBe('Weekends')
+    expect(daysLabel([1, 3])).toBe('Mon, Wed')
+    expect(daysLabel([])).toBeNull()
+  })
+
+  it('keeps my order and slots new cards in where they belong', () => {
+    const l = resolveLayout({ order: ['timeline', 'status'], hidden: ['recap', 'nope'] })
+    expect(l.order.indexOf('timeline')).toBeLessThan(l.order.indexOf('status'))
+    expect(l.order[0]).toBe('timeline')
+    expect(l.order).toContain('upcoming')
+    expect(l.order.length).toBe(10)
+    expect(l.hidden).toEqual(['recap'])
+  })
+})

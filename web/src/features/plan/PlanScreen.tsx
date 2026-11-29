@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { celebrate } from '../../lib/motion'
+import { celebrate, floatText } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { useSubmit } from '../../components/useSubmit'
@@ -10,7 +10,7 @@ import type { Item, Space } from '../../lib/types'
 import { Sheet } from '../../components/Sheet'
 import { todayISO } from '../../lib/dates'
 import { takeIntent } from '../../lib/intent'
-import { dueLabel, sortTodos, type TodoData } from './todoLogic'
+import { alignToRepeat, dueLabel, REPEATS, sortTodos, tickRepeating, type Repeat, type TodoData } from './todoLogic'
 import { Goals } from './Goals'
 import { Timetable } from './Timetable'
 
@@ -75,6 +75,7 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   const [withDate, setWithDate] = useState(false)
   const [dueDate, setDueDate] = useState(todayISO())
   const [dueTime, setDueTime] = useState('')
+  const [repeat, setRepeat] = useState<Repeat | ''>('')
   const [editing, setEditing] = useState<Item<TodoData> | null>(null)
   const closeEdit = useCallback(() => setEditing(null), [])
   const { busy, error, run } = useSubmit()
@@ -83,11 +84,13 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
 
   async function add(e: FormEvent) {
     e.preventDefault()
-    const data: TodoData = { text: text.trim(), done: false, assignee, dueDate: withDate ? dueDate : null, dueTime: withDate && dueTime ? dueTime : null }
+    const date = withDate ? (repeat ? alignToRepeat(dueDate, repeat) : dueDate) : null
+    const data: TodoData = { text: text.trim(), done: false, assignee, dueDate: date, dueTime: withDate && dueTime ? dueTime : null, repeat: withDate && repeat ? repeat : null }
     if (await run(() => api.addItem<TodoData>('todo', data))) {
       setText('')
       setWithDate(false)
       setDueTime('')
+      setRepeat('')
       todos.reload()
     }
   }
@@ -116,7 +119,10 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   }
 
   async function toggle(todo: Item<TodoData>, el?: Element | null) {
-    if (await run(() => api.updateItem(todo.id, { ...todo.data, done: !todo.data.done }))) {
+    // A repeating to-do never stays ticked: it moves on to its next day.
+    const next = todo.data.repeat && !todo.data.done ? tickRepeating(todo.data, today) : { ...todo.data, done: !todo.data.done }
+    if (await run(() => api.updateItem(todo.id, next))) {
+      if (todo.data.repeat) floatTextNext(el, next.dueDate)
       if (!todo.data.done) celebrate(['✅', '✨', '🎉'], el, 10)
       todos.reload()
     }
@@ -131,13 +137,14 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
           <div className="due-fields">
             <Field label={`📅 ${t('Date')}`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
             <Field label={`⏰ ${t('Time (optional)')}`} type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+            <RepeatPicker value={repeat} onChange={setRepeat} />
             <button type="button" className="link-button" onClick={() => setWithDate(false)}>
               {t('No date')}
             </button>
           </div>
         ) : (
           <button type="button" className="button small" onClick={() => setWithDate(true)}>
-            📅 {t('Add date & time')}
+            📅 {t('Add date, time or repeat')}
           </button>
         )}
         {withDate && <p className="muted small">🔔 {t('You will both get a reminder at that time (or 9 am if no time).')}</p>}
@@ -169,6 +176,7 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
                         {todo.data.dueTime ? '⏰' : '📅'} {due.text}
                       </span>
                     )}
+                    {todo.data.repeat && <span className="due-chip repeat">🔁 {t(REPEATS.find((r) => r.value === todo.data.repeat)?.label ?? '')}</span>}
                   </span>
                 </button>
                 {partner && !todo.data.done && (todo.data.assignee === partner.id || todo.data.assignee === 'both') && (
@@ -200,12 +208,23 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
   const [assignee, setAssignee] = useState(d.assignee)
   const [dueDate, setDueDate] = useState(d.dueDate ?? '')
   const [dueTime, setDueTime] = useState(d.dueTime ?? '')
+  const [repeat, setRepeat] = useState<Repeat | ''>(d.repeat ?? '')
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return setError(t('Write what needs doing.'))
-    const data: TodoData = { ...d, text: text.trim(), assignee, dueDate: dueDate || null, dueTime: dueDate && dueTime ? dueTime : null }
+    // Repeating needs a start day: today if none was picked.
+    const start = dueDate || (repeat ? todayISO() : '')
+    const data: TodoData = {
+      ...d,
+      text: text.trim(),
+      assignee,
+      dueDate: start ? (repeat ? alignToRepeat(start, repeat) : start) : null,
+      dueTime: start && dueTime ? dueTime : null,
+      repeat: repeat || null,
+      done: repeat ? false : d.done,
+    }
     if (await run(() => api.updateItem(props.item.id, data))) {
       props.onSaved()
       props.onClose()
@@ -228,8 +247,9 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
           <Field label={`📅 ${t('Date')}`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           <Field label={`⏰ ${t('Time (optional)')}`} type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
         </div>
+        <RepeatPicker value={repeat} onChange={setRepeat} />
         {dueDate && (
-          <button type="button" className="link-button" onClick={() => { setDueDate(''); setDueTime('') }}>
+          <button type="button" className="link-button" onClick={() => { setDueDate(''); setDueTime(''); setRepeat('') }}>
             {t('Remove date & time')}
           </button>
         )}
@@ -243,4 +263,26 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
       </form>
     </Sheet>
   )
+}
+
+function RepeatPicker({ value, onChange }: { value: Repeat | ''; onChange: (v: Repeat | '') => void }) {
+  return (
+    <label className="field">
+      <span className="field-label">🔁 {t('Repeat')}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value as Repeat | '')}>
+        {REPEATS.map((r) => (
+          <option key={r.value} value={r.value}>
+            {t(r.label)}
+          </option>
+        ))}
+      </select>
+      {value && <span className="field-hint">{t('Tick it off and it comes back on its next day, with a reminder.')}</span>}
+    </label>
+  )
+}
+
+/** "Next: Mon 2 Dec" floats up from the box after ticking a repeating to-do. */
+function floatTextNext(el: Element | null | undefined, day: string | null | undefined) {
+  if (!day) return
+  floatText(`🔁 ${t('Next: {day}', { day: new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) })}`, el ?? null)
 }

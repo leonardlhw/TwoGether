@@ -108,11 +108,11 @@ export function resetPetPositions() {
   }
 }
 
-/** Parked pets tuck partly past the screen edge, so they cover less of the page but stay easy to grab. */
-const TUCK = SIZE * 0.4
+/** Parked pets sit fully on screen, a little in from the edge (no longer half tucked away). */
+const EDGE_GAP = 6
 
 function clamp(p: { x: number; y: number }) {
-  return { x: Math.min(Math.max(-TUCK, p.x), innerWidth - SIZE + TUCK), y: Math.min(Math.max(50, p.y), innerHeight - SIZE - 70) }
+  return { x: Math.min(Math.max(EDGE_GAP, p.x), innerWidth - SIZE - EDGE_GAP), y: Math.min(Math.max(50, p.y), innerHeight - SIZE - 70) }
 }
 
 let audio: AudioContext | null = null

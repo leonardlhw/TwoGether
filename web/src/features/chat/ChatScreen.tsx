@@ -2,7 +2,7 @@ import { nearBottom, scrollToBottom } from '../../lib/scroll'
 import { currentStatus, type StatusData } from '../status/statusLogic'
 import { StatusLine, useNowTick } from '../status/StatusCard'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { celebrate } from '../../lib/motion'
+import { popReaction } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
 import { PHOTO_CACHE } from '../../lib/cache'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -584,7 +584,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
                 className={acting.data.reactions?.[space.me] === e ? 'on' : undefined}
                 aria-pressed={acting.data.reactions?.[space.me] === e}
                 onClick={() => {
-                  if (acting.data.reactions?.[space.me] !== e) celebrate([e], null, 10)
+                  if (acting.data.reactions?.[space.me] !== e) popReaction(e, document.getElementById(`msg-${acting.id}`))
                   react(acting, e)
                   setActing(null)
                 }}

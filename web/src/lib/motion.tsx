@@ -63,6 +63,31 @@ export function celebrate(emojis: string[], from?: From, count = 18) {
   setTimeout(() => fx.remove(), 1700)
 }
 
+/**
+ * A reaction, like on Instagram stories: one emoji pops up from the button and floats away,
+ * with a few small ones rising beside it. Gentle enough not to cover what you're looking at.
+ */
+export function popReaction(emoji: string, from?: From) {
+  haptic(15)
+  playSound('tap')
+  if (reducedMotion()) return
+  const { x, y } = originOf(from)
+  const fx = layer()
+  const parts = [{ dx: 0, s: 2.6, delay: 0, main: true }, ...[-34, -14, 14, 34].map((dx, i) => ({ dx, s: 1.1, delay: 70 + i * 50, main: false }))]
+  for (const p of parts) {
+    const el = document.createElement('span')
+    el.textContent = emoji
+    el.className = p.main ? 'fx-react main' : 'fx-react'
+    el.style.setProperty('--x', `${x}px`)
+    el.style.setProperty('--y', `${y}px`)
+    el.style.setProperty('--dx', `${p.dx}px`)
+    el.style.setProperty('--s', `${p.s}rem`)
+    el.style.animationDelay = `${p.delay}ms`
+    fx.appendChild(el)
+  }
+  setTimeout(() => fx.remove(), 1400)
+}
+
 /** Text that floats up from an element and fades, like "+250 ml". */
 export function floatText(text: string, from?: From) {
   if (reducedMotion()) return
