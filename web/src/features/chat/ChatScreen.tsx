@@ -136,6 +136,27 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     bottom.current?.scrollIntoView({ block: 'end' })
   }, [newest?.id, keyboard, panel])
 
+  // Always open at the latest message. Photos, stickers and voice notes finish loading a moment
+  // later and push the bottom down, so keep following it while I'm at (or near) the bottom.
+  const openedAt = useRef(Date.now())
+  useEffect(() => {
+    const toBottom = () => window.scrollTo(0, document.documentElement.scrollHeight)
+    const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160
+    toBottom()
+    const timers = [60, 250, 600].map((ms) => setTimeout(toBottom, ms))
+    const onLoad = () => {
+      if (Date.now() - openedAt.current < 2500 || nearBottom()) toBottom()
+    }
+    document.addEventListener('load', onLoad, true) // images load without bubbling, so listen while capturing
+    return () => {
+      timers.forEach(clearTimeout)
+      document.removeEventListener('load', onLoad, true)
+    }
+  }, [])
+  useEffect(() => {
+    if (props.messages) bottom.current?.scrollIntoView({ block: 'end' })
+  }, [props.messages === null])
+
   function startReply(m: Item<ChatData>) {
     setReplyTo(m)
     input.current?.focus()

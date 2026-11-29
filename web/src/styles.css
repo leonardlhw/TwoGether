@@ -4301,3 +4301,5 @@ img.moment-avatar { object-fit: cover; object-position: center; }
 .story-media img.story-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(0.7); }
 .story-media img.story-photo { position: relative; width: 100%; height: 100%; object-fit: contain; }
 .story-media img.story-photo.fill { object-fit: cover; }
+/* The chat page doesn't rise in: its message box is pinned to the screen and would jump during it. */
+.content > .chat { animation: none; }

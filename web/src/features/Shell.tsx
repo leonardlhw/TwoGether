@@ -103,7 +103,8 @@ export function Shell({ space }: { space: Space }) {
   const isPage = tab in PAGE_TITLES
 
   useEffect(() => {
-    window.scrollTo(0, 0) // each tab opens at its top
+    // Each tab opens at its top, except chat, which opens at the newest message.
+    if (tab !== 'chat') window.scrollTo(0, 0)
     try {
       localStorage.setItem(TAB_KEY, tab)
     } catch {

@@ -21,7 +21,7 @@ interface TodoData {
 type Section = 'goals' | 'todos' | 'timetable'
 
 export function PlanScreen({ space }: { space: Space }) {
-  const [section, setSection] = useState<Section>('goals')
+  const [section, setSection] = useState<Section>('todos')
   return (
     <>
       <Segmented
@@ -29,9 +29,9 @@ export function PlanScreen({ space }: { space: Space }) {
         value={section}
         onChange={setSection}
         options={[
-          { value: 'goals', label: t('Goals') },
           { value: 'todos', label: t('To-dos') },
           { value: 'timetable', label: t('Timetable') },
+          { value: 'goals', label: t('Goals') },
         ]}
       />
       {section === 'goals' && <Goals space={space} />}
