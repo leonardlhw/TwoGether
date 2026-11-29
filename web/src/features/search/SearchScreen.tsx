@@ -39,7 +39,7 @@ const SOURCES: Source[] = [
   { kind: 'bucket', icon: '🪣', label: 'Bucket list', tab: 'bucket', text: (d) => [s(d.title)] },
   { kind: 'moment', icon: '📸', label: 'Moments', tab: 'moments', text: (d) => [s(d.caption), s(d.text)] },
   { kind: 'pet', icon: '🐾', label: 'Pets', tab: 'pets', text: (d) => [s(d.name), s(d.species)] },
-  { kind: 'habit', icon: '🫙', label: 'Habit jar', tab: 'habits', text: (d) => [s(d.title), s(d.punishment), s(d.reward)] },
+  { kind: 'habit', icon: '🫙', label: 'Bad habit jar', tab: 'habits', text: (d) => [s(d.title), s(d.punishment), s(d.reward)] },
   { kind: 'chore', icon: '🧽', label: 'Chores', tab: 'chores', text: (d) => [s(d.title)] },
   { kind: 'makeup_msg', icon: '💋', label: 'Kiss & make up', tab: 'makeup', text: (d) => [s(d.text)] },
 ]

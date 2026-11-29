@@ -635,3 +635,16 @@ describe('notification list', () => {
     expect(unreadCount(list, null)).toBe(3)
   })
 })
+
+import { zodiacOf } from '../features/us/zodiac'
+
+describe('star signs', () => {
+  it('finds the sign from a birthday, Capricorn across the new year', () => {
+    expect(zodiacOf('1998-12-20')?.name).toBe('Sagittarius')
+    expect(zodiacOf('1999-12-25')?.name).toBe('Capricorn')
+    expect(zodiacOf('2000-01-05')?.name).toBe('Capricorn')
+    expect(zodiacOf('1999-12-10')?.name).toBe('Sagittarius')
+    expect(zodiacOf('1997-08-01')?.name).toBe('Leo')
+    expect(zodiacOf(null)).toBeNull()
+  })
+})

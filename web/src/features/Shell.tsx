@@ -59,7 +59,7 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   more: () => t('Settings'),
   memories: () => t('Memories'),
   letters: () => t('Letters'),
-  habits: () => t('Habit jar'),
+  habits: () => t('Bad habit jar'),
   body: () => t('Water & poop'),
   shopping: () => t('Shopping list'),
   wishes: () => t('Wishlist'),

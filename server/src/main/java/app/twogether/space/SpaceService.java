@@ -24,7 +24,7 @@ public class SpaceService {
     public enum State { NEW, WAITING_FOR_PARTNER, FULL }
 
     /** `displayName` is the short name shown in most places; `fullName` is for when it matters. */
-    public record MemberView(UUID id, String displayName, String fullName, String nickname, LocalDate birthday) {}
+    public record MemberView(UUID id, String displayName, String fullName, String nickname, LocalDate birthday, String gender) {}
 
     /** `leaveRequest`: someone asked to leave and is waiting for the other to approve, or null. */
     public record SpaceView(String name, LocalDate startDate, String inviteCode, List<MemberView> members, UUID me,
@@ -100,7 +100,7 @@ public class SpaceService {
     public SpaceView view(UUID me) {
         OurSpace space = spaces.find().orElseThrow(() -> ApiException.notFound("Our space does not exist yet."));
         List<MemberView> people = members.findAll().stream()
-                .map(m -> new MemberView(m.id(), m.shortName(), m.displayName(), m.nickname(), m.birthday()))
+                .map(m -> new MemberView(m.id(), m.shortName(), m.displayName(), m.nickname(), m.birthday(), m.gender()))
                 .toList();
         // My own sign-in name only; my partner's is never sent to me.
         String myUsername = members.findById(me).map(Member::username).orElse(null);
@@ -116,13 +116,20 @@ public class SpaceService {
     }
 
     @Transactional
-    public void updateProfile(UUID me, String fullName, String nickname, LocalDate birthday) {
+    public void updateProfile(UUID me, String fullName, String nickname, LocalDate birthday, String gender) {
         if (fullName == null || fullName.isBlank()) {
             throw ApiException.badRequest("Your name cannot be empty.");
         }
         members.updateProfile(me, fullName.trim(), birthday);
         if (nickname != null) {
             members.updateNickname(me, nickname.isBlank() ? null : nickname.trim());
+        }
+        if (gender != null) {
+            String g = gender.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!g.isEmpty() && !java.util.Set.of("male", "female", "other").contains(g)) {
+                throw ApiException.badRequest("Unknown gender.");
+            }
+            members.updateGender(me, g.isEmpty() ? null : g);
         }
     }
 

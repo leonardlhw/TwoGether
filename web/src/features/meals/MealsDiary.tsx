@@ -76,8 +76,8 @@ export function MealsDiary({ space }: { space: Space }) {
   const ateBy = (id: string) => list.filter((m) => m.data.who === id || m.data.who === 'both').length
   const together = list.filter((m) => m.data.who === 'both').length
   const loved = list.find((m) => m.data.rating === 3)
-  const myFace = avatarOf(avatars.data, space.me, 0)
-  const theirFace = partner ? avatarOf(avatars.data, partner.id, 1) : null
+  const myFace = avatarOf(avatars.data, space.me, 0, space.members.find((m) => m.id === space.me)?.gender)
+  const theirFace = partner ? avatarOf(avatars.data, partner.id, 1, partner.gender) : null
   const first = partner?.displayName ?? ''
 
   return (

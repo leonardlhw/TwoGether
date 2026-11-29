@@ -97,7 +97,10 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
 
   return (
     <>
-      <UsSky partnerAsleep={partnerAsleep} />
+      <UsSky
+        partnerAsleep={partnerAsleep}
+        people={[...space.members].sort((a) => (a.id === space.me ? -1 : 1)).map((m) => ({ name: m.id === space.me ? t('Me') : m.displayName, birthday: m.birthday }))}
+      />
       <MomentsBar space={space} goTo={goTo} />
       {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
@@ -589,7 +592,7 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           <span className="shortcut-emoji" aria-hidden>
             🫙
           </span>
-          <span className="shortcut-label">{t('Habit jar')}</span>
+          <span className="shortcut-label">{t('Bad habit jar')}</span>
           <span className={fullJars ? 'small danger-text' : 'muted small'}>
             {fullJars === 1
               ? t('1 jar is full!')

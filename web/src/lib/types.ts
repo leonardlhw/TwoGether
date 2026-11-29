@@ -14,6 +14,8 @@ export interface Member {
   fullName?: string
   /** The display name I chose, if any (null: first name is used). */
   nickname?: string | null
+  /** 'male', 'female' or 'other'; null if not said. */
+  gender?: string | null
   birthday: ISODate | null
 }
 

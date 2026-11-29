@@ -17,8 +17,8 @@ import { AvatarScene } from './AvatarScene'
 export function AvatarScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => void }) {
   const avatars = useItems<AvatarData>('avatar')
   const partner = space.members.find((m) => m.id !== space.me)
-  const me = avatarOf(avatars.data, space.me, 0)
-  const them = partner ? avatarOf(avatars.data, partner.id, 1) : avatarOf(null, 'x', 1)
+  const me = avatarOf(avatars.data, space.me, 0, space.members.find((m) => m.id === space.me)?.gender)
+  const them = partner ? avatarOf(avatars.data, partner.id, 1, partner.gender) : avatarOf(null, 'x', 1)
   const [action, setAction] = useState<string | null>('wave')
   const [play, setPlay] = useState(0)
   const [editing, setEditing] = useState(false)

@@ -39,7 +39,7 @@ public class SpaceController {
      * My full name, short display name and birthday. `fullName` is the new field; older app versions
      * send it as `displayName`. Leave `nickname` out to keep it, or send "" to clear it.
      */
-    public record ProfileUpdate(@Size(max = 40) String fullName, @Size(max = 40) String displayName, @Size(max = 20) String nickname, LocalDate birthday) {}
+    public record ProfileUpdate(@Size(max = 40) String fullName, @Size(max = 40) String displayName, @Size(max = 20) String nickname, LocalDate birthday, @Size(max = 10) String gender) {}
 
     public record Export(OffsetDateTime exportedAt, SpaceView space, List<Item> items) {}
 
@@ -75,7 +75,7 @@ public class SpaceController {
     /** Replaces my full name and birthday (send both), and my display name if given. */
     @PutMapping("/me")
     public SpaceView updateMe(@Valid @RequestBody ProfileUpdate r, @AuthenticationPrincipal UUID me) {
-        space.updateProfile(me, r.fullName() != null ? r.fullName() : r.displayName(), r.nickname(), r.birthday());
+        space.updateProfile(me, r.fullName() != null ? r.fullName() : r.displayName(), r.nickname(), r.birthday(), r.gender());
         hub.changed("space");
         return space.view(me);
     }

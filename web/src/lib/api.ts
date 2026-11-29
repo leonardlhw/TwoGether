@@ -112,8 +112,8 @@ export const api = {
   space: () => request<Space>('GET', '/api/space'),
   updateSpace: (name: string, startDate: ISODate | null) => request<Space>('PUT', '/api/space', { name, startDate }),
   /** My full name, short display name ('' to use my first name) and birthday. */
-  updateMe: (fullName: string, nickname: string, birthday: ISODate | null) =>
-    request<Space>('PUT', '/api/me', { fullName, nickname, birthday }),
+  updateMe: (fullName: string, nickname: string, birthday: ISODate | null, gender: string) =>
+    request<Space>('PUT', '/api/me', { fullName, nickname, birthday, gender }),
   leave: async () => {
     await request<void>('DELETE', '/api/me')
     setToken(null)

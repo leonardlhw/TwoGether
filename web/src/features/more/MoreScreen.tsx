@@ -25,7 +25,7 @@ export function MoreScreen({ space }: { space: Space }) {
       <AppIconCard me={space.me} />
       <NotificationsCard me={space.me} />
       <SpaceForm space={space} />
-      <ProfileForm fullName={fullNameOf(me)} nickname={me.nickname ?? ''} birthday={me.birthday} username={space.myUsername ?? null} />
+      <ProfileForm fullName={fullNameOf(me)} nickname={me.nickname ?? ''} birthday={me.birthday} gender={me.gender ?? ''} username={space.myUsername ?? null} />
       {!partner && space.inviteCode && (
         <section className="card">
           <h2>{t('Invite code')}</h2>
@@ -65,8 +65,9 @@ function SpaceForm({ space }: { space: Space }) {
   )
 }
 
-function ProfileForm(props: { fullName: string; nickname: string; birthday: string | null; username: string | null }) {
+function ProfileForm(props: { fullName: string; nickname: string; birthday: string | null; gender: string; username: string | null }) {
   const [fullName, setFullName] = useState(props.fullName)
+  const [gender, setGender] = useState(props.gender)
   const [nickname, setNickname] = useState(props.nickname)
   const firstName = fullName.trim().split(/\s+/)[0] ?? ''
   const [birthday, setBirthday] = useState(props.birthday ?? '')
@@ -75,7 +76,7 @@ function ProfileForm(props: { fullName: string; nickname: string; birthday: stri
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    if (await run(() => api.updateMe(fullName.trim(), nickname.trim(), birthday || null))) {
+    if (await run(() => api.updateMe(fullName.trim(), nickname.trim(), birthday || null, gender))) {
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     }
@@ -109,6 +110,21 @@ function ProfileForm(props: { fullName: string; nickname: string; birthday: stri
         placeholder={firstName}
         hint={t('Short name shown everywhere else: chat, Us, notifications. Leave empty to use “{name}”.', { name: firstName })}
       />
+      <div className="field">
+        <span className="field-label">{t('Gender')}</span>
+        <div className="chips" role="radiogroup" aria-label={t('Gender')}>
+          {[
+            { v: 'male', label: `👨 ${t('Male')}` },
+            { v: 'female', label: `👩 ${t('Female')}` },
+            { v: 'other', label: `🌈 ${t('Other')}` },
+            { v: '', label: t('Prefer not to say') },
+          ].map((g) => (
+            <button key={g.v} type="button" role="radio" aria-checked={gender === g.v} className={gender === g.v ? 'chip selected' : 'chip'} onClick={() => setGender(g.v)}>
+              {g.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <Field label={t('My birthday')} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} hint={t('Shows up in Coming up for both of us')} />
       {error && <p className="error">{error}</p>}
       <button className="button primary" disabled={busy}>

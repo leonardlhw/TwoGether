@@ -26,15 +26,15 @@ public class MemberRepository {
     }
 
     public List<Member> findAll() {
-        return jdbc.sql("select " + COLUMNS + ", nickname from members order by created_at").query(MemberRepository::map).list();
+        return jdbc.sql("select " + COLUMNS + ", nickname, gender from members order by created_at").query(MemberRepository::map).list();
     }
 
     public Optional<Member> findById(UUID id) {
-        return jdbc.sql("select " + COLUMNS + ", nickname from members where id = ?").param(id).query(MemberRepository::map).optional();
+        return jdbc.sql("select " + COLUMNS + ", nickname, gender from members where id = ?").param(id).query(MemberRepository::map).optional();
     }
 
     public Optional<Member> findByUsername(String username) {
-        return jdbc.sql("select " + COLUMNS + ", nickname from members where username = ?")
+        return jdbc.sql("select " + COLUMNS + ", nickname, gender from members where username = ?")
                 .param(username)
                 .query(MemberRepository::map)
                 .optional();
@@ -50,6 +50,11 @@ public class MemberRepository {
         jdbc.sql("update members set display_name = ?, birthday = ? where id = ?")
                 .params(displayName, birthday, id)
                 .update();
+    }
+
+    /** Sets (or, with null, clears) my gender. */
+    public void updateGender(UUID id, String gender) {
+        jdbc.sql("update members set gender = ? where id = ?").params(gender, id).update();
     }
 
     /** Sets (or, with null, clears) my short display name. */
@@ -70,6 +75,7 @@ public class MemberRepository {
                 rs.getString("display_name"),
                 rs.getObject("birthday", LocalDate.class),
                 rs.getObject("created_at", OffsetDateTime.class),
-                rs.getString("nickname"));
+                rs.getString("nickname"),
+                rs.getString("gender"));
     }
 }

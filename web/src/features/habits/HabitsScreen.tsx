@@ -24,7 +24,7 @@ export function HabitsScreen({ space }: { space: Space }) {
     <div className="stack">
       <section className="card hero">
         <span className="hero-emoji" aria-hidden>🫙</span>
-        <h2>{t('Habit jar')}</h2>
+        <h2>{t('Bad habit jar')}</h2>
         <p className="muted">{t('Each slip drops a coin in the jar. A full jar means the punishment. Stay clean long enough and you earn the reward.')}</p>
         <button className="button primary" onClick={() => setEditing('new')}>
           + {t('New habit')}

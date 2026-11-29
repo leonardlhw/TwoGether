@@ -191,6 +191,12 @@ class TwoPartnersFlowTest {
         call("PUT", "/api/me", alex, """
                 {"fullName":"Alex Tan","nickname":"","birthday":null}""");
         assertThat(memberNamed(call("GET", "/api/space", alex, null).body(), "Alex Tan").get("displayName").asString()).isEqualTo("Alex");
+        // Gender is optional; only known values are kept.
+        assertThat(call("PUT", "/api/me", alex, """
+                {"fullName":"Alex Tan","gender":"male","birthday":null}""").status()).isEqualTo(200);
+        assertThat(memberNamed(call("GET", "/api/space", alex, null).body(), "Alex Tan").get("gender").asString()).isEqualTo("male");
+        assertThat(call("PUT", "/api/me", alex, """
+                {"fullName":"Alex Tan","gender":"robot","birthday":null}""").status()).isEqualTo(400);
 
         // Signing out ends that token.
 

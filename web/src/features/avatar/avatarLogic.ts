@@ -31,10 +31,13 @@ export const DEFAULT_AVATARS: AvatarData[] = [
   { skin: SKINS[0], hair: 'long', hairColor: HAIR_COLORS[1], eyes: 'big', mouth: 'smile', extra: 'blush', outfit: OUTFITS[0] },
 ]
 
-/** Someone's avatar, or a friendly default until they make one. */
-export function avatarOf(items: Item<AvatarData>[] | null | undefined, member: string, fallback = 0): AvatarData {
+/** Someone's avatar, or a friendly default until they make one (a boy or girl to match their gender, if set). */
+export function avatarOf(items: Item<AvatarData>[] | null | undefined, member: string, fallback = 0, gender?: string | null): AvatarData {
   const mine = (items ?? []).filter((a) => a.owner === member).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
-  return mine?.data ?? DEFAULT_AVATARS[fallback % DEFAULT_AVATARS.length]
+  if (mine) return mine.data
+  if (gender === 'male') return DEFAULT_AVATARS[0]
+  if (gender === 'female') return DEFAULT_AVATARS[1]
+  return DEFAULT_AVATARS[fallback % DEFAULT_AVATARS.length]
 }
 
 export function hasAvatar(items: Item<AvatarData>[] | null | undefined, member: string) {

@@ -11,11 +11,12 @@ public record Member(
         String displayName,
         LocalDate birthday,
         OffsetDateTime createdAt,
-        String nickname) {
+        String nickname,
+        String gender) {
 
     /** `displayName` is the full name; `nickname` the optional short one shown in most places. */
     public Member(UUID id, String username, String passwordHash, String displayName, LocalDate birthday, OffsetDateTime createdAt) {
-        this(id, username, passwordHash, displayName, birthday, createdAt, null);
+        this(id, username, passwordHash, displayName, birthday, createdAt, null, null);
     }
 
     /** The name to show day to day: my display name if I set one, else my first name. */

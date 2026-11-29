@@ -5260,3 +5260,23 @@ body { background: transparent; }
   .live { font-size: 0; gap: 0; padding: 0 4px; }
   .topbar .icon-button { width: 34px; }
 }
+
+/* ===================== Our star signs at night ===================== */
+.sky-band { display: flex; justify-content: space-around; align-items: flex-end; gap: 12px; min-height: 120px; padding: 6px 4px 0; pointer-events: none; }
+.sky-sign { display: grid; justify-items: center; gap: 2px; width: 44%; max-width: 150px; animation: fade 1s ease backwards; }
+.constellation { width: 96px; height: 96px; overflow: visible; }
+.constellation-lines line { stroke: #cfe0ff; stroke-width: 1.2; stroke-linecap: round; opacity: 0.55; filter: drop-shadow(0 0 2px #9ec2ff); stroke-dasharray: 160; stroke-dashoffset: 160; animation: draw-line 1.4s ease forwards; }
+@keyframes draw-line { to { stroke-dashoffset: 0; } }
+.star-glow { fill: #9ec2ff; opacity: 0.25; filter: blur(3px); }
+.star-core { fill: #fff; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px #9ec2ff); }
+.constellation-star { transform-box: fill-box; transform-origin: center; animation: star-twinkle 2.6s ease-in-out infinite; }
+@keyframes star-twinkle { 0%, 100% { opacity: 0.75; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.25); } }
+.sky-sign-label { display: grid; justify-items: center; color: #fff; font-weight: 800; font-size: 0.85rem; text-shadow: 0 0 6px #9ec2ff, 0 0 14px #6d8dff, 0 1px 2px #0008; }
+.sky-sign-label > span { font-size: 1.1rem; }
+.sky-sign-label small { font-weight: 600; font-size: 0.72rem; opacity: 0.85; }
+.us-sky.tall { height: 420px; }
+@media (prefers-reduced-motion: reduce) { .constellation-star, .constellation-lines line { animation: none; stroke-dashoffset: 0; } }
+/* With our star signs out, the moon sits between them. */
+.us-sky.tall .sky-orb { right: auto; left: calc(50% - 18px); top: 30px; }
+/* The bell's count sits off its corner, so the bell stays visible. */
+.bell-badge { top: -1px !important; right: -5px !important; min-width: 16px; height: 16px; padding: 0 4px; font-size: 0.62rem; line-height: 16px; }
