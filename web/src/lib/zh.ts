@@ -838,4 +838,9 @@ export const zh: Record<string, string> = {
   "Delete TwoGether from the Home Screen. Your data stays on the server.": "从主屏幕删除 TwoGether。你的资料都保存在服务器上。",
   "Open the site in Safari, sign in, then tap Share → Add to Home Screen.": "用 Safari 打开网站并登录，然后点「分享」→「添加到主屏幕」。",
   "Sign in once more in the new app.": "在新的 App 里再登录一次。",
+  "Your own spending: {name} owes nothing for it.": "你自己的花费：{name} 不需要分摊。",
+  "Hide this from {name}": "不让 {name} 看到",
+  "1 of your expenses is hidden from {name}.": "你有 1 笔支出 {name} 看不到。",
+  "{n} of your expenses are hidden from {name}.": "你有 {n} 笔支出 {name} 看不到。",
+  "Show them to {name}": "让 {name} 也看到",
 }

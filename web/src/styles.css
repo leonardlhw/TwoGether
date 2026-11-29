@@ -4288,3 +4288,5 @@ button.money-row:active { transform: scale(0.98); }
 }
 .icon-steps { background: var(--surface-2); }
 .icon-steps.changed { background: var(--accent-soft); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.hidden-note { display: grid; gap: 8px; margin-bottom: 12px; padding: 12px; border-radius: 14px; background: var(--accent-soft); }
+.hidden-note p { margin: 0; font-weight: 600; }

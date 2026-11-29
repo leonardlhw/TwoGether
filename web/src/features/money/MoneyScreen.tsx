@@ -208,6 +208,8 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
   const [paidBy, setPaidBy] = useState(d?.paidBy ?? me.id)
   const [split, setSplit] = useState<Split>(d?.split ?? (partner ? 'equal' : 'personal'))
   const [date, setDate] = useState(d?.date ?? todayISO())
+  // Seeing each other's spending is the point; hiding one is a choice, and only for my own.
+  const [hidden, setHidden] = useState(item?.visibility === 'private')
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
@@ -219,7 +221,7 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
     }
     const personal = split === 'personal'
     const data: ExpenseData = { amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: personal ? item?.owner ?? me.id : paidBy, split, date }
-    const visibility = personal ? 'private' : 'shared'
+    const visibility = personal && hidden && partner ? 'private' : 'shared'
     if (await run(() => (item ? api.updateItem(item.id, data, mineItem ? visibility : undefined) : api.addItem('expense', data, visibility)))) {
       props.onSaved()
       props.onClose()
@@ -270,7 +272,17 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
                 />
               </div>
             )}
-            {split === 'personal' && <p className="muted small">{t('Only you will see this one.')}</p>}
+            {split === 'personal' && (
+              <>
+                <p className="muted small">{t('Your own spending: {name} owes nothing for it.', { name: other })}</p>
+                {mineItem && (
+                  <label className="check">
+                    <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+                    🔒 {t('Hide this from {name}', { name: other })}
+                  </label>
+                )}
+              </>
+            )}
           </>
         )}
         <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -374,9 +386,28 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
   const me = props.space.members.find((m) => m.id === props.space.me)!
   const partner = props.space.members.find((m) => m.id !== props.space.me) ?? null
   const used = [...new Set(props.list.map((e) => e.data.category))]
+  const hiddenMine = props.list.filter((e) => e.owner === props.space.me && e.visibility === 'private')
+  const { busy, run } = useSubmit()
+
+  /** Expenses that were hidden (before, "Just mine" always hid them): let my partner see them. */
+  async function showAll() {
+    if (await run(async () => {
+      for (const e of hiddenMine) await api.updateItem(e.id, e.data, 'shared')
+    })) props.onChange()
+  }
 
   return (
     <section className="card">
+      {partner && hiddenMine.length > 0 && (
+        <div className="hidden-note">
+          <p>
+            🔒 {hiddenMine.length === 1 ? t('1 of your expenses is hidden from {name}.', { name: partner.displayName }) : t('{n} of your expenses are hidden from {name}.', { n: hiddenMine.length, name: partner.displayName })}
+          </p>
+          <button className="button primary small" onClick={showAll} disabled={busy}>
+            {t('Show them to {name}', { name: partner.displayName })}
+          </button>
+        </div>
+      )}
       <div className="card-head">
         <h2>{t('Recent')}</h2>
         {all.length > 0 && <span className="muted small">{t('Tap one to change it')}</span>}
@@ -391,10 +422,14 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
                 <div>
                   <p>
                     {item.data.note || t(item.data.category)}
-                    {item.data.split === 'personal' && <span className="tag">{t('Only me')}</span>}
+                    {item.visibility === 'private' ? (
+                      <span className="tag">🔒 {t('Hidden')}</span>
+                    ) : (
+                      item.data.split === 'personal' && <span className="tag">{t('Just mine')}</span>
+                    )}
                   </p>
                   <p className="muted small">
-                    {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(item.data.paidBy) })}
+                    {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(props.space.members.some((m) => m.id === item.data.paidBy) ? item.data.paidBy : item.owner) })}
                   </p>
                 </div>
                 <span className="num">{formatMoney(item.data.amount, props.currency)}</span>
