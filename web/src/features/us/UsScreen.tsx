@@ -7,7 +7,9 @@ import { useItems } from '../../lib/hooks'
 import type { CountdownData, Item, Member, MoodData, MoodLevel, NudgeData, Space } from '../../lib/types'
 import { upcomingDates } from '../../lib/upcoming'
 import type { MealData } from '../food/FoodScreen'
+import type { PetData } from '../pets/pets'
 import type { Tab } from '../Shell'
+import { celebrateMood } from './MoodBurst'
 import { latestMood, moodFor, MOODS, quickReplies } from './moods'
 import { t } from '../../lib/i18n'
 
@@ -40,6 +42,8 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         <MyMood me={me} latest={latestMood(moods.data, me.id)} onSaved={moods.reload} />
         {partner && <PartnerMood partner={partner} latest={latestMood(moods.data, partner.id)} />}
       </section>
+
+      <MoodHistory space={space} moods={moods.data} />
 
       <UpcomingCard space={space} today={today} />
     </>
@@ -161,7 +165,11 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
     e.preventDefault()
     if (!level) return
     const data: MoodData = note.trim() ? { level, note: note.trim() } : { level }
-    const ok = await run(() => api.addItem('mood', data, isPrivate ? 'private' : 'shared'))
+    let saved: Item<MoodData> | null = null
+    const ok = await run(async () => {
+      saved = await api.addItem<MoodData>('mood', data, isPrivate ? 'private' : 'shared')
+    })
+    if (ok && saved) celebrateMood(saved)
     if (ok) {
       setEditing(false)
       setLevel(null)
@@ -278,7 +286,8 @@ function UpcomingCard({ space, today }: { space: Space; today: string }) {
   const [title, setTitle] = useState('')
   const [date, setDate] = useState('')
   const { busy, error, run } = useSubmit()
-  const list = upcomingDates(space, countdowns.data ?? [], today).slice(0, 6)
+  const pets = useItems<PetData>('pet')
+  const list = upcomingDates(space, countdowns.data ?? [], today, (pets.data ?? []).map((p) => p.data)).slice(0, 6)
 
   async function add(e: FormEvent) {
     e.preventDefault()
@@ -335,6 +344,44 @@ function UpcomingCard({ space, today }: { space: Space; today: string }) {
         </ul>
       )}
       {error && <p className="error">{error}</p>}
+    </section>
+  )
+}
+
+function MoodHistory({ space, moods }: { space: Space; moods: Item<MoodData>[] | null }) {
+  const [all, setAll] = useState(false)
+  if (!moods || moods.length === 0) return null
+  const list = all ? moods : moods.slice(0, 6)
+  const name = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? '?'))
+
+  return (
+    <section className="card">
+      <h2>{t('Mood history')}</h2>
+      <ul className="list mood-history">
+        {list.map((mood) => {
+          const m = moodFor(mood.data.level)
+          return (
+            <li key={mood.id}>
+              <span className="history-face" aria-hidden>
+                {m.face}
+              </span>
+              <div>
+                <p>
+                  <strong>{name(mood.owner)}</strong> · {t(m.label)}
+                  {mood.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
+                </p>
+                {mood.data.note && <p className="mood-note">{mood.data.note}</p>}
+              </div>
+              <span className="muted small nowrap">{timeAgo(mood.createdAt)}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {moods.length > 6 && (
+        <button className="button small" onClick={() => setAll((v) => !v)}>
+          {all ? t('Show less') : t('Show more')}
+        </button>
+      )}
     </section>
   )
 }

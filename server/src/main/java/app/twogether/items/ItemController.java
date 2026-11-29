@@ -3,6 +3,7 @@ package app.twogether.items;
 import app.twogether.common.ApiException;
 import app.twogether.common.Times;
 import app.twogether.live.LiveHub;
+import app.twogether.push.Notifier;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.time.OffsetDateTime;
@@ -38,10 +39,12 @@ public class ItemController {
 
     private final ItemRepository items;
     private final LiveHub hub;
+    private final Notifier notifier;
 
-    public ItemController(ItemRepository items, LiveHub hub) {
+    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier) {
         this.items = items;
         this.hub = hub;
+        this.notifier = notifier;
     }
 
     /** ?kind=mood for all, oldest first; add &latest=20 for the newest 20, newest first. */
@@ -67,6 +70,7 @@ public class ItemController {
         Item item = new Item(UUID.randomUUID(), r.kind(), me, visibility, json(r.data()), now, now);
         items.insert(item);
         announce(item.kind(), item.isShared(), me);
+        notifier.itemCreated(item);
         return item;
     }
 

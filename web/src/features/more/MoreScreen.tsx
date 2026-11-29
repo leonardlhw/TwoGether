@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import { useLang, useLiveStatus } from '../../lib/hooks'
 import { setLang, t } from '../../lib/i18n'
 import { Segmented } from '../../components/Segmented'
+import { NotificationsCard } from './NotificationsCard'
 import type { Space } from '../../lib/types'
 
 export function MoreScreen({ space }: { space: Space }) {
@@ -18,6 +19,7 @@ export function MoreScreen({ space }: { space: Space }) {
         <h2>Language · 语言</h2>
         <Segmented label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }]} />
       </section>
+      <NotificationsCard />
       <SpaceForm space={space} />
       <ProfileForm displayName={me.displayName} birthday={me.birthday} />
       {!partner && space.inviteCode && (

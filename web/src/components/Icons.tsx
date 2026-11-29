@@ -45,3 +45,13 @@ export const MoreIcon = () => (
     <circle cx="18.5" cy="12" r="1.2" />
   </svg>
 )
+
+export const PawIcon = () => (
+  <svg {...base}>
+    <circle cx="6.5" cy="10" r="1.8" />
+    <circle cx="10" cy="6" r="1.8" />
+    <circle cx="14" cy="6" r="1.8" />
+    <circle cx="17.5" cy="10" r="1.8" />
+    <path d="M12 11.5c-2.6 0-5 3.2-5 5.3 0 1.6 1.3 2.2 2.6 2.2 1 0 1.6-.5 2.4-.5s1.4.5 2.4.5c1.3 0 2.6-.6 2.6-2.2 0-2.1-2.4-5.3-5-5.3z" />
+  </svg>
+)

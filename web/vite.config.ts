@@ -15,7 +15,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // Never answer API calls or the live socket from the offline cache.
-      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/ws/] },
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/ws/], importScripts: ['push-sw.js'] },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'TwoGether',

@@ -1,21 +1,24 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { FoodIcon, HeartIcon, MoneyIcon, MoreIcon, PlanIcon } from '../components/Icons'
+import { FoodIcon, HeartIcon, MoneyIcon, MoreIcon, PawIcon, PlanIcon } from '../components/Icons'
 import { useLiveStatus } from '../lib/hooks'
 import type { Space } from '../lib/types'
 import { FoodScreen } from './food/FoodScreen'
 import { MoneyScreen } from './money/MoneyScreen'
+import { PetsScreen } from './pets/PetsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoreScreen } from './more/MoreScreen'
+import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 import { t } from '../lib/i18n'
 
-export type Tab = 'us' | 'plan' | 'money' | 'food' | 'more'
+export type Tab = 'us' | 'plan' | 'money' | 'food' | 'pets' | 'more'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
   { id: 'plan', label: () => t('Plan'), icon: <PlanIcon /> },
   { id: 'money', label: () => t('Money'), icon: <MoneyIcon /> },
   { id: 'food', label: () => t('Food'), icon: <FoodIcon /> },
+  { id: 'pets', label: () => t('Pets'), icon: <PawIcon /> },
   { id: 'more', label: () => t('More'), icon: <MoreIcon /> },
 ]
 
@@ -61,8 +64,11 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'plan' && <PlanScreen space={space} />}
         {tab === 'money' && <MoneyScreen space={space} />}
         {tab === 'food' && <FoodScreen />}
+        {tab === 'pets' && <PetsScreen space={space} />}
         {tab === 'more' && <MoreScreen space={space} />}
       </main>
+
+      <MoodBurst space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>
         {TABS.map((x) => (

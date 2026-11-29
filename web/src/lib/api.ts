@@ -116,6 +116,29 @@ export const api = {
   },
   exportData: () => request<unknown>('GET', '/api/export'),
 
+  /** Uploads an image (already shrunk by the app) and returns its id. */
+  uploadPhoto: async (image: Blob): Promise<string> => {
+    let res: Response
+    try {
+      res = await fetch('/api/photos', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token ?? ''}`, 'Content-Type': image.type || 'image/jpeg' },
+        body: image,
+      })
+    } catch {
+      throw new ApiError(t("Can't reach TwoGether right now. Check your connection and try again."), 0)
+    }
+    if (!res.ok) throw new ApiError(t('Could not upload the photo. Try a smaller one.'), res.status)
+    return (await res.json()).id
+  },
+  removePhoto: (id: string) => request<void>('DELETE', `/api/photos/${id}`),
+
+  pushKey: () => request<{ publicKey: string }>('GET', '/api/push/key'),
+  pushSubscribe: (subscription: PushSubscriptionJSON, lang: string) =>
+    request<void>('POST', '/api/push/subscribe', { endpoint: subscription.endpoint, keys: subscription.keys, lang }),
+  pushUnsubscribe: (endpoint: string) => request<void>('POST', '/api/push/unsubscribe', { endpoint }),
+  pushTest: () => request<{ phones: number }>('POST', '/api/push/test'),
+
   /** Without `latest`: every item of that kind, oldest first. With it: the newest ones, newest first. */
   listItems: <T>(kind: string, latest?: number) =>
     request<Item<T>[]>('GET', `/api/items?kind=${encodeURIComponent(kind)}${latest ? `&latest=${latest}` : ''}`),

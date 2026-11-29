@@ -40,3 +40,25 @@ describe('upcomingDates', () => {
     expect(upcomingDates({ ...space, startDate: '2026-11-28', members: [] }, [], '2026-11-28')).toEqual([])
   })
 })
+
+import { petAge } from '../features/pets/pets'
+
+describe('pets', () => {
+  it('adds pet birthdays and upcoming vet visits to Coming up, but not past visits', () => {
+    const pets = [
+      { name: 'Mochi', birthday: '2024-12-10', nextVet: '2026-12-01' },
+      { name: 'Kopi', birthday: null, nextVet: '2026-11-01' },
+    ]
+    const list = upcomingDates({ ...space, startDate: null, members: [] }, [], '2026-11-28', pets)
+    expect(list.map((u) => [u.title, u.date])).toEqual([
+      ['🏥 Vet visit: Mochi', '2026-12-01'],
+      ["🐾 Mochi's birthday", '2026-12-10'],
+    ])
+  })
+
+  it('works out a pet age in years and months', () => {
+    expect(petAge('2024-12-10', '2026-11-28')).toEqual({ years: 1, months: 11 })
+    expect(petAge('2024-11-28', '2026-11-28')).toEqual({ years: 2, months: 0 })
+    expect(petAge('2026-10-30', '2026-11-28')).toEqual({ years: 0, months: 0 })
+  })
+})

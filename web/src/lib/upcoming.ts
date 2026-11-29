@@ -12,7 +12,14 @@ export interface Upcoming {
 }
 
 /** Our next anniversary, both birthdays and our own countdowns, soonest first. Past dates are left out. */
-export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], today: ISODate): Upcoming[] {
+/** What Coming up needs from a pet. */
+export interface PetDates {
+  name: string
+  birthday: ISODate | null
+  nextVet: ISODate | null
+}
+
+export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], today: ISODate, pets: PetDates[] = []): Upcoming[] {
   const list: Upcoming[] = []
 
   if (space.startDate) {
@@ -32,6 +39,16 @@ export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], t
     const next = nextYearly(member.birthday, today)
     const title = member.id === space.me ? t('My birthday') : t("{name}'s birthday", { name: member.displayName })
     list.push({ key: `birthday-${member.id}`, title, date: next.date, daysLeft: daysBetween(today, next.date) })
+  }
+
+  for (const pet of pets) {
+    if (pet.birthday) {
+      const next = nextYearly(pet.birthday, today)
+      list.push({ key: `pet-birthday-${pet.name}`, title: t("🐾 {name}'s birthday", { name: pet.name }), date: next.date, daysLeft: daysBetween(today, next.date) })
+    }
+    if (pet.nextVet && daysBetween(today, pet.nextVet) >= 0) {
+      list.push({ key: `pet-vet-${pet.name}`, title: t('🏥 Vet visit: {name}', { name: pet.name }), date: pet.nextVet, daysLeft: daysBetween(today, pet.nextVet) })
+    }
   }
 
   for (const c of countdowns) {
