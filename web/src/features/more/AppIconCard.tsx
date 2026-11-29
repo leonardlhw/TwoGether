@@ -6,10 +6,6 @@ import { t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { celebrate } from '../../lib/motion'
 
-function isInstalled() {
-  return window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
-}
-
 /** Choose the home screen icon: a few designs, or one of our own photos. */
 export function AppIconCard({ me }: { me: string }) {
   const prefs = useItems<PrefsData>('prefs')
@@ -66,19 +62,17 @@ export function AppIconCard({ me }: { me: string }) {
       </div>
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) usePhoto(f) }} />
       {error && <p className="error">{error}</p>}
-      {changed && (
-        <div className="icon-steps">
-          <p>
-            <strong>{t('One more step on iPhone:')}</strong>
-          </p>
-          <ol>
-            {isInstalled() && <li>{t('Press and hold TwoGether on your Home Screen, then Remove App → Delete from Home Screen.')}</li>}
-            <li>{t('Open TwoGether in Safari and sign in. The new icon shows in the tab.')}</li>
-            <li>{t('Tap Share, then "Add to Home Screen", and sign in once more in the new app.')}</li>
-          </ol>
-          <p className="muted small">{t('iPhone only picks up a new icon when the app is added again. All your data stays safe on the server.')}</p>
-        </div>
-      )}
+      {/* Always shown, so we know what to do after picking (iPhone only reads the icon when the app is added). */}
+      <div className={changed ? 'icon-steps changed' : 'icon-steps'}>
+        <p>
+          <strong>{changed ? `✨ ${t('Icon picked! Now on your iPhone:')}` : t('To see the new icon on your iPhone:')}</strong>
+        </p>
+        <ol>
+          <li>{t('Delete TwoGether from the Home Screen. Your data stays on the server.')}</li>
+          <li>{t('Open the site in Safari, sign in, then tap Share → Add to Home Screen.')}</li>
+          <li>{t('Sign in once more in the new app.')}</li>
+        </ol>
+      </div>
     </section>
   )
 }
