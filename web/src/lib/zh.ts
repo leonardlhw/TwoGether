@@ -1521,4 +1521,5 @@ export const zh: Record<string, string> = {
   "You pinned “{text}”": "你置顶了“{text}”",
   "You unpinned “{text}”": "你取消置顶“{text}”",
   "You updated your avatar": "你更新了形象",
+  "Sparkly": "闪亮",
 }

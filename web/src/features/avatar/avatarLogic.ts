@@ -14,21 +14,21 @@ export interface AvatarData {
 export const SKINS = ['#ffe0c7', '#f6c9a5', '#e8b48a', '#c98e62', '#9c6644', '#6b4330']
 export const HAIRS = ['short', 'long', 'bob', 'bun', 'ponytail', 'spiky', 'curly', 'bald'] as const
 export const HAIR_COLORS = ['#2b1d16', '#5a3825', '#a0662f', '#e0b15c', '#c0392b', '#8e8e8e', '#e88aa8', '#5b6ee1']
-export const EYES = ['dot', 'happy', 'big', 'wink', 'sleepy'] as const
+export const EYES = ['round', 'big', 'dot', 'happy', 'wink', 'sleepy'] as const
 export const MOUTHS = ['smile', 'grin', 'open', 'flat', 'tongue'] as const
 export const EXTRAS = ['none', 'blush', 'glasses', 'beard', 'bow', 'cap', 'earrings'] as const
 export const OUTFITS = ['#e8576b', '#f39c6b', '#f6c667', '#4fbf8a', '#3b82f6', '#a06cd5', '#2d2d2d', '#ffffff']
 
 export const LABELS: Record<string, string> = {
   short: 'Short', long: 'Long', bob: 'Bob', bun: 'Bun', ponytail: 'Ponytail', spiky: 'Spiky', curly: 'Curly', bald: 'Bald',
-  dot: 'Dots', happy: 'Happy', big: 'Big', wink: 'Wink', sleepy: 'Sleepy',
+  round: 'Sparkly', dot: 'Dots', happy: 'Happy', big: 'Big', wink: 'Wink', sleepy: 'Sleepy',
   smile: 'Smile', grin: 'Grin', open: 'Open', flat: 'Calm', tongue: 'Cheeky',
   none: 'None', blush: 'Blush', glasses: 'Glasses', beard: 'Beard', bow: 'Bow', cap: 'Cap', earrings: 'Earrings',
 }
 
 export const DEFAULT_AVATARS: AvatarData[] = [
-  { skin: SKINS[1], hair: 'short', hairColor: HAIR_COLORS[0], eyes: 'dot', mouth: 'smile', extra: 'none', outfit: OUTFITS[4] },
-  { skin: SKINS[0], hair: 'long', hairColor: HAIR_COLORS[1], eyes: 'happy', mouth: 'smile', extra: 'blush', outfit: OUTFITS[0] },
+  { skin: SKINS[1], hair: 'short', hairColor: HAIR_COLORS[0], eyes: 'round', mouth: 'smile', extra: 'none', outfit: OUTFITS[4] },
+  { skin: SKINS[0], hair: 'long', hairColor: HAIR_COLORS[1], eyes: 'big', mouth: 'smile', extra: 'blush', outfit: OUTFITS[0] },
 ]
 
 /** Someone's avatar, or a friendly default until they make one. */

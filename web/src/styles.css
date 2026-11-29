@@ -5079,9 +5079,11 @@ body { background: transparent; }
 
 /* ===================== Avatars ===================== */
 .avatar-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.av-arm-l { transform-box: view-box; transform-origin: 24.5px 96px; }
-.av-arm-r { transform-box: view-box; transform-origin: 75.5px 96px; }
+.av-arm-l { transform-box: view-box; transform-origin: 30.5px 95px; }
+.av-arm-r { transform-box: view-box; transform-origin: 69.5px 95px; }
 .av-head { transform-box: view-box; transform-origin: 50px 86px; }
+/* A soft drop shadow gives the flat drawing a rounder, 3D feel. */
+.avatar-svg:not(.head) { filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.18)); }
 .moment-avatar.has-face { display: grid; place-items: center; overflow: hidden; background: var(--accent-soft); padding: 4px; }
 .moment-avatar.has-face .avatar-svg { width: 100%; height: 100%; }
 
