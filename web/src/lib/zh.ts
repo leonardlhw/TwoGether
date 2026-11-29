@@ -588,7 +588,7 @@ export const zh: Record<string, string> = {
   "Please allow the microphone to record.": "请允许使用麦克风来录音。",
   "Show": "显示",
   "Hide": "隐藏",
-  "Add a pet in Pets, or upload your own picture.": "在宠物页添加宠物，或上传你自己的图片。",
+  "Add a pet above, or upload your own picture.": "在上面添加宠物，或上传你自己的图片。",
   "Tip: a PNG with a see-through background looks best.": "提示：透明背景的 PNG 效果最好。",
   "Sound": "声音",
   "Your own recording": "你自己的录音",
@@ -1160,4 +1160,5 @@ export const zh: Record<string, string> = {
   "Reminder sent": "已提醒",
   "Remind {name} to drink": "提醒 {name} 喝水",
   "Sent to your chat and their phone. You can remind again in a few minutes.": "已发到聊天并通知对方手机。几分钟后可以再提醒。",
+  "Shared: changes here show on both our phones.": "共享：这里的修改会同时显示在我们俩的手机上。",
 }

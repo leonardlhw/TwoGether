@@ -10,6 +10,7 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
 import type { Item, Space } from '../../lib/types'
+import { FloatingPetCard } from './FloatingPetCard'
 import { PetGallery } from './PetGallery'
 import { PetIdCard } from './PetIdCard'
 import { CARE, careFor, SPECIES, speciesEmoji, type PetCareData, type PetData, type PetPhotoData } from './pets'
@@ -53,6 +54,7 @@ export function PetsScreen({ space }: { space: Space }) {
       <button className="button primary" onClick={() => setAdding(true)}>
         {t('+ Add a pet')}
       </button>
+      <FloatingPetCard space={space} />
       {adding && (
         <Sheet title={t('Add a pet')} onClose={closeAdd}>
           <PetForm

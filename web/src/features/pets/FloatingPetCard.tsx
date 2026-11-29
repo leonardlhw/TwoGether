@@ -8,8 +8,8 @@ import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
 import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
 import type { Space } from '../../lib/types'
-import { floatingSettings, OWN, playSpeciesSound, resetPetPositions, type FloatingPetData, type FloatingSettings } from '../pets/FloatingPet'
-import { SPECIES, type PetData } from '../pets/pets'
+import { floatingSettings, OWN, playSpeciesSound, resetPetPositions, type FloatingPetData, type FloatingSettings } from './FloatingPet'
+import { SPECIES, type PetData } from './pets'
 
 interface Row {
   id: string
@@ -18,7 +18,7 @@ interface Row {
   photoId: string | null
 }
 
-/** Settings: every pet floats; per pet, show or hide it, give it my own picture, or record its sound. */
+/** In Pets, shared by both of us: every pet floats; per pet, show or hide it, give it my own picture, or record its sound. */
 export function FloatingPetCard({ space }: { space: Space }) {
   const settings = useItems<FloatingPetData>('floating_pet')
   const pets = useItems<PetData>('pet')
@@ -35,7 +35,9 @@ export function FloatingPetCard({ space }: { space: Space }) {
   // Always write the new shape, so older single-pet settings are converted on the first change.
   const save = (next: FloatingSettings) => {
     const body: FloatingPetData = { show: next.show, hidden: next.hidden, images: next.images, voices: next.voices }
-    return run(() => (item ? api.updateItem(item.id, body, 'private') : api.addItem('floating_pet', body, 'private'))).then(settings.reload)
+    // Shared, so both phones show the same pets, pictures and sounds. (My older private setting becomes the shared one.)
+    const canShare = item && (item.visibility === 'shared' || item.owner === space.me)
+    return run(() => (canShare ? api.updateItem(item.id, body, 'shared') : api.addItem('floating_pet', body, 'shared'))).then(settings.reload)
   }
   const without = (map: Record<string, string>, id: string) => Object.fromEntries(Object.entries(map).filter(([k]) => k !== id))
 
@@ -73,6 +75,7 @@ export function FloatingPetCard({ space }: { space: Space }) {
     <section className="card form">
       <h2>🐾 {t('Floating pets')}</h2>
       <p className="muted small">{t('They float on every screen. Drag them anywhere, tap one to hear it.')}</p>
+      <p className="muted small">💞 {t('Shared: changes here show on both our phones.')}</p>
       <Segmented
         label={t('Floating pets')}
         value={data.show ? 'on' : 'off'}
@@ -103,7 +106,7 @@ export function FloatingPetCard({ space }: { space: Space }) {
             ))}
           </ul>
           {picker.element}
-          {!pets.data?.length && <span className="field-hint">{t('Add a pet in Pets, or upload your own picture.')}</span>}
+          {!pets.data?.length && <span className="field-hint">{t('Add a pet above, or upload your own picture.')}</span>}
           <span className="field-hint">{t('Tip: a PNG with a see-through background looks best.')}</span>
           <button className="button small" onClick={resetPosition}>
             ↺ {t('Move them back to the corner')}

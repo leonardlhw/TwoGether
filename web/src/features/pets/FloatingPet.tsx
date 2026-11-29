@@ -36,7 +36,9 @@ export interface Floater {
 }
 
 export function floatingSettings(items: Item<FloatingPetData>[] | null, me: string, pets: Item<PetData>[] | null = null) {
-  const item = items?.find((i) => i.owner === me) ?? null
+  // One shared setting for both of us (the newest wins); older per-person settings carry over until the first change.
+  const shared = [...(items ?? [])].filter((i) => i.visibility === 'shared').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const item = shared ?? items?.find((i) => i.owner === me) ?? null
   const raw = item?.data ?? { show: true }
   const legacyFor = raw.petId ?? pets?.[0]?.id ?? OWN
   const data: Required<Pick<FloatingPetData, 'show' | 'hidden' | 'images' | 'voices'>> = {
