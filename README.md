@@ -110,6 +110,17 @@ Data is saved in `server/data/`. Delete that folder to start over.
 
 Empty `DATABASE_URL` = back to the local database.
 
+### Move your data to Neon
+
+After pasting the link in `server/.env`, stop the server and run:
+
+```bash
+cd server && ./copy-to-neon.sh
+```
+
+It copies the space, both accounts, sign-ins and every record from `server/data/` into Neon, then you start
+the server again. It refuses to copy into a database that already has a space, and never changes the local data.
+
 ## Tests
 
 ```bash
