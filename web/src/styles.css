@@ -5072,3 +5072,128 @@ main.content { position: relative; }
    custom backgrounds) can sit above it without trapping sheets below the tab bar. */
 html { background: var(--bg); }
 body { background: transparent; }
+
+/* ===================== Chat status notes ===================== */
+.chat-event { margin: 8px auto; max-width: 88%; width: fit-content; padding: 5px 12px; border-radius: 99px; background: color-mix(in srgb, var(--surface) 82%, transparent); color: var(--muted); font-size: 0.78rem; text-align: center; line-height: 1.35; position: relative; z-index: 1; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.chat-event-time { display: block; font-size: 0.7rem; opacity: 0.8; }
+
+/* ===================== Avatars ===================== */
+.avatar-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.av-arm-l { transform-box: view-box; transform-origin: 24.5px 96px; }
+.av-arm-r { transform-box: view-box; transform-origin: 75.5px 96px; }
+.av-head { transform-box: view-box; transform-origin: 50px 86px; }
+.moment-avatar.has-face { display: grid; place-items: center; overflow: hidden; background: var(--accent-soft); padding: 4px; }
+.moment-avatar.has-face .avatar-svg { width: 100%; height: 100%; }
+
+.avatar-stage { display: grid; gap: 10px; justify-items: center; background: linear-gradient(180deg, var(--accent-soft), var(--surface) 75%); }
+.avatar-names { display: flex; justify-content: space-between; width: 70%; font-weight: 700; font-size: 0.85rem; color: var(--muted); }
+.avatar-scene { position: relative; width: 100%; max-width: 360px; height: 200px; overflow: hidden; }
+.avatar-scene.small { max-width: 240px; height: 140px; }
+.scene-floor { position: absolute; left: 10%; right: 10%; bottom: 6px; height: 12px; border-radius: 50%; background: radial-gradient(closest-side, #0002, transparent); }
+.scene-person { position: absolute; bottom: 8px; width: 34%; height: 85%; --dir: 1; animation: idle-bob 3s ease-in-out infinite; }
+.scene-person.left { left: 9%; }
+.scene-person.right { right: 9%; --dir: -1; animation-delay: -1.5s; }
+.scene-person.right .avatar-svg { transform: scaleX(-1); }
+@keyframes idle-bob { 50% { transform: translateY(-3px); } }
+.scene-fx { position: absolute; left: 50%; top: 30%; font-size: 1.5rem; opacity: 0; animation: scene-fx 1.8s ease-out forwards; animation-delay: calc(0.9s + var(--i) * 0.18s); }
+.small .scene-fx { font-size: 1.1rem; }
+@keyframes scene-fx { 0% { opacity: 0; transform: translate(calc(-50% + (var(--i) - 1) * 22px), 10px) scale(0.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + (var(--i) - 1) * 34px), -60px) scale(1.2); } }
+
+/* Walking towards each other (most actions). */
+@keyframes come-close { 0% { transform: translateX(0); } 35%, 100% { transform: translateX(calc(var(--dir) * 24%)); } }
+@keyframes come-closer { 0% { transform: translateX(0); } 35%, 100% { transform: translateX(calc(var(--dir) * 33%)); } }
+@keyframes come-near { 0% { transform: translateX(0); } 35%, 100% { transform: translateX(calc(var(--dir) * 16%)); } }
+
+/* Hug: close in, arms wrap, a happy squeeze. */
+.act-hug .scene-person { animation: come-closer 1s ease-out both, squeeze 0.6s ease-in-out 1.1s 3; }
+@keyframes squeeze { 50% { scale: 1.04 0.97; } }
+.act-hug .av-arm-r { animation: arm-hug 0.6s ease-out 0.5s both; }
+.act-hug .av-arm-l { animation: arm-hug-back 0.6s ease-out 0.6s both; }
+@keyframes arm-hug { to { transform: rotate(-78deg); } }
+@keyframes arm-hug-back { to { transform: rotate(-24deg); } }
+.act-hug .av-head { animation: head-tilt 0.6s ease-out 0.6s both; }
+@keyframes head-tilt { to { transform: rotate(10deg); } }
+
+/* Kiss: lean in, heads tilt. */
+.act-kiss .scene-person { animation: come-closer 1s ease-out both; }
+.act-kiss .av-head { animation: head-kiss 0.7s ease-out 0.5s both; }
+@keyframes head-kiss { to { transform: rotate(14deg) translateX(3px); } }
+.act-kiss .av-arm-r { animation: arm-hold 0.6s ease-out 0.5s both; }
+@keyframes arm-hold { to { transform: rotate(-38deg); } }
+
+/* High five: inner hands up and slap together. */
+.act-highfive .scene-person { animation: come-close 0.9s ease-out both, hop 0.4s ease-out 1.1s 1; }
+.act-highfive .av-arm-r { animation: arm-high 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) 0.5s both; }
+@keyframes arm-high { to { transform: rotate(-150deg); } }
+@keyframes hop { 50% { translate: 0 -10px; } }
+
+/* Holding hands. */
+.act-holdhands .scene-person { animation: come-near 1s ease-out both, sway 1.6s ease-in-out 1s infinite; }
+.act-holdhands .av-arm-r { animation: arm-hand 0.6s ease-out 0.5s both; }
+@keyframes arm-hand { to { transform: rotate(-42deg); } }
+@keyframes sway { 50% { rotate: calc(var(--dir) * 3deg); } }
+
+/* Dance: bounce and swing arms. */
+.act-dance .scene-person { animation: dance 0.5s ease-in-out 6 alternate; }
+@keyframes dance { from { transform: translateY(0) rotate(calc(var(--dir) * -8deg)); } to { transform: translateY(-12px) rotate(calc(var(--dir) * 8deg)); } }
+.act-dance .av-arm-l { animation: arm-dance-l 0.5s ease-in-out 6 alternate; }
+.act-dance .av-arm-r { animation: arm-dance-r 0.5s ease-in-out 6 alternate; }
+@keyframes arm-dance-l { from { transform: rotate(40deg); } to { transform: rotate(150deg); } }
+@keyframes arm-dance-r { from { transform: rotate(-150deg); } to { transform: rotate(-40deg); } }
+
+/* Cuddle: lean together, sleepy. */
+.act-cuddle .scene-person { animation: come-closer 1.1s ease-out both, breathe-slow 2.4s ease-in-out 1.1s infinite; }
+@keyframes breathe-slow { 50% { scale: 1.02 0.98; } }
+.act-cuddle .av-head { animation: head-lean 0.8s ease-out 0.7s both; }
+@keyframes head-lean { to { transform: rotate(18deg) translate(4px, 2px); } }
+.act-cuddle .av-arm-r { animation: arm-hug 0.6s ease-out 0.6s both; }
+
+/* Head pat: the left one reaches over and pats; the right one wiggles happily. */
+.act-pat .scene-person.left { animation: come-close 0.9s ease-out both; }
+.act-pat .scene-person.left .av-arm-r { animation: arm-pat-up 0.5s ease-out 0.5s both, arm-pat 0.3s ease-in-out 1s 5 alternate; }
+@keyframes arm-pat-up { to { transform: rotate(-160deg); } }
+@keyframes arm-pat { from { transform: rotate(-160deg); } to { transform: rotate(-140deg); } }
+.act-pat .scene-person.right { animation: pat-wiggle 0.3s ease-in-out 1s 5 alternate; }
+@keyframes pat-wiggle { to { translate: 0 3px; scale: 1.03 0.96; } }
+
+/* Wave. */
+.act-wave .scene-person.left .av-arm-l { animation: arm-wave-up 0.4s ease-out both, arm-wave 0.35s ease-in-out 0.4s 6 alternate; }
+.act-wave .scene-person.right .av-arm-l { animation: arm-wave-up 0.4s ease-out 0.5s both, arm-wave 0.35s ease-in-out 0.9s 5 alternate; }
+@keyframes arm-wave-up { to { transform: rotate(150deg); } }
+@keyframes arm-wave { from { transform: rotate(130deg); } to { transform: rotate(170deg); } }
+
+/* Poke: a quick jab, and a startled jump. */
+.act-poke .scene-person.left { animation: come-close 0.8s ease-out both; }
+.act-poke .scene-person.left .av-arm-r { animation: arm-poke 0.35s ease-in 0.7s 2 alternate both; }
+@keyframes arm-poke { to { transform: rotate(-95deg); } }
+.act-poke .scene-person.right { animation: startle 0.5s ease-out 1s both; }
+@keyframes startle { 40% { transform: translateY(-22px) rotate(-8deg); } 100% { transform: translateY(0); } }
+
+/* Love you: both bounce with hearts. */
+.act-love .scene-person { animation: love-bounce 0.5s ease-in-out 4; }
+@keyframes love-bounce { 50% { transform: translateY(-14px) scale(1.04); } }
+.act-love .av-arm-l { animation: arm-heart-l 0.6s ease-out both; }
+.act-love .av-arm-r { animation: arm-heart-r 0.6s ease-out both; }
+@keyframes arm-heart-l { to { transform: rotate(160deg); } }
+@keyframes arm-heart-r { to { transform: rotate(-160deg); } }
+
+.action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.action-btn { display: grid; justify-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: transform 0.15s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.action-btn span { font-size: 1.6rem; }
+.action-btn:active { transform: scale(0.92); }
+.action-btn.on { border-color: var(--accent); background: var(--accent-soft); }
+
+.avatar-editor .avatar-preview { width: 150px; height: 210px; margin: 0 auto; animation: idle-bob 3s ease-in-out infinite; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; }
+.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent); }
+
+/* In chat: a little stage with our two avatars. */
+.avatar-msg { position: relative; display: grid; justify-items: center; gap: 2px; max-width: 260px; }
+.bubble-row.mine .avatar-msg { margin-left: auto; }
+.avatar-card { width: 240px; padding: 6px 6px 8px; border-radius: 20px; background: linear-gradient(180deg, var(--accent-soft), var(--surface)); border: 1px solid var(--border); box-shadow: var(--shadow); cursor: pointer; }
+.avatar-caption { margin: 2px 0 0; text-align: center; font-weight: 700; font-size: 0.85rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-scene *, .scene-person { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}

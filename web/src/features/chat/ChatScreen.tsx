@@ -1,3 +1,6 @@
+import { actionOf, avatarOf, type AvatarData } from '../avatar/avatarLogic'
+import { AvatarScene } from '../avatar/AvatarScene'
+import { describeEvent, logChatEvent, type ChatEventData } from './chatEvents'
 import { nearBottom, scrollToBottom } from '../../lib/scroll'
 import { currentStatus, type StatusData } from '../status/statusLogic'
 import { StatusLine, useNowTick } from '../status/StatusCard'
@@ -40,6 +43,8 @@ export interface ChatData {
   /** Written by the @ai helper. */
   bot?: boolean
   pinned?: boolean
+  /** Our avatars doing something together (hug, kiss…), sent from the avatar screen. */
+  avatar?: { action: string }
   replyTo?: { id: string; owner: string; preview: string }
   /** A moment shared from Moments (shown as a little story card). */
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
@@ -116,6 +121,7 @@ export function preview(d: ChatData): string {
   if (d.viewOnce) return `📸 ${t('View-once photo')}`
   if (d.photoId) return `📷 ${t('Photo')}`
   if (d.moment) return `📸 ${t('Shared a moment')}`
+  if (d.avatar) return `${actionOf(d.avatar.action).emoji} ${t(actionOf(d.avatar.action).label)}`
   return ''
 }
 
@@ -175,6 +181,10 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
 
   // The server sends newest first; a chat reads oldest first.
   const list = [...(props.messages ?? [])].reverse()
+  // Changes to the chat (wallpaper, pins…), shown between the messages at the time they happened.
+  const events = useItems<ChatEventData>('chat_event', 100)
+  const oldest = list[0]?.createdAt ?? ''
+  const shownEvents = [...(events.data ?? [])].filter((e) => e.createdAt >= oldest).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const newest = list.at(-1)
   const photoIds = list.filter((m) => m.data.photoId && !m.data.viewOnce && !m.data.unsent).map((m) => m.data.photoId!)
   const pinned = list.filter((m) => m.data.pinned)
@@ -302,7 +312,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }
 
   async function togglePin(m: Item<ChatData>) {
-    await run(() => api.updateItem<ChatData>(m.id, { ...m.data, pinned: !m.data.pinned }))
+    if (await run(() => api.updateItem<ChatData>(m.id, { ...m.data, pinned: !m.data.pinned }))) {
+      const snippet = preview(m.data)
+      await logChatEvent({ type: m.data.pinned ? 'unpin' : 'pin', detail: snippet.length > 40 ? `${snippet.slice(0, 39)}…` : snippet })
+      events.reload()
+    }
     props.onSent()
   }
 
@@ -399,7 +413,24 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             <p className="muted">{partner ? t('Say hi to {name}!', { name: partner.displayName }) : t('Your partner has not joined yet.')}</p>
           </div>
         )}
-        {list.map((m) => {
+        {mergeTimeline(list, shownEvents).map((entry) => {
+          if (entry.kind === 'event') {
+            const e = entry.item
+            const look = describeEvent(e, nameOf(e.owner), e.owner === space.me)
+            const eDay = e.createdAt.slice(0, 10)
+            const eShowDay = eDay !== lastDay
+            lastDay = eDay
+            return (
+              <div key={e.id}>
+                {eShowDay && <p className="chat-day">{dayLabel(e.createdAt)}</p>}
+                <p className="chat-event">
+                  <span aria-hidden>{look.icon}</span> {look.text}
+                  <span className="chat-event-time">{eventTime(e.createdAt)}</span>
+                </p>
+              </div>
+            )
+          }
+          const m = entry.item
           const day = m.createdAt.slice(0, 10)
           const showDay = day !== lastDay
           lastDay = day
@@ -743,6 +774,15 @@ function Message(props: {
       </div>
     )
   }
+  if (d.avatar) {
+    return (
+      <div className={reactions ? 'avatar-msg has-reactions' : 'avatar-msg'} onClick={props.onTap}>
+        <AvatarMessage action={d.avatar.action} from={props.m.owner} mine={props.mine} name={props.nameOf(props.m.owner)} />
+        {meta}
+        {reactions}
+      </div>
+    )
+  }
   if (d.sticker) {
     return (
       <div className={[props.pop ? 'sticker-msg pop' : 'sticker-msg', reactions && 'has-reactions'].filter(Boolean).join(' ')} onClick={props.onTap}>
@@ -872,4 +912,47 @@ function EditMessageSheet({ item, onClose, onSaved }: { item: Item<ChatData>; on
 /** Edit and unsend are allowed for 15 minutes after sending. */
 function withinUnsend(m: Item<ChatData>): boolean {
   return Date.now() - new Date(m.createdAt).getTime() < 15 * 60_000
+}
+
+type TimelineEntry = { kind: 'msg'; item: Item<ChatData> } | { kind: 'event'; item: Item<ChatEventData> }
+
+/** Messages and chat changes, in the order they happened. */
+function mergeTimeline(messages: Item<ChatData>[], events: Item<ChatEventData>[]): TimelineEntry[] {
+  const out: TimelineEntry[] = []
+  let e = 0
+  for (const m of messages) {
+    while (e < events.length && events[e].createdAt <= m.createdAt) out.push({ kind: 'event', item: events[e++] })
+    out.push({ kind: 'msg', item: m })
+  }
+  while (e < events.length) out.push({ kind: 'event', item: events[e++] })
+  return out
+}
+
+/** "29 Nov, 10:46 PM" */
+function eventTime(iso: string) {
+  const d = new Date(iso)
+  return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+}
+
+/** "🤗 Sam sent you a hug", with our two avatars doing it. Tap to play it again. */
+function AvatarMessage({ action, from, mine, name }: { action: string; from: string; mine: boolean; name: string }) {
+  const avatars = useItems<AvatarData>('avatar')
+  const [play, setPlay] = useState(0)
+  const a = actionOf(action)
+  const ids = [...new Set((avatars.data ?? []).map((x) => x.owner))]
+  const other = ids.find((id) => id !== from) ?? 'partner'
+  return (
+    <div
+      className="avatar-card"
+      onClick={(e) => {
+        e.stopPropagation()
+        setPlay((p) => p + 1)
+      }}
+    >
+      <AvatarScene left={avatarOf(avatars.data, from, mine ? 0 : 1)} right={avatarOf(avatars.data, other, mine ? 1 : 0)} action={action} play={play} small />
+      <p className="avatar-caption">
+        {a.emoji} {mine ? t('You: {what}', { what: t(a.label) }) : `${name} ${t(a.sent)}`}
+      </p>
+    </div>
+  )
 }

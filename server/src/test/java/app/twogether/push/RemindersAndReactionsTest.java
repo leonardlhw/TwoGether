@@ -180,6 +180,10 @@ class RemindersAndReactionsTest {
             call("POST", "/api/items", sam, "{\"kind\":\"prefs\",\"visibility\":\"private\",\"data\":{\"tz\":\"UTC\",\"partnerActivity\":false}}");
             call("POST", "/api/items", alex, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-11-29\",\"slot\":\"dinner\",\"text\":\"Rice\",\"who\":\"both\",\"place\":\"\",\"photoId\":null,\"rating\":0}}");
             assertThat(nextOrNull(inbox, phone, auth)).isNull();
+
+            // Our avatars: a hug from Alex arrives as "🤗 sent you a hug" (chat isn't muted with activity).
+            call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"avatar\":{\"action\":\"hug\"}}}");
+            assertThat(next(inbox, phone, auth).get("body").asString()).isEqualTo("🤗 sent you a hug");
         } finally {
             pushService.stop(0);
         }

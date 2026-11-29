@@ -631,6 +631,12 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           <span className="shortcut-label">{t('Our album')}</span>
           <span className="muted small">{t('All our photos')}</span>
         </button>
+        <button className="card shortcut" onClick={() => goTo('avatar')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🧑‍🤝‍🧑
+          </span>
+          <span className="shortcut-label">{t('Our avatars')}</span>
+        </button>
         <button className="card shortcut" onClick={() => goTo('match')}>
           <span className="shortcut-emoji" aria-hidden>
             💞

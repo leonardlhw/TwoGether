@@ -36,13 +36,14 @@ import { QuestionsScreen } from './question/QuestionCard'
 import { DrawTogether } from './draw/DrawTogether'
 import { BadgesScreen } from './badges/BadgesScreen'
 import { TouchOverlay } from './touch/LiveTouch'
+import { AvatarScreen } from './avatar/AvatarScreen'
 import { MomentsScreen } from './moments/MomentsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges' | 'avatar'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -74,10 +75,11 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   questions: () => t('Daily questions'),
   draw: () => t('Draw together'),
   badges: () => t('Streaks & badges'),
+  avatar: () => t('Our avatars'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap', 'match', 'questions', 'draw', 'badges']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap', 'match', 'questions', 'draw', 'badges', 'avatar']
 
 function savedTab(): Tab {
   try {
@@ -207,6 +209,7 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'questions' && <QuestionsScreen space={space} />}
         {tab === 'draw' && <DrawTogether space={space} goTo={setTab} />}
         {tab === 'badges' && <BadgesScreen space={space} />}
+        {tab === 'avatar' && <AvatarScreen space={space} goTo={setTab} />}
       </main>
 
       <MoodBurst space={space} />

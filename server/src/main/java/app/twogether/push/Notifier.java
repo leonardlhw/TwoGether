@@ -78,6 +78,10 @@ public class Notifier {
                 } else if (data.path("viewOnce").asBoolean(false)) {
                     body = "📸 View-once photo";
                     bodyZh = "📸 一次性照片";
+                } else if (data.has("avatar")) {
+                    String[] act = AVATAR_ACTIONS.getOrDefault(data.path("avatar").path("action").asString(""), new String[] {"💕", "sent you some love", "给你送来了爱"});
+                    body = act[0] + " " + act[1];
+                    bodyZh = act[0] + " " + act[2];
                 } else if (data.has("audioId")) {
                     body = "🎤 Voice message";
                     bodyZh = "🎤 语音消息";
@@ -330,6 +334,19 @@ public class Notifier {
     private static boolean blank(JsonNode data, String field) {
         return data.path(field).isNull() || data.path(field).asString("").isBlank();
     }
+
+    /** Our avatars doing something together, as the notification text. */
+    private static final java.util.Map<String, String[]> AVATAR_ACTIONS = java.util.Map.of(
+            "hug", new String[] {"🤗", "sent you a hug", "给了你一个拥抱"},
+            "kiss", new String[] {"😘", "sent you a kiss", "亲了你一下"},
+            "highfive", new String[] {"🙌", "gave you a high five", "和你击了个掌"},
+            "holdhands", new String[] {"🤝", "is holding your hand", "牵起了你的手"},
+            "dance", new String[] {"💃", "is dancing with you", "正在和你跳舞"},
+            "cuddle", new String[] {"😴", "wants to cuddle", "想和你抱抱"},
+            "pat", new String[] {"🫳", "patted your head", "摸了摸你的头"},
+            "wave", new String[] {"👋", "waved at you", "向你挥手"},
+            "poke", new String[] {"👉", "poked you", "戳了你一下"},
+            "love", new String[] {"💕", "says I love you", "说：我爱你"});
 
     private static final java.util.Map<String, String[]> MEALS = java.util.Map.of(
             "breakfast", new String[] {"🍳", "breakfast", "早餐"},

@@ -1,3 +1,4 @@
+import { logChatEvent } from './chatEvents'
 import { useState } from 'react'
 import { usePhotoPicker } from '../../components/PhotoPicker'
 import { Sheet } from '../../components/Sheet'
@@ -56,7 +57,13 @@ export function ChatThemeSheet(props: { item: Item<ChatThemeData> | null; onClos
   const ourPhoto = usePhotoUrl(theme.photoId)
 
   async function save() {
+    const before = props.item?.data ?? DEFAULT_CHAT_THEME
     if (await run(() => (props.item ? api.updateItem(props.item.id, theme) : api.addItem('chat_theme', theme)))) {
+      // Leave a note in the chat, so we both see what changed and when.
+      if (before.wallpaper !== theme.wallpaper || (theme.wallpaper === 'photo' && before.photoId !== theme.photoId)) {
+        await logChatEvent({ type: 'wallpaper', detail: WALLPAPER_LABELS[theme.wallpaper as keyof typeof WALLPAPER_LABELS] ?? theme.wallpaper })
+      }
+      if (before.bubble !== theme.bubble) await logChatEvent({ type: 'bubble' })
       props.onSaved()
       props.onClose()
     }

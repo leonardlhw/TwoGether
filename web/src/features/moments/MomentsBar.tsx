@@ -1,3 +1,5 @@
+import { Avatar as AvatarFigure } from '../avatar/Avatar'
+import { avatarOf, hasAvatar, type AvatarData } from '../avatar/avatarLogic'
 import { useCallback, useState } from 'react'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
@@ -73,13 +75,16 @@ export function MomentsBar({ space, goTo }: { space: Space; goTo: (tab: Tab) => 
 
 export function Avatar({ member, latest }: { member: Member; latest: Item<MomentData> | null }) {
   const photo = usePhotoUrl(latest?.data.photoId)
+  const avatars = useItems<AvatarData>('avatar')
+  const face = hasAvatar(avatars.data, member.id) ? <AvatarFigure data={avatarOf(avatars.data, member.id)} full={false} /> : null
   if (photo) return <img className="moment-avatar" src={photo} alt="" />
   if (latest && !latest.data.photoId) {
     return (
-      <span className="moment-avatar words" style={{ background: BACKGROUNDS[latest.data.bg] ?? BACKGROUNDS.rose }}>
-        Aa
+      <span className={face ? 'moment-avatar words has-face' : 'moment-avatar words'} style={{ background: BACKGROUNDS[latest.data.bg] ?? BACKGROUNDS.rose }}>
+        {face ?? 'Aa'}
       </span>
     )
   }
-  return <span className="moment-avatar initial">{member.displayName.slice(0, 1).toUpperCase()}</span>
+  // My cartoon avatar if I've made one, else my initial.
+  return face ? <span className="moment-avatar has-face">{face}</span> : <span className="moment-avatar initial">{member.displayName.slice(0, 1).toUpperCase()}</span>
 }
