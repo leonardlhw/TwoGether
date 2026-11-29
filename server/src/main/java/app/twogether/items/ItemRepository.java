@@ -50,6 +50,14 @@ public class ItemRepository {
                 .list();
     }
 
+    /** Every item of a kind, whoever owns it. Server use only (reminders); never send these to a phone as-is. */
+    public List<Item> allOfKind(String kind) {
+        return jdbc.sql("select " + COLUMNS + " from items where kind = :kind order by created_at, id")
+                .param("kind", kind)
+                .query(ItemRepository::map)
+                .list();
+    }
+
     public List<Item> allVisible(UUID me) {
         return jdbc.sql("select " + COLUMNS + " from items where " + VISIBLE + " order by created_at, id")
                 .param("me", me)

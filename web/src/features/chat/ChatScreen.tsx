@@ -33,7 +33,11 @@ export interface ChatData {
   bot?: boolean
   pinned?: boolean
   replyTo?: { id: string; owner: string; preview: string }
+  /** member id -> emoji. Each of us can leave one reaction per message. */
+  reactions?: Record<string, string>
 }
+
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🙏']
 
 const READ_KEY = 'twogether.chatRead'
 
@@ -174,6 +178,15 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       await api.addItem<ChatData>('chat', { audioId, seconds: clip.seconds, ...(replyTo ? { replyTo: reply() } : {}) })
     })
     setReplyTo(null)
+    props.onSent()
+  }
+
+  /** Tapping my current reaction again takes it away. */
+  async function react(m: Item<ChatData>, emoji: string) {
+    const reactions = { ...m.data.reactions }
+    if (reactions[space.me] === emoji) delete reactions[space.me]
+    else reactions[space.me] = emoji
+    await api.updateItem(m.id, { ...m.data, reactions }).catch(() => {})
     props.onSent()
   }
 
@@ -360,6 +373,21 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       {themeOpen && <ChatThemeSheet item={themeItem} onClose={closeTheme} onSaved={themes.reload} />}
       {acting && (
         <Sheet title={t('Message')} onClose={closeActions}>
+          <div className="reaction-picker" role="group" aria-label={t('React')}>
+            {REACTIONS.map((e) => (
+              <button
+                key={e}
+                className={acting.data.reactions?.[space.me] === e ? 'on' : undefined}
+                aria-pressed={acting.data.reactions?.[space.me] === e}
+                onClick={() => {
+                  react(acting, e)
+                  setActing(null)
+                }}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
           <div className="action-list">
             <button
               className="button"
@@ -443,23 +471,40 @@ function Message(props: {
     </button>
   )
 
+  const emojis = Object.values(d.reactions ?? {})
+  const reactions = emojis.length > 0 && (
+    <span className="reactions" aria-label={t('Reactions')}>
+      {[...new Set(emojis)].map((e) => (
+        <span key={e}>
+          {e}
+          {emojis.filter((x) => x === e).length > 1 && <small>2</small>}
+        </span>
+      ))}
+    </span>
+  )
+
   if (d.sticker) {
     return (
-      <div className={props.pop ? 'sticker-msg pop' : 'sticker-msg'} onClick={props.onTap}>
+      <div className={[props.pop ? 'sticker-msg pop' : 'sticker-msg', reactions && 'has-reactions'].filter(Boolean).join(' ')} onClick={props.onTap}>
         {quote}
         <Sticker code={d.sticker} size="big" />
         {meta}
+        {reactions}
       </div>
     )
   }
   return (
-    <div className={[d.photoId ? 'bubble photo' : 'bubble', d.bot && 'bot-bubble'].filter(Boolean).join(' ')} onClick={props.onTap}>
+    <div
+      className={[d.photoId ? 'bubble photo' : 'bubble', d.bot && 'bot-bubble', reactions && 'has-reactions'].filter(Boolean).join(' ')}
+      onClick={props.onTap}
+    >
       {d.bot && <span className="bot-name">🤖 TwoGether AI</span>}
       {quote}
       {d.photoId && <ChatPhoto photoId={d.photoId} onOpen={props.onOpenPhoto} />}
       {d.audioId && <VoiceNote audioId={d.audioId} seconds={d.seconds} />}
       {d.text && <p>{d.text}</p>}
       {meta}
+      {reactions}
     </div>
   )
 }

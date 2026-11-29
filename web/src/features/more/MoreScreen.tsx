@@ -22,7 +22,7 @@ export function MoreScreen({ space }: { space: Space }) {
         <Segmented label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }]} />
       </section>
       <AppearanceCard />
-      <NotificationsCard />
+      <NotificationsCard me={space.me} />
       <FloatingPetCard space={space} />
       <SpaceForm space={space} />
       <ProfileForm displayName={me.displayName} birthday={me.birthday} />

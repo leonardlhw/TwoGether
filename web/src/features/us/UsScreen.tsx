@@ -4,6 +4,8 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { daysBetween, daysLeftLabel, formatDate, formatLongDate, timeAgo, todayISO } from '../../lib/dates'
 import { goalOf, waterOn, type BodyGoalData, type WaterData } from '../body/bodyLogic'
+import { toBuy, type ShoppingData } from '../shopping/ShoppingScreen'
+import { nextOccasion } from '../wishes/WishesScreen'
 import { jarState, type HabitData, type SlipData } from '../habits/habitLogic'
 import { useItems } from '../../lib/hooks'
 import type { CountdownData, Item, Member, MoodData, MoodLevel, NudgeData, Space } from '../../lib/types'
@@ -15,6 +17,8 @@ import { MemoryCard, onThisDay, yearsAgo, type MemoryData } from '../memories/Me
 import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
+import { RecapCard } from './RecapCard'
+import { CheckInCard } from './CheckInCard'
 import { latestMood, moodFor, MOODS, quickReplies } from './moods'
 import { t } from '../../lib/i18n'
 
@@ -30,9 +34,11 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   return (
     <>
       <TogetherCard space={space} today={today} goTo={goTo} />
+      <RecapCard space={space} />
       {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
       <Shortcuts space={space} today={today} goTo={goTo} />
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
+      {partner && <CheckInCard space={space} />}
 
       <section className="card tonight-card">
         <div>
@@ -399,6 +405,9 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const past = onThisDay(memories.data ?? [], today)
   const habits = useItems<HabitData>('habit')
   const slips = useItems<SlipData>('habit_slip')
+  const shopping = useItems<ShoppingData>('shopping')
+  const buying = toBuy(shopping.data)
+  const occasion = nextOccasion(space, today)
   const fullJars = (habits.data ?? []).filter((h) => jarState(h.data, h.id, slips.data ?? []).over).length
   const water = useItems<WaterData>('water')
   const goals = useItems<BodyGoalData>('body_goal')
@@ -450,6 +459,23 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           </span>
           <span className="shortcut-label">{t('Water & poop')}</span>
           <span className="muted small">💧 {(waterOn(water.data ?? [], space.me, today) / 1000).toFixed(1)} / {(goalOf(goals.data, space.me).waterMl / 1000).toFixed(1)} L</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('shopping')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🛒
+          </span>
+          <span className="shortcut-label">{t('Shopping list')}</span>
+          <span className={buying ? 'small accent' : 'muted small'}>{buying ? t('{n} to buy', { n: buying }) : t('All bought')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('wishes')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🎁
+          </span>
+          <span className="shortcut-label">{t('Wishlist')}</span>
+          <span className={occasion ? 'small accent' : 'muted small'}>
+            {occasion ? (occasion.daysLeft === 0 ? `${occasion.title} · ${t('Today!')}` : t('{title} in {n} days', { title: occasion.title, n: occasion.daysLeft })) : t('Wishes & gift ideas')}
+          </span>
+          {occasion && occasion.daysLeft <= 7 && <span className="badge corner">!</span>}
         </button>
       </div>
     </>

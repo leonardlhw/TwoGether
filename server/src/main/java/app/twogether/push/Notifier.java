@@ -1,6 +1,7 @@
 package app.twogether.push;
 
 import app.twogether.items.Item;
+import app.twogether.items.ItemRepository;
 import app.twogether.items.Letters;
 import java.util.stream.Stream;
 import app.twogether.space.Member;
@@ -21,11 +22,13 @@ public class Notifier {
     private final PushService push;
     private final MemberRepository members;
     private final JsonMapper json;
+    private final ItemRepository items;
 
-    public Notifier(PushService push, MemberRepository members, JsonMapper json) {
+    public Notifier(PushService push, MemberRepository members, JsonMapper json, ItemRepository items) {
         this.push = push;
         this.members = members;
         this.json = json;
+        this.items = items;
     }
 
     public void itemCreated(Item item) {
@@ -104,15 +107,92 @@ public class Notifier {
             }
             case "habit_slip" -> {
                 String habit = data.path("habitTitle").asString("");
-                var message = new PushService.Message(
-                        "🫙 " + name + " dropped a coin in the jar",
-                        habit, "🫙 " + name + " 往罐子里投了一枚硬币", habit, "habit");
-                partners(from).forEach(id -> push.notify(id, message));
+                JsonNode full = jarJustFilled(data.path("habitId").asString(""));
+                if (full != null) {
+                    // This coin filled the jar: both of us hear about the punishment.
+                    String who = nameOf(full.path("who").asString(""));
+                    String punishment = full.path("punishment").asString("");
+                    var message = new PushService.Message(
+                            "🫙 " + who + "'s jar is full!",
+                            habit + " · Punishment time: " + punishment,
+                            "🫙 " + who + " 的罐子满了！",
+                            habit + " · 该接受惩罚了：" + punishment,
+                            "habit");
+                    members.findAll().forEach(m -> push.notify(m.id(), message));
+                } else {
+                    var message = new PushService.Message(
+                            "🫙 " + name + " dropped a coin in the jar",
+                            habit, "🫙 " + name + " 往罐子里投了一枚硬币", habit, "habit");
+                    partners(from).forEach(id -> push.notify(id, message));
+                }
+            }
+            case "checkin" -> {
+                String type = data.path("type").asString("");
+                String place = data.path("place").asString("");
+                String[] t = switch (type) {
+                    case "home" -> new String[] {"🏠 " + name + " is home safe", "🏠 " + name + " 已经安全到家"};
+                    case "leaving" -> new String[] {"🚗 " + name + " is on the way", "🚗 " + name + " 出发了"};
+                    case "arrived" -> new String[] {"📍 " + name + " has arrived", "📍 " + name + " 到了"};
+                    case "location" -> new String[] {"📍 " + name + " shared their location", "📍 " + name + " 分享了位置"};
+                    default -> new String[] {"💕 " + name + " checked in", "💕 " + name + " 报了平安"};
+                };
+                String body = place.isBlank() ? "Tap to see" : place;
+                String bodyZh = place.isBlank() ? "点开看看" : place;
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(t[0], body, t[1], bodyZh, "checkin")));
             }
             default -> {
                 // other kinds do not notify (yet)
             }
         }
+    }
+
+    /** Someone reacted to a chat message: tell the person who wrote it (not for the AI's messages). */
+    public void chatUpdated(Item before, Item after, UUID by) {
+        if (!"chat".equals(after.kind()) || !after.isShared() || after.ownerId().equals(by)) {
+            return;
+        }
+        JsonNode old = json.readTree(before.data());
+        JsonNode now = json.readTree(after.data());
+        if (now.path("bot").asBoolean(false)) {
+            return;
+        }
+        String emoji = now.path("reactions").path(by.toString()).asString("");
+        if (emoji.isBlank() || emoji.equals(old.path("reactions").path(by.toString()).asString(""))) {
+            return;
+        }
+        Member who = members.findById(by).orElse(null);
+        if (who == null) {
+            return;
+        }
+        String text = now.path("text").asString("");
+        String quote = text.isBlank() ? "your message" : "\u201c" + shorten(text) + "\u201d";
+        String quoteZh = text.isBlank() ? "你的消息" : "\u201c" + shorten(text) + "\u201d";
+        push.notify(after.ownerId(), new PushService.Message(
+                who.displayName() + " reacted " + emoji, "to " + quote,
+                who.displayName() + " 回应了 " + emoji, quoteZh, "chat"));
+    }
+
+    /** The habit's data if this newest coin just made it reach its limit, else null. */
+    private JsonNode jarJustFilled(String habitId) {
+        try {
+            Item habit = items.findById(UUID.fromString(habitId)).orElse(null);
+            if (habit == null) {
+                return null;
+            }
+            JsonNode h = json.readTree(habit.data());
+            java.time.Instant resetAt = java.time.Instant.parse(h.path("resetAt").asString("1970-01-01T00:00:00Z"));
+            long coins = items.allOfKind("habit_slip").stream()
+                    .filter(s -> json.readTree(s.data()).path("habitId").asString("").equals(habitId))
+                    .filter(s -> s.createdAt().toInstant().isAfter(resetAt))
+                    .count();
+            return coins == h.path("limit").asInt(5) ? h : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private String nameOf(String memberId) {
+        return members.findAll().stream().filter(m -> m.id().toString().equals(memberId)).map(Member::displayName).findFirst().orElse("");
     }
 
     private Stream<UUID> partners(Member from) {

@@ -171,3 +171,40 @@ describe('water and poop targets', () => {
     expect(runningPoop([done, running], 'a', new Date(2026, 10, 29, 15))).toBeNull()
   })
 })
+
+import { recapWeek, weekRecap } from '../features/us/recapLogic'
+
+describe('weekly recap', () => {
+  it('shows this week on Sunday, last week on Monday, nothing other days', () => {
+    expect(recapWeek(new Date(2026, 10, 29, 10))).toEqual({ start: '2026-11-23', end: '2026-11-29', thisWeek: true })
+    expect(recapWeek(new Date(2026, 10, 30, 10))).toEqual({ start: '2026-11-23', end: '2026-11-29', thisWeek: false })
+    expect(recapWeek(new Date(2026, 10, 27, 10))).toBeNull()
+  })
+
+  it('counts each of us for the week only', () => {
+    const at = (d: number, h = 12) => new Date(2026, 10, d, h).toISOString()
+    const item = <T,>(id: string, owner: string, createdAt: string, data: T) => ({ id, kind: 'x', owner, visibility: 'shared' as const, createdAt, updatedAt: createdAt, data })
+    const r = weekRecap(
+      {
+        members: ['a', 'b'],
+        chat: [item('1', 'a', at(24), { text: 'hi' }), item('2', 'b', at(25), { text: 'yo' }), item('3', 'a', at(20), { text: 'old' }), item('4', 'a', at(25), { text: 'bot', bot: true })],
+        water: [item('w1', 'a', at(24, 9), { ml: 1500 }), item('w2', 'a', at(24, 15), { ml: 500 }), item('w3', 'a', at(25), { ml: 250 })],
+        goals: [],
+        poops: [item('p1', 'b', at(26), { startAt: at(26), endAt: at(26, 13) }), item('p2', 'b', at(26), { startAt: at(26), endAt: null })],
+        habits: [item('h', 'b', at(1), { title: 'x', emoji: '', who: 'a', limit: 3, punishment: '', reward: '', rewardDays: 7, resetAt: at(1), rewardFrom: at(1) })],
+        slips: [item('s1', 'b', at(27), { habitId: 'h', habitTitle: 'x', note: '' })],
+        expenses: [
+          item('e1', 'a', at(24), { amount: 1000, note: '', category: 'Food', paidBy: 'a', split: 'equal' as const, date: '2026-11-24' }),
+          item('e2', 'a', at(24), { amount: 500, note: '', category: 'Food', paidBy: 'a', split: 'personal' as const, date: '2026-11-24' }),
+          item('e3', 'a', at(24), { amount: 700, note: '', category: 'Settle up', paidBy: 'a', split: 'other' as const, date: '2026-11-24' }),
+        ],
+        moods: [item('m1', 'a', at(24), { level: 4 as const }), item('m2', 'a', at(25), { level: 2 as const })],
+      },
+      '2026-11-23',
+      '2026-11-29',
+    )
+    expect(r.people.a).toEqual({ messages: 1, waterDays: 1, poops: 0, coins: 1, mood: 3 })
+    expect(r.people.b).toEqual({ messages: 1, waterDays: 0, poops: 1, coins: 0, mood: null })
+    expect([r.messages, r.spent]).toEqual([2, 1000])
+  })
+})

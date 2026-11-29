@@ -1,0 +1,137 @@
+package app.twogether.push;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.security.KeyPair;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.datasource.url=jdbc:h2:mem:reminders-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
+            "twogether.push.allow-http-endpoints=true"
+        })
+class RemindersAndReactionsTest {
+
+    @Value("${local.server.port}")
+    int port;
+
+    @Autowired
+    Reminders reminders;
+
+    final HttpClient http = HttpClient.newHttpClient();
+    final JsonMapper json = JsonMapper.builder().build();
+
+    @Test
+    void reactionsCheckInsFullJarsAndTimedReminders() throws Exception {
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex\",\"password\":\"password123\",\"displayName\":\"Alex\"}").get("token").asString();
+        String alexId = call("GET", "/api/space", alex, null).get("me").asString();
+        String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
+        String sam = call("POST", "/api/auth/join", null,
+                "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"password123\",\"displayName\":\"Sam\"}").get("token").asString();
+
+        BlockingQueue<byte[]> inbox = new LinkedBlockingQueue<>();
+        HttpServer pushService = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        pushService.createContext("/p", ex -> {
+            inbox.add(ex.getRequestBody().readAllBytes());
+            ex.sendResponseHeaders(201, -1);
+            ex.close();
+        });
+        pushService.start();
+        KeyPair phone = WebPushCrypto.newKeyPair();
+        byte[] auth = new byte[16];
+        new SecureRandom().nextBytes(auth);
+        call("POST", "/api/push/subscribe", sam, "{\"endpoint\":\"http://localhost:" + pushService.getAddress().getPort() + "/p\",\"keys\":{\"p256dh\":\""
+                + WebPushCrypto.toBase64Url(WebPushCrypto.rawPublicKey(phone.getPublic())) + "\",\"auth\":\"" + WebPushCrypto.toBase64Url(auth) + "\"}}");
+
+        try {
+            // Alex reacts to Sam's message: Sam hears about it, once (changing nothing else is quiet).
+            JsonNode msg = call("POST", "/api/items", sam, "{\"kind\":\"chat\",\"data\":{\"text\":\"Dinner at 7?\"}}");
+            String msgId = msg.get("id").asString();
+            call("PUT", "/api/items/" + msgId, alex, "{\"data\":{\"text\":\"Dinner at 7?\",\"reactions\":{\"" + alexId + "\":\"❤️\"}}}");
+            JsonNode reaction = next(inbox, phone, auth);
+            assertThat(reaction.get("title").asString()).isEqualTo("Alex reacted ❤️");
+            assertThat(reaction.get("body").asString()).isEqualTo("to “Dinner at 7?”");
+
+            // Alex is home safe.
+            call("POST", "/api/items", alex, "{\"kind\":\"checkin\",\"data\":{\"type\":\"home\"}}");
+            assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("🏠 Alex is home safe");
+
+            // Alex's jar holds 2 coins: the first is a normal coin, the second fills it.
+            String longAgo = Instant.now().minus(10, ChronoUnit.DAYS).toString();
+            String habitId = call("POST", "/api/items", sam, "{\"kind\":\"habit\",\"data\":{\"title\":\"Procrastinating\",\"who\":\"" + alexId
+                    + "\",\"limit\":2,\"punishment\":\"Dishes\",\"reward\":\"Movie\",\"rewardDays\":7,\"resetAt\":\"" + longAgo + "\",\"rewardFrom\":\"" + longAgo + "\"}}").get("id").asString();
+            String slip = "{\"kind\":\"habit_slip\",\"data\":{\"habitId\":\"" + habitId + "\",\"habitTitle\":\"Procrastinating\",\"note\":\"\"}}";
+            call("POST", "/api/items", alex, slip);
+            assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("🫙 Alex dropped a coin in the jar");
+            call("POST", "/api/items", alex, slip);
+            JsonNode full = next(inbox, phone, auth);
+            assertThat(full.get("title").asString()).isEqualTo("🫙 Alex's jar is full!");
+            assertThat(full.get("body").asString()).contains("Dishes");
+
+            // Timed reminders. Sam drinks a little and lives on UTC; at 4 pm the water nudge comes, once.
+            call("POST", "/api/items", sam, "{\"kind\":\"prefs\",\"visibility\":\"private\",\"data\":{\"tz\":\"UTC\"}}");
+            call("POST", "/api/items", sam, "{\"kind\":\"water\",\"data\":{\"ml\":250}}");
+            // A second jar that has stayed clean for 10 days earns its reward.
+            call("POST", "/api/items", sam, "{\"kind\":\"habit\",\"data\":{\"title\":\"Phone in bed\",\"who\":\"" + alexId
+                    + "\",\"limit\":3,\"punishment\":\"Massage\",\"reward\":\"Breakfast in bed\",\"rewardDays\":7,\"resetAt\":\"" + longAgo + "\",\"rewardFrom\":\"" + longAgo + "\"}}");
+            Instant fourPm = LocalDate.now(ZoneOffset.UTC).atTime(16, 0).toInstant(ZoneOffset.UTC);
+            reminders.run(fourPm);
+            reminders.run(fourPm.plusSeconds(600)); // nothing twice
+            List<String> titles = new ArrayList<>();
+            for (JsonNode n; (n = nextOrNull(inbox, phone, auth)) != null; ) {
+                titles.add(n.get("title").asString());
+            }
+            assertThat(titles).containsExactlyInAnyOrder("💧 Time for some water", "🎉 Alex earned a reward!");
+        } finally {
+            pushService.stop(0);
+        }
+    }
+
+    private JsonNode next(BlockingQueue<byte[]> inbox, KeyPair phone, byte[] auth) throws Exception {
+        byte[] body = inbox.poll(10, TimeUnit.SECONDS);
+        assertThat(body).as("a notification").isNotNull();
+        return json.readTree(PushTestSupport.decrypt(body, phone, auth));
+    }
+
+    private JsonNode nextOrNull(BlockingQueue<byte[]> inbox, KeyPair phone, byte[] auth) throws Exception {
+        byte[] body = inbox.poll(3, TimeUnit.SECONDS);
+        return body == null ? null : json.readTree(PushTestSupport.decrypt(body, phone, auth));
+    }
+
+    private JsonNode call(String method, String path, String token, String body) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+        if (token != null) {
+            b.header("Authorization", "Bearer " + token);
+        }
+        if (body != null) {
+            b.header("Content-Type", "application/json").method(method, BodyPublishers.ofString(body));
+        } else {
+            b.method(method, BodyPublishers.noBody());
+        }
+        String text = http.send(b.build(), BodyHandlers.ofString()).body();
+        return text.isEmpty() ? null : json.readTree(text);
+    }
+}

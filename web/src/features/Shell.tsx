@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChatIcon, FoodIcon, GearIcon, HeartIcon, MoneyIcon, PawIcon, PlanIcon } from '../components/Icons'
 import { useItems, useLiveStatus } from '../lib/hooks'
+import { useSyncTimeZone } from '../lib/prefs'
 import { t } from '../lib/i18n'
 import type { Space } from '../lib/types'
 import { ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
@@ -14,12 +15,14 @@ import { MoneyScreen } from './money/MoneyScreen'
 import { MoreScreen } from './more/MoreScreen'
 import { FloatingPets } from './pets/FloatingPet'
 import { PetsScreen } from './pets/PetsScreen'
+import { ShoppingScreen } from './shopping/ShoppingScreen'
+import { WishesScreen } from './wishes/WishesScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -36,10 +39,12 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   letters: () => t('Letters'),
   habits: () => t('Habit jar'),
   body: () => t('Water & poop'),
+  shopping: () => t('Shopping list'),
+  wishes: () => t('Wishlist'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes']
 
 function savedTab(): Tab {
   try {
@@ -54,6 +59,7 @@ function savedTab(): Tab {
 export function Shell({ space }: { space: Space }) {
   const [tab, setTab] = useState<Tab>(savedTab)
   const live = useLiveStatus()
+  useSyncTimeZone(space.me)
   const chat = useItems<ChatData>('chat', 100)
   const unread = tab === 'chat' ? 0 : unreadCount(chat.data, space.me)
   const chatStatus = useItems<ChatStatusData>('chat_status')
@@ -115,6 +121,8 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'letters' && <LettersScreen space={space} />}
         {tab === 'habits' && <HabitsScreen space={space} />}
         {tab === 'body' && <BodyScreen space={space} />}
+        {tab === 'shopping' && <ShoppingScreen space={space} />}
+        {tab === 'wishes' && <WishesScreen space={space} />}
       </main>
 
       <MoodBurst space={space} />

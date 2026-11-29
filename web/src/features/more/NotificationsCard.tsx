@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
+import { useItems } from '../../lib/hooks'
 import { getLang, t } from '../../lib/i18n'
+import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
+import { Segmented } from '../../components/Segmented'
 
 type State = 'loading' | 'ios-home-screen' | 'unsupported' | 'no-worker' | 'blocked' | 'off' | 'on'
 
@@ -22,7 +25,7 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 }
 
 /** Turns phone notifications on or off for this device: partner's moods and quick replies. */
-export function NotificationsCard() {
+export function NotificationsCard({ me }: { me: string }) {
   const [state, setState] = useState<State>('loading')
   const [message, setMessage] = useState<string | null>(null)
   const { busy, error, run } = useSubmit()
@@ -113,6 +116,7 @@ export function NotificationsCard() {
       {state === 'on' && (
         <>
           <p className="small">✅ {t('Notifications are on for this phone.')}</p>
+          <WaterReminderToggle me={me} />
           <div className="row">
             <button className="button" onClick={test} disabled={busy}>
               {t('Send a test')}
@@ -126,5 +130,28 @@ export function NotificationsCard() {
       {message && <p className="small">{message}</p>}
       {error && <p className="error">{error}</p>}
     </section>
+  )
+}
+
+/** The 3 pm "drink some water" nudge (only sent if I use the water tracker and I'm under half my goal). */
+function WaterReminderToggle({ me }: { me: string }) {
+  const prefs = useItems<PrefsData>('prefs')
+  const item = myPrefs(prefs.data, me)
+  const on = item?.data.waterReminder !== false
+  return (
+    <div className="field">
+      <span className="field-label">💧 {t('Water reminder in the afternoon')}</span>
+      <Segmented
+        label={t('Water reminder in the afternoon')}
+        value={on ? 'on' : 'off'}
+        options={[{ value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
+        onChange={(v) =>
+          savePrefs(item, { tz: item?.data.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone, waterReminder: v === 'on' })
+            .then(prefs.reload)
+            .catch(() => {})
+        }
+      />
+      <span className="field-hint">{t('Around 3 pm, if you are under half your water goal.')}</span>
+    </div>
   )
 }
