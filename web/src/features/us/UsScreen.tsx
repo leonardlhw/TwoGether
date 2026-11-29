@@ -6,8 +6,10 @@ import { daysBetween, daysLeftLabel, formatDate, formatLongDate, timeAgo, todayI
 import { useItems } from '../../lib/hooks'
 import type { CountdownData, Item, Member, MoodData, MoodLevel, NudgeData, Space } from '../../lib/types'
 import { upcomingDates } from '../../lib/upcoming'
+import type { MealData } from '../food/FoodScreen'
 import type { Tab } from '../Shell'
-import { latestMood, moodFor, MOODS, QUICK_REPLIES } from './moods'
+import { latestMood, moodFor, MOODS, quickReplies } from './moods'
+import { t } from '../../lib/i18n'
 
 export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => void }) {
   const today = todayISO()
@@ -15,6 +17,8 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const partner = space.members.find((m) => m.id !== space.me) ?? null
   const moods = useItems<MoodData>('mood', 30)
   const nudges = useItems<NudgeData>('nudge', 10)
+  const meals = useItems<MealData>('meal', 5)
+  const tonight = meals.data?.find((m) => m.data.date === today) ?? null
 
   return (
     <>
@@ -22,7 +26,17 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
       {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
 
-      <section className="mood-grid" aria-label="How we're feeling">
+      <section className="card tonight-card">
+        <div>
+          <p className="eyebrow">{t('Tonight we eat')}</p>
+          <p className="tonight-name">{tonight ? tonight.data.name : t('Not decided yet')}</p>
+        </div>
+        <button className={tonight ? 'button small' : 'button primary small'} onClick={() => goTo('food')}>
+          {tonight ? t('Change') : t('Spin 🎡')}
+        </button>
+      </section>
+
+      <section className="mood-grid" aria-label={t("How we're feeling")}>
         <MyMood me={me} latest={latestMood(moods.data, me.id)} onSaved={moods.reload} />
         {partner && <PartnerMood partner={partner} latest={latestMood(moods.data, partner.id)} />}
       </section>
@@ -36,9 +50,9 @@ function TogetherCard({ space, today, goTo }: { space: Space; today: string; goT
   if (!space.startDate) {
     return (
       <section className="card hero">
-        <p className="muted">When did you two get together?</p>
+        <p className="muted">{t('When did you two get together?')}</p>
         <button className="button" onClick={() => goTo('more')}>
-          Add the date
+          {t('Add the date')}
         </button>
       </section>
     )
@@ -49,12 +63,12 @@ function TogetherCard({ space, today, goTo }: { space: Space; today: string; goT
       {days > 0 ? (
         <>
           <p className="big-number">{days.toLocaleString()}</p>
-          <p className="hero-label">days together</p>
+          <p className="hero-label">{t('days together')}</p>
         </>
       ) : (
-        <p className="hero-label">{days === 0 ? 'Day one together' : 'Our story starts soon'}</p>
+        <p className="hero-label">{days === 0 ? t('Day one together') : t('Our story starts soon')}</p>
       )}
-      <p className="muted small">since {formatLongDate(space.startDate)}</p>
+      <p className="muted small">{t('since {date}', { date: formatLongDate(space.startDate) })}</p>
     </section>
   )
 }
@@ -66,7 +80,7 @@ function formatInvite(code: string) {
 function InviteCard({ code }: { code: string }) {
   const [copied, setCopied] = useState(false)
   const pretty = formatInvite(code)
-  const message = `Join me on TwoGether: open ${location.origin}, choose "Join my partner" and enter ${pretty}`
+  const message = t('Join me on TwoGether: open {url}, choose "Join my partner" and enter {code}', { url: location.origin, code: pretty })
 
   async function copy() {
     try {
@@ -80,16 +94,16 @@ function InviteCard({ code }: { code: string }) {
 
   return (
     <section className="card invite">
-      <h2>Invite your partner</h2>
-      <p className="muted">Send them this code. They open TwoGether, choose "Join my partner" and enter it. After they join, nobody else can.</p>
+      <h2>{t('Invite your partner')}</h2>
+      <p className="muted">{t('Send them this code. They open TwoGether, choose "Join my partner" and enter it. After they join, nobody else can.')}</p>
       <p className="invite-code">{pretty}</p>
       <div className="row">
         <button className="button" onClick={copy}>
-          {copied ? 'Copied' : 'Copy code'}
+          {copied ? t('Copied') : t('Copy code')}
         </button>
         {'share' in navigator && (
           <button className="button primary" onClick={() => navigator.share({ text: message }).catch(() => {})}>
-            Share
+            {t('Share')}
           </button>
         )}
       </div>
@@ -126,7 +140,7 @@ function NudgeBanner({ nudges, me, partner }: { nudges: Item<NudgeData>[] | null
         <strong>{partner.displayName}:</strong> {latest.data.text}
         <span className="muted small"> · {timeAgo(latest.createdAt)}</span>
       </p>
-      <button className="icon-button" onClick={dismiss} aria-label="Dismiss">
+      <button className="icon-button" onClick={dismiss} aria-label={t('Dismiss')}>
         ×
       </button>
     </section>
@@ -159,26 +173,26 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
 
   return (
     <article className="card mood">
-      <p className="eyebrow">{me.displayName} (me)</p>
+      <p className="eyebrow">{t('{name} (me)', { name: me.displayName })}</p>
       {!showPicker && latest ? (
         <>
           <MoodView mood={latest} />
           <button className="button small" onClick={() => setEditing(true)}>
-            Update
+            {t('Update')}
           </button>
         </>
       ) : (
         <form onSubmit={save} className="mood-form">
-          <p className="mood-question">How are you feeling?</p>
-          <div className="faces" role="radiogroup" aria-label="Mood">
+          <p className="mood-question">{t('How are you feeling?')}</p>
+          <div className="faces" role="radiogroup" aria-label={t('Mood')}>
             {MOODS.map((m) => (
               <button
                 type="button"
                 key={m.level}
                 role="radio"
                 aria-checked={level === m.level}
-                aria-label={m.label}
-                title={m.label}
+                aria-label={t(m.label)}
+                title={t(m.label)}
                 onClick={() => setLevel(m.level)}
               >
                 {m.face}
@@ -187,19 +201,19 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
           </div>
           {level && (
             <>
-              <Field label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder="Long day at work" />
+              <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder={t('Long day at work')} />
               <label className="check">
                 <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
-                Only me
+                {t('Only me')}
               </label>
               {error && <p className="error">{error}</p>}
               <div className="row">
                 <button className="button primary small" disabled={busy}>
-                  {busy ? 'Saving…' : `Save ${moodFor(level).label.toLowerCase()}`}
+                  {busy ? t('Saving…') : t('Save: {mood}', { mood: t(moodFor(level).label) })}
                 </button>
                 {editing && (
                   <button type="button" className="button small" onClick={() => setEditing(false)}>
-                    Cancel
+                    {t('Cancel')}
                   </button>
                 )}
               </div>
@@ -226,11 +240,11 @@ function PartnerMood({ partner, latest }: { partner: Member; latest: Item<MoodDa
   return (
     <article className="card mood">
       <p className="eyebrow">{partner.displayName}</p>
-      {latest ? <MoodView mood={latest} /> : <p className="muted">No check-in yet</p>}
-      <div className="chips" aria-label={`Send ${partner.displayName} a quick reply`}>
-        {QUICK_REPLIES.map((text) => (
+      {latest ? <MoodView mood={latest} /> : <p className="muted">{t('No check-in yet')}</p>}
+      <div className="chips" aria-label={t('Send {name} a quick reply', { name: partner.displayName })}>
+        {quickReplies().map((text) => (
           <button key={text} className="chip" disabled={busy} onClick={() => send(text)}>
-            {sent === text ? 'Sent ✓' : text}
+            {sent === text ? t('Sent ✓') : text}
           </button>
         ))}
       </div>
@@ -248,8 +262,8 @@ function MoodView({ mood }: { mood: Item<MoodData> }) {
       </span>
       <div>
         <p className="mood-label">
-          {m.label}
-          {mood.visibility === 'private' && <span className="tag">Only me</span>}
+          {t(m.label)}
+          {mood.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
         </p>
         {mood.data.note && <p className="mood-note">{mood.data.note}</p>}
         <p className="muted small">{timeAgo(mood.createdAt)}</p>
@@ -284,24 +298,24 @@ function UpcomingCard({ space, today }: { space: Space; today: string }) {
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Coming up</h2>
+        <h2>{t('Coming up')}</h2>
         <button className="button small" onClick={() => setAdding((a) => !a)}>
-          {adding ? 'Close' : 'Add a date'}
+          {adding ? t('Close') : t('Add a date')}
         </button>
       </div>
 
       {adding && (
         <form className="form inline-form" onSubmit={add}>
-          <Field label="What" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={60} placeholder="Trip to Penang" />
-          <Field label="When" type="date" value={date} onChange={(e) => setDate(e.target.value)} required min={today} />
+          <Field label={t('What')} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={60} placeholder={t('Trip to Penang')} />
+          <Field label={t('When')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required min={today} />
           <button className="button primary small" disabled={busy}>
-            Add
+            {t('Add')}
           </button>
         </form>
       )}
 
       {list.length === 0 ? (
-        <p className="muted">Add birthdays in More, or a date you're looking forward to.</p>
+        <p className="muted">{t("Add birthdays in More, or a date you're looking forward to.")}</p>
       ) : (
         <ul className="upcoming">
           {list.map((u) => (
@@ -312,7 +326,7 @@ function UpcomingCard({ space, today }: { space: Space; today: string }) {
               </div>
               <span className={u.daysLeft <= 7 ? 'days soon' : 'days'}>{daysLeftLabel(u.daysLeft)}</span>
               {u.itemId && (
-                <button className="icon-button" onClick={() => remove(u.itemId!)} aria-label={`Remove ${u.title}`}>
+                <button className="icon-button" onClick={() => remove(u.itemId!)} aria-label={t('Remove {name}', { name: u.title })}>
                   ×
                 </button>
               )}

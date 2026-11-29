@@ -1,4 +1,5 @@
 import type { Item, MoodData, MoodLevel } from '../../lib/types'
+import { t } from '../../lib/i18n'
 
 export const MOODS: { level: MoodLevel; face: string; label: string }[] = [
   { level: 1, face: '😣', label: 'Rough' },
@@ -17,4 +18,6 @@ export function latestMood(moods: Item<MoodData>[] | null, owner: string): Item<
   return moods?.find((m) => m.owner === owner) ?? null
 }
 
-export const QUICK_REPLIES = ['Sending a hug 🤗', 'Call me? 📞', 'Bringing snacks 🍫', 'Proud of you ✨']
+export function quickReplies() {
+  return [t('Sending a hug 🤗'), t('Call me? 📞'), t('Bringing snacks 🍫'), t('Proud of you ✨')]
+}

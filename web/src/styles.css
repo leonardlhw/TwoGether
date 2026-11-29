@@ -523,6 +523,7 @@ button:disabled {
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 2px;
   padding: 4px;
   border-radius: 14px;
   background: var(--surface-2);
@@ -538,8 +539,276 @@ button:disabled {
   color: var(--muted);
 }
 
-.segmented button[aria-selected='true'] {
+.segmented button[aria-selected='true'],
+.segmented button[aria-checked='true'] {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
+}
+
+/* Shared pieces for Money, Food and Plan */
+
+.row.center {
+  justify-content: center;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.chip.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.chip.free {
+  background: color-mix(in srgb, var(--good) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--good) 40%, var(--border));
+  font-variant-numeric: tabular-nums;
+}
+
+.tag.good {
+  background: color-mix(in srgb, var(--good) 18%, var(--surface));
+  color: var(--good);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.list li:first-child {
+  border-top: 0;
+}
+
+.list li > div,
+.check.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.list li > div p:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.todos li.done span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.stat {
+  font-size: 1.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 4px 0 8px;
+}
+
+.big-number.money {
+  font-size: 2.4rem;
+}
+
+.bar {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.bar.big {
+  height: 12px;
+  margin: 10px 0;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.bar > span.warn {
+  background: #e0a030;
+}
+
+.bar > span.over {
+  background: var(--danger);
+}
+
+.warn-text {
+  color: #c27c0e;
+  margin-top: 6px;
+}
+
+.bars {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 5.5em 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+}
+
+/* Food */
+
+.spin-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+}
+
+.tonight {
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.wheel-wrap {
+  position: relative;
+  width: min(280px, 78vw);
+  aspect-ratio: 1;
+}
+
+.wheel {
+  width: 100%;
+  height: 100%;
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.15, 0.85, 0.25, 1);
+  filter: drop-shadow(0 4px 14px rgb(80 30 40 / 18%));
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-top: 22px solid var(--text);
+}
+
+.spin-button {
+  min-width: 160px;
+  font-size: 1.05rem;
+}
+
+.winner {
+  display: grid;
+  gap: 8px;
+}
+
+.winner-name {
+  font-size: 1.6rem;
+  font-weight: 750;
+  color: var(--accent);
+}
+
+.filters {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.filters .segmented {
+  width: 100%;
+}
+
+/* Us: tonight's food */
+
+.tonight-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tonight-name {
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+/* Plan */
+
+.goal.done {
+  border-color: color-mix(in srgb, var(--good) 45%, var(--border));
+}
+
+.goal .bar > span {
+  background: var(--good);
+}
+
+.goal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.goal-row p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.day-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.free-title {
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+}
+
+.schedule {
+  margin-top: 14px;
+}
+
+.time {
+  min-width: 6.5em;
+  color: var(--accent);
+}
+
+/* Language */
+
+.lang-switch {
+  display: flex;
+  justify-content: flex-end;
 }

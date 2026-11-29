@@ -2,22 +2,29 @@ import { useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { useLiveStatus } from '../../lib/hooks'
+import { useLang, useLiveStatus } from '../../lib/hooks'
+import { setLang, t } from '../../lib/i18n'
+import { Segmented } from '../../components/Segmented'
 import type { Space } from '../../lib/types'
 
 export function MoreScreen({ space }: { space: Space }) {
   const me = space.members.find((m) => m.id === space.me)!
   const partner = space.members.find((m) => m.id !== space.me)
 
+  const lang = useLang()
   return (
     <>
+      <section className="card form">
+        <h2>Language · 语言</h2>
+        <Segmented label="Language" value={lang} onChange={setLang} options={[{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }]} />
+      </section>
       <SpaceForm space={space} />
       <ProfileForm displayName={me.displayName} birthday={me.birthday} />
       {!partner && space.inviteCode && (
         <section className="card">
-          <h2>Invite code</h2>
+          <h2>{t('Invite code')}</h2>
           <p className="invite-code">{`${space.inviteCode.slice(0, 4)}-${space.inviteCode.slice(4)}`}</p>
-          <p className="muted small">Your partner chooses "Join my partner" and enters this code.</p>
+          <p className="muted small">{t('Your partner chooses "Join my partner" and enters this code.')}</p>
         </section>
       )}
       <DataAndAccount partnerName={partner?.displayName} />
@@ -41,12 +48,12 @@ function SpaceForm({ space }: { space: Space }) {
 
   return (
     <form className="card form" onSubmit={save}>
-      <h2>Our space</h2>
-      <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
-      <Field label="The day we got together" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+      <h2>{t('Our space')}</h2>
+      <Field label={t('Name')} value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
+      <Field label={t('The day we got together')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
       {error && <p className="error">{error}</p>}
       <button className="button primary" disabled={busy}>
-        {saved ? 'Saved ✓' : busy ? 'Saving…' : 'Save'}
+        {saved ? t('Saved ✓') : busy ? t('Saving…') : t('Save')}
       </button>
     </form>
   )
@@ -68,12 +75,12 @@ function ProfileForm(props: { displayName: string; birthday: string | null }) {
 
   return (
     <form className="card form" onSubmit={save}>
-      <h2>Me</h2>
-      <Field label="My name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} />
-      <Field label="My birthday" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} hint="Shows up in Coming up for both of us" />
+      <h2>{t('Me')}</h2>
+      <Field label={t('My name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} />
+      <Field label={t('My birthday')} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} hint={t('Shows up in Coming up for both of us')} />
       {error && <p className="error">{error}</p>}
       <button className="button primary" disabled={busy}>
-        {saved ? 'Saved ✓' : busy ? 'Saving…' : 'Save'}
+        {saved ? t('Saved ✓') : busy ? t('Saving…') : t('Save')}
       </button>
     </form>
   )
@@ -96,26 +103,26 @@ function DataAndAccount({ partnerName }: { partnerName?: string }) {
   }
 
   function leave() {
-    const who = partnerName ? `${partnerName} keeps their own things and gets a new invite code.` : 'Our space will be reset.'
-    if (window.confirm(`Leave our space? Your account and everything you added will be deleted for good. ${who}`)) {
+    const who = partnerName ? t('{name} keeps their own things and gets a new invite code.', { name: partnerName }) : t('Our space will be reset.')
+    if (window.confirm(`${t('Leave our space? Your account and everything you added will be deleted for good.')} ${who}`)) {
       run(api.leave)
     }
   }
 
   return (
     <section className="card form">
-      <h2>Data and account</h2>
+      <h2>{t('Data and account')}</h2>
       <p className="muted small">
-        Live updates: {live === 'live' ? 'connected' : live === 'connecting' ? 'connecting…' : 'offline, reconnecting when possible'}
+        {live === 'live' ? t('Live updates: connected') : live === 'connecting' ? t('Live updates: connecting…') : t('Live updates: offline, reconnecting when possible')}
       </p>
       <button className="button" onClick={exportData} disabled={busy}>
-        Export everything I can see
+        {t('Export everything I can see')}
       </button>
       <button className="button" onClick={() => run(api.signOut)} disabled={busy}>
-        Sign out
+        {t('Sign out')}
       </button>
       <button className="button danger" onClick={leave} disabled={busy}>
-        Leave our space
+        {t('Leave our space')}
       </button>
       {error && <p className="error">{error}</p>}
     </section>

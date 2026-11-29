@@ -1,4 +1,5 @@
 import { daysBetween, nextYearly, ordinal } from './dates'
+import { t } from './i18n'
 import type { CountdownData, ISODate, Item, Space } from './types'
 
 export interface Upcoming {
@@ -19,7 +20,7 @@ export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], t
     if (next.years > 0) {
       list.push({
         key: 'anniversary',
-        title: `Our ${ordinal(next.years)} anniversary`,
+        title: t('Our {nth} anniversary', { nth: ordinal(next.years) }),
         date: next.date,
         daysLeft: daysBetween(today, next.date),
       })
@@ -29,8 +30,8 @@ export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], t
   for (const member of space.members) {
     if (!member.birthday) continue
     const next = nextYearly(member.birthday, today)
-    const whose = member.id === space.me ? 'My' : `${member.displayName}'s`
-    list.push({ key: `birthday-${member.id}`, title: `${whose} birthday`, date: next.date, daysLeft: daysBetween(today, next.date) })
+    const title = member.id === space.me ? t('My birthday') : t("{name}'s birthday", { name: member.displayName })
+    list.push({ key: `birthday-${member.id}`, title, date: next.date, daysLeft: daysBetween(today, next.date) })
   }
 
   for (const c of countdowns) {

@@ -43,7 +43,7 @@ function connect() {
   ws.onopen = () => ws.send(`AUTH ${token}`)
 
   ws.onmessage = (event) => {
-    if (event.data === 'PONG') return
+    if (socket !== ws || event.data === 'PONG') return
     let message: { type?: string; topic?: string }
     try {
       message = JSON.parse(String(event.data))
@@ -63,7 +63,8 @@ function connect() {
   }
 
   ws.onclose = (event) => {
-    if (socket === ws) socket = null
+    if (socket !== ws) return // an older connection we already replaced: ignore it
+    socket = null
     clearInterval(pingTimer)
     setStatus('offline')
     if (event.code === 1008) {
@@ -100,8 +101,9 @@ export function stopLive(): void {
   clearInterval(pingTimer)
   document.removeEventListener('visibilitychange', onWake)
   window.removeEventListener('online', onWake)
-  socket?.close()
-  socket = null
+  const old = socket
+  socket = null // set first, so the old connection's close event is ignored
+  old?.close()
   setStatus('offline')
 }
 

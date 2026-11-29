@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
 import { AuthScreen } from './features/auth/AuthScreen'
 import { Shell } from './features/Shell'
-import { useSpace, useToken } from './lib/hooks'
+import { useLang, useSpace, useToken } from './lib/hooks'
+import { t } from './lib/i18n'
 import { startLive, stopLive } from './lib/live'
 
 export function App() {
   const token = useToken()
-  // Keyed by token so signing in as someone else starts fresh.
-  return token ? <SignedIn key={token} /> : <AuthScreen />
+  const lang = useLang()
+  // Keyed by token so signing in as someone else starts fresh, and by language so every text redraws.
+  return token ? <SignedIn key={token + lang} /> : <AuthScreen key={lang} />
 }
 
 function SignedIn() {
@@ -24,11 +26,11 @@ function SignedIn() {
           <>
             <p>{error}</p>
             <button className="button" onClick={reload}>
-              Try again
+              {t('Try again')}
             </button>
           </>
         ) : (
-          <p className="muted">Loading…</p>
+          <p className="muted">{t('Loading…')}</p>
         )}
       </div>
     )

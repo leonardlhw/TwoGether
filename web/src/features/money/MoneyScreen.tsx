@@ -1,0 +1,295 @@
+import { useState, type FormEvent } from 'react'
+import { Field } from '../../components/Field'
+import { Segmented } from '../../components/Segmented'
+import { useSubmit } from '../../components/useSubmit'
+import { api } from '../../lib/api'
+import { formatDate, todayISO } from '../../lib/dates'
+import { useItems } from '../../lib/hooks'
+import { t } from '../../lib/i18n'
+import {
+  balance,
+  CATEGORIES,
+  DEFAULT_BUDGET,
+  formatMoney,
+  monthSpending,
+  parseAmount,
+  SETTLE_UP,
+  type BudgetData,
+  type ExpenseData,
+  type Split,
+} from '../../lib/money'
+import type { Item, Member, Space } from '../../lib/types'
+
+export function MoneyScreen({ space }: { space: Space }) {
+  const me = space.members.find((m) => m.id === space.me)!
+  const partner = space.members.find((m) => m.id !== space.me) ?? null
+  const expenses = useItems<ExpenseData>('expense')
+  const budgets = useItems<BudgetData>('budget')
+  const budgetItem = budgets.data?.[0] ?? null
+  const budget = budgetItem?.data ?? DEFAULT_BUDGET
+  const list = expenses.data ?? []
+
+  return (
+    <>
+      {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} />}
+      <AddExpense me={me} partner={partner} currency={budget.currency} onAdded={expenses.reload} />
+      <MonthCard list={list} budget={budget} budgetItem={budgetItem} onBudgetSaved={budgets.reload} />
+      <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
+    </>
+  )
+}
+
+function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Member; currency: string; onChange: () => void }) {
+  const { list, me, partner, currency } = props
+  const owed = balance(list, me.id, partner.id)
+  const { busy, error, run } = useSubmit()
+
+  async function settle() {
+    // The one who owes pays the other back: recorded as a payment "for the other person".
+    const data: ExpenseData = {
+      amount: Math.abs(owed),
+      note: t('Settle up'),
+      category: SETTLE_UP,
+      paidBy: owed > 0 ? partner.id : me.id,
+      split: 'other',
+      date: todayISO(),
+    }
+    if (window.confirm(t('Record that the debt of {amount} is paid back?', { amount: formatMoney(Math.abs(owed), currency) }))) {
+      if (await run(() => api.addItem('expense', data))) props.onChange()
+    }
+  }
+
+  return (
+    <section className="card hero">
+      {owed === 0 ? (
+        <p className="hero-label">{t('All square')}</p>
+      ) : (
+        <>
+          <p className="big-number money">{formatMoney(Math.abs(owed), currency)}</p>
+          <p className="hero-label">
+            {owed > 0 ? t('{name} owes you', { name: partner.displayName }) : t('You owe {name}', { name: partner.displayName })}
+          </p>
+          <button className="button small" onClick={settle} disabled={busy}>
+            {t('Settle up')}
+          </button>
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
+  )
+}
+
+function AddExpense(props: { me: Member; partner: Member | null; currency: string; onAdded: () => void }) {
+  const { me, partner } = props
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+  const [category, setCategory] = useState<string>('Food')
+  const [paidBy, setPaidBy] = useState(me.id)
+  const [split, setSplit] = useState<Split>(partner ? 'equal' : 'personal')
+  const [date, setDate] = useState(todayISO())
+  const { busy, error, run, setError } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const cents = parseAmount(amount)
+    if (!cents) {
+      setError(t('Enter an amount above zero.'))
+      return
+    }
+    const personal = split === 'personal'
+    const data: ExpenseData = { amount: cents, note: note.trim(), category, paidBy: personal ? me.id : paidBy, split, date }
+    if (await run(() => api.addItem('expense', data, personal ? 'private' : 'shared'))) {
+      setAmount('')
+      setNote('')
+      setOpen(false)
+      props.onAdded()
+    }
+  }
+
+  if (!open) {
+    return (
+      <button className="button primary" onClick={() => setOpen(true)}>
+        {t('+ Add an expense')}
+      </button>
+    )
+  }
+
+  const other = partner?.displayName ?? ''
+  return (
+    <form className="card form" onSubmit={save}>
+      <h2>{t('Add an expense')}</h2>
+      <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="25.00" required autoFocus />
+      <Field label={t('What for')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('Dinner at the night market')} />
+      <div className="field">
+        <span className="field-label">{t('Category')}</span>
+        <div className="chips">
+          {CATEGORIES.map((c) => (
+            <button type="button" key={c} className={c === category ? 'chip selected' : 'chip'} onClick={() => setCategory(c)}>
+              {t(c)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {partner && (
+        <>
+          <div className="field">
+            <span className="field-label">{t('Split')}</span>
+            <Segmented
+              label={t('Split')}
+              value={split}
+              onChange={setSplit}
+              options={[
+                { value: 'equal', label: t('Half each') },
+                { value: 'other', label: t('All for the other') },
+                { value: 'personal', label: t('Just mine') },
+              ]}
+            />
+          </div>
+          {split !== 'personal' && (
+            <div className="field">
+              <span className="field-label">{t('Who paid')}</span>
+              <Segmented
+                label={t('Who paid')}
+                value={paidBy}
+                onChange={setPaidBy}
+                options={[
+                  { value: me.id, label: t('Me') },
+                  { value: partner.id, label: other },
+                ]}
+              />
+            </div>
+          )}
+          {split === 'personal' && <p className="muted small">{t('Only you will see this one.')}</p>}
+        </>
+      )}
+      <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button className="button primary" disabled={busy}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+        <button type="button" className="button" onClick={() => setOpen(false)}>
+          {t('Cancel')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function MonthCard(props: { list: Item<ExpenseData>[]; budget: BudgetData; budgetItem: Item<BudgetData> | null; onBudgetSaved: () => void }) {
+  const { budget } = props
+  const month = todayISO().slice(0, 7)
+  const { total, categories } = monthSpending(props.list, month)
+  const [editing, setEditing] = useState(false)
+  const [limit, setLimit] = useState(budget.monthly ? String(budget.monthly / 100) : '')
+  const [currency, setCurrency] = useState(budget.currency)
+  const { busy, error, run } = useSubmit()
+  const used = budget.monthly ? total / budget.monthly : 0
+
+  async function saveBudget(e: FormEvent) {
+    e.preventDefault()
+    const data: BudgetData = { monthly: parseAmount(limit) ?? 0, currency: currency.trim() || DEFAULT_BUDGET.currency }
+    const ok = await run(() => (props.budgetItem ? api.updateItem(props.budgetItem.id, data) : api.addItem('budget', data)))
+    if (ok) {
+      setEditing(false)
+      props.onBudgetSaved()
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>{t('This month')}</h2>
+        <button className="button small" onClick={() => setEditing((v) => !v)}>
+          {editing ? t('Close') : t('Budget')}
+        </button>
+      </div>
+
+      {editing && (
+        <form className="form inline-form" onSubmit={saveBudget}>
+          <Field label={t('Monthly budget for shared spending')} value={limit} onChange={(e) => setLimit(e.target.value)} inputMode="decimal" placeholder="1500" />
+          <Field label={t('Currency')} value={currency} onChange={(e) => setCurrency(e.target.value)} maxLength={5} />
+          {error && <p className="error">{error}</p>}
+          <button className="button primary small" disabled={busy}>
+            {t('Save')}
+          </button>
+        </form>
+      )}
+
+      <p className="stat">{formatMoney(total, budget.currency)}</p>
+      {budget.monthly > 0 && (
+        <>
+          <div className="bar" aria-hidden>
+            <span className={used >= 1 ? 'over' : used >= 0.8 ? 'warn' : ''} style={{ width: `${Math.min(100, used * 100)}%` }} />
+          </div>
+          <p className={used >= 0.8 ? 'small warn-text' : 'muted small'}>
+            {used >= 1
+              ? t('Over budget by {amount}', { amount: formatMoney(total - budget.monthly, budget.currency) })
+              : t('{amount} left of {budget}', {
+                  amount: formatMoney(budget.monthly - total, budget.currency),
+                  budget: formatMoney(budget.monthly, budget.currency),
+                })}
+          </p>
+        </>
+      )}
+      {categories.length > 0 ? (
+        <ul className="bars">
+          {categories.map(([name, cents]) => (
+            <li key={name}>
+              <span>{t(name)}</span>
+              <span className="bar" aria-hidden>
+                <span style={{ width: `${(cents / categories[0][1]) * 100}%` }} />
+              </span>
+              <span className="num">{formatMoney(cents, budget.currency)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">{t('No shared spending yet this month.')}</p>
+      )}
+    </section>
+  )
+}
+
+function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: string; onChange: () => void }) {
+  const { run, error } = useSubmit()
+  const recent = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 30)
+  const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
+
+  async function remove(item: Item<ExpenseData>) {
+    if (window.confirm(t('Delete this expense?'))) {
+      if (await run(() => api.removeItem(item.id))) props.onChange()
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>{t('Recent')}</h2>
+      {recent.length === 0 ? (
+        <p className="muted small">{t('Nothing logged yet.')}</p>
+      ) : (
+        <ul className="list">
+          {recent.map((item) => (
+            <li key={item.id}>
+              <div>
+                <p>
+                  {item.data.note || t(item.data.category)}
+                  {item.data.split === 'personal' && <span className="tag">{t('Only me')}</span>}
+                </p>
+                <p className="muted small">
+                  {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(item.data.paidBy) })}
+                </p>
+              </div>
+              <span className="num">{formatMoney(item.data.amount, props.currency)}</span>
+              <button className="icon-button" onClick={() => remove(item)} aria-label={t('Delete')}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
+  )
+}

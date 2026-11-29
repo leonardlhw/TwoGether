@@ -2,26 +2,29 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { FoodIcon, HeartIcon, MoneyIcon, MoreIcon, PlanIcon } from '../components/Icons'
 import { useLiveStatus } from '../lib/hooks'
 import type { Space } from '../lib/types'
-import { ComingSoon } from './ComingSoon'
+import { FoodScreen } from './food/FoodScreen'
+import { MoneyScreen } from './money/MoneyScreen'
+import { PlanScreen } from './plan/PlanScreen'
 import { MoreScreen } from './more/MoreScreen'
 import { UsScreen } from './us/UsScreen'
+import { t } from '../lib/i18n'
 
 export type Tab = 'us' | 'plan' | 'money' | 'food' | 'more'
 
-const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: 'us', label: 'Us', icon: <HeartIcon /> },
-  { id: 'plan', label: 'Plan', icon: <PlanIcon /> },
-  { id: 'money', label: 'Money', icon: <MoneyIcon /> },
-  { id: 'food', label: 'Food', icon: <FoodIcon /> },
-  { id: 'more', label: 'More', icon: <MoreIcon /> },
+const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
+  { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
+  { id: 'plan', label: () => t('Plan'), icon: <PlanIcon /> },
+  { id: 'money', label: () => t('Money'), icon: <MoneyIcon /> },
+  { id: 'food', label: () => t('Food'), icon: <FoodIcon /> },
+  { id: 'more', label: () => t('More'), icon: <MoreIcon /> },
 ]
 
 const TAB_KEY = 'twogether.tab'
 
 function savedTab(): Tab {
   try {
-    const t = localStorage.getItem(TAB_KEY)
-    if (TABS.some((tab) => tab.id === t)) return t as Tab
+    const saved = localStorage.getItem(TAB_KEY)
+    if (TABS.some((tab) => tab.id === saved)) return saved as Tab
   } catch {
     // storage unavailable: start on Us
   }
@@ -42,36 +45,30 @@ export function Shell({ space }: { space: Space }) {
   }, [tab])
 
   const names = space.members.map((m) => m.displayName).join(' & ')
-  const title = tab === 'us' ? names : TABS.find((t) => t.id === tab)!.label
+  const title = tab === 'us' ? names : TABS.find((x) => x.id === tab)!.label()
 
   return (
     <div className="app">
       <header className="topbar">
         <h1>{title}</h1>
-        <span className={`live live-${live}`} title="Live updates from your partner">
-          {live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting' : 'Offline'}
+        <span className={`live live-${live}`} title={t('Live updates from your partner')}>
+          {live === 'live' ? t('Live') : live === 'connecting' ? t('Connecting') : t('Offline')}
         </span>
       </header>
 
       <main className="content">
         {tab === 'us' && <UsScreen space={space} goTo={setTab} />}
-        {tab === 'plan' && (
-          <ComingSoon step="Step 3 (weeks 5 to 6)" features={['Shared goals with progress', 'Planner and to-dos', 'Shared timetable and free time together']} />
-        )}
-        {tab === 'money' && (
-          <ComingSoon step="Step 2 (weeks 3 to 4)" features={['Log an expense in a few seconds', 'Who owes whom, and settle up', 'Monthly budgets by category']} />
-        )}
-        {tab === 'food' && (
-          <ComingSoon step="Step 2 (weeks 3 to 4)" features={['Our list of favourite places and dishes', 'Lucky spin to decide what to eat', 'Meal history so we do not repeat']} />
-        )}
+        {tab === 'plan' && <PlanScreen space={space} />}
+        {tab === 'money' && <MoneyScreen space={space} />}
+        {tab === 'food' && <FoodScreen />}
         {tab === 'more' && <MoreScreen space={space} />}
       </main>
 
-      <nav className="tabbar" aria-label="Sections">
-        {TABS.map((t) => (
-          <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-            {t.icon}
-            <span>{t.label}</span>
+      <nav className="tabbar" aria-label={t('Sections')}>
+        {TABS.map((x) => (
+          <button key={x.id} aria-current={tab === x.id ? 'page' : undefined} onClick={() => setTab(x.id)}>
+            {x.icon}
+            <span>{x.label()}</span>
           </button>
         ))}
       </nav>

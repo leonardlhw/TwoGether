@@ -1,0 +1,33 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { CATEGORIES, SETTLE_UP } from './money'
+import { zh } from './zh'
+
+/** Every file under src, except tests. */
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sources(path)
+    return /\.tsx?$/.test(name) && !name.endsWith('.test.ts') ? [path] : []
+  })
+}
+
+describe('Chinese translations', () => {
+  it("cover every t('...') text in the app", () => {
+    const pattern = /\bt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g
+    const missing = new Set<string>()
+    for (const file of sources(join(import.meta.dirname, '..'))) {
+      for (const m of readFileSync(file, 'utf8').matchAll(pattern)) {
+        const key = (m[1] ?? m[2]).replace(/\\(['"])/g, '$1')
+        if (!(key in zh)) missing.add(key)
+      }
+    }
+    expect([...missing]).toEqual([])
+  })
+
+  it('cover texts translated through a variable (categories and moods)', () => {
+    const dynamic = [...CATEGORIES, SETTLE_UP, 'Rough', 'Low', 'Okay', 'Good', 'Great']
+    expect(dynamic.filter((k) => !(k in zh))).toEqual([])
+  })
+})

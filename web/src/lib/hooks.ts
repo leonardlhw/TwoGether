@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, getToken, onAuthChange } from './api'
+import { getLang, onLangChange, type Lang } from './i18n'
 import { getLiveStatus, onLiveStatus, onTopic, type LiveStatus } from './live'
 import type { Item, Space } from './types'
 
 export function useToken(): string | null {
   return useSyncExternalStore(onAuthChange, getToken)
+}
+
+export function useLang(): Lang {
+  return useSyncExternalStore(onLangChange, getLang)
 }
 
 export function useLiveStatus(): LiveStatus {

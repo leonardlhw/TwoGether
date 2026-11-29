@@ -2,9 +2,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// The Java server's port (8080 unless TWOGETHER_API_PORT says otherwise, e.g. for a test copy).
+const apiPort = process.env.TWOGETHER_API_PORT ?? '8080'
 const proxy = {
-  '/api': 'http://localhost:8080',
-  '/ws': { target: 'ws://localhost:8080', ws: true },
+  '/api': `http://localhost:${apiPort}`,
+  '/ws': { target: `ws://localhost:${apiPort}`, ws: true },
 }
 
 export default defineConfig({

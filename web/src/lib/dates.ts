@@ -1,3 +1,4 @@
+import { getLang, t } from './i18n'
 import type { ISODate } from './types'
 
 const DAY_MS = 86_400_000
@@ -50,9 +51,9 @@ export function nextYearly(original: ISODate, today: ISODate): { date: ISODate; 
 
 /** Days left until `date`, as words: "Today", "Tomorrow", "In 12 days". */
 export function daysLeftLabel(daysLeft: number): string {
-  if (daysLeft === 0) return 'Today'
-  if (daysLeft === 1) return 'Tomorrow'
-  return `In ${daysLeft} days`
+  if (daysLeft === 0) return t('Today')
+  if (daysLeft === 1) return t('Tomorrow')
+  return t('In {n} days', { n: daysLeft })
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -60,17 +61,21 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** "20 Dec", or "20 Dec 2027" when it is not in the current year. */
 export function formatDate(date: ISODate, today: ISODate = todayISO()): string {
   const [y, m, d] = parts(date)
+  const sameYear = y === parts(today)[0]
+  if (getLang() === 'zh') return `${sameYear ? '' : `${y}年`}${m}月${d}日`
   const label = `${d} ${MONTHS[m - 1]}`
-  return y === parts(today)[0] ? label : `${label} ${y}`
+  return sameYear ? label : `${label} ${y}`
 }
 
 /** "14 Feb 2023", always with the year. */
 export function formatLongDate(date: ISODate): string {
   const [y, m, d] = parts(date)
+  if (getLang() === 'zh') return `${y}年${m}月${d}日`
   return `${d} ${MONTHS[m - 1]} ${y}`
 }
 
 export function ordinal(n: number): string {
+  if (getLang() === 'zh') return `${n}`
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
   return `${n}${s}`
 }
@@ -78,10 +83,10 @@ export function ordinal(n: number): string {
 /** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago". */
 export function timeAgo(timestamp: string, now: Date = new Date()): string {
   const minutes = Math.floor((now.getTime() - new Date(timestamp).getTime()) / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 1) return t('just now')
+  if (minutes < 60) return t('{n} min ago', { n: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} h ago`
+  if (hours < 24) return t('{n} h ago', { n: hours })
   const days = daysBetween(todayISO(new Date(timestamp)), todayISO(now))
-  return days <= 1 ? 'yesterday' : `${days} days ago`
+  return days <= 1 ? t('yesterday') : t('{n} days ago', { n: days })
 }

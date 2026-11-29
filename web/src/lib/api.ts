@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import type { ISODate, Item, Space, SpaceState, Visibility } from './types'
 
 /**
@@ -56,14 +57,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   } catch {
-    throw new ApiError("Can't reach TwoGether right now. Check your connection and try again.", 0)
+    throw new ApiError(t("Can't reach TwoGether right now. Check your connection and try again."), 0)
   }
 
   if (res.status === 401 && token && !path.startsWith('/api/auth/')) {
     setToken(null) // the sign-in expired or was revoked: back to the sign-in screen
   }
   if (!res.ok) {
-    let message = 'Something went wrong. Please try again.'
+    let message = t('Something went wrong. Please try again.')
     try {
       const json = await res.json()
       if (typeof json?.error === 'string') message = json.error
