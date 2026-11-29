@@ -87,7 +87,8 @@ export function MomentComposer({ onClose, onPosted }: { onClose: () => void; onP
 
         {mode === 'photo' && preview && (
           <div className="story-media">
-            <img src={preview} alt="" />
+            <img className="story-bg" src={preview} alt="" aria-hidden />
+            <img className="story-photo" src={preview} alt="" />
           </div>
         )}
 

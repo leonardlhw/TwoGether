@@ -35,6 +35,7 @@ export function MomentViewer(props: {
   const [reply, setReply] = useState('')
   const [drag, setDrag] = useState(0)
   const [sent, setSent] = useState<string | null>(null)
+  const [portrait, setPortrait] = useState(true)
   const press = useRef<{ x: number; y: number; at: number } | null>(null)
   const mine = props.owner === space.me
   const m = moments[index]
@@ -154,7 +155,24 @@ export function MomentViewer(props: {
       <div className="story-card">
         <div className="story-media" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           {m.data.photoId ? (
-            photo ? <img src={photo} alt={m.data.caption || t('Moment')} onLoad={() => setReady(true)} draggable={false} /> : <div className="story-loading" />
+            photo ? (
+              <>
+                {/* Like stories: portrait photos fill the screen; others sit on a blurred copy of themselves. */}
+                <img className="story-bg" src={photo} alt="" aria-hidden draggable={false} />
+                <img
+                  className={portrait ? 'story-photo fill' : 'story-photo'}
+                  src={photo}
+                  alt={m.data.caption || t('Moment')}
+                  onLoad={(e) => {
+                    setPortrait(e.currentTarget.naturalHeight >= e.currentTarget.naturalWidth * 1.15)
+                    setReady(true)
+                  }}
+                  draggable={false}
+                />
+              </>
+            ) : (
+              <div className="story-loading" />
+            )
           ) : (
             <div className="story-text" style={{ background: BACKGROUNDS[m.data.bg] ?? BACKGROUNDS.rose }}>
               <p>{m.data.text}</p>
