@@ -1,20 +1,37 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { usePhotoPicker } from '../../components/PhotoPicker'
 import { PhotoViewer } from '../../components/PhotoViewer'
+import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { formatDate, todayISO } from '../../lib/dates'
+import { useItems, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
+import { sendTyping } from '../../lib/live'
 import { usePhotoUrl } from '../../lib/photos'
+import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
 import type { Item, Space } from '../../lib/types'
+import { bubbleColor, ChatThemeSheet, ChatWallpaper, DEFAULT_CHAT_THEME, type ChatThemeData } from './ChatTheme'
+import { markChat, statusOf, tickFor, type ChatStatusData, type Tick } from './chatStatus'
+import { DoodleSheet } from './DoodleSheet'
 import { Sticker, StickerPanel } from './StickerPanel'
 import { rememberSticker } from './stickers'
+import { VoiceNote } from './VoiceNote'
 
 export interface ChatData {
   text?: string
   photoId?: string
   /** See stickers.ts: 'e:🥰', 'w:Miss you 🥺' or 'p:<photoId>'. */
   sticker?: string
+  /** A voice message (stored like a photo) and its length in seconds. */
+  audioId?: string
+  seconds?: number
+  /** A drawing (photoId holds the picture). */
+  doodle?: boolean
+  /** Written by the @ai helper. */
+  bot?: boolean
+  pinned?: boolean
+  replyTo?: { id: string; owner: string; preview: string }
 }
 
 const READ_KEY = 'twogether.chatRead'
@@ -27,77 +44,186 @@ function lastRead(): string {
   }
 }
 
-/** Partner's messages newer than the last one I saw on this phone. */
+/** Partner's (and the AI's) messages newer than the last one I saw on this phone. */
 export function unreadCount(messages: Item<ChatData>[] | null, me: string): number {
   if (!messages) return 0
   const seen = lastRead()
-  return messages.filter((m) => m.owner !== me && m.createdAt > seen).length
+  return messages.filter((m) => (m.owner !== me || m.data.bot) && m.createdAt > seen).length
 }
 
 function clock(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
+/** One line describing a message, for replies and the pinned bar. */
+export function preview(d: ChatData): string {
+  if (d.text) return d.text.length > 80 ? `${d.text.slice(0, 79)}…` : d.text
+  if (d.sticker) return t('Sticker')
+  if (d.audioId) return `🎤 ${t('Voice message')}`
+  if (d.doodle) return `✏️ ${t('Doodle')}`
+  if (d.photoId) return `📷 ${t('Photo')}`
+  return ''
+}
+
+/** "online" / "typing…" under the partner's name at the top of the chat. */
+export function ChatPresence({ space }: { space: Space }) {
+  const partner = space.members.find((m) => m.id !== space.me)
+  const { online, typing } = usePresence(partner?.id)
+  if (!partner) return null
+  return <span className={typing || online ? 'presence on' : 'presence'}>{typing ? t('typing…') : online ? t('online') : t('offline')}</span>
+}
+
 export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | null; onSent: () => void }) {
   const { space } = props
   const [text, setText] = useState('')
   const [viewing, setViewing] = useState<number | null>(null)
-  const [stickersOpen, setStickersOpen] = useState(false)
+  const [panel, setPanel] = useState<'stickers' | null>(null)
+  const [doodling, setDoodling] = useState(false)
+  const [themeOpen, setThemeOpen] = useState(false)
+  const [acting, setActing] = useState<Item<ChatData> | null>(null)
+  const [replyTo, setReplyTo] = useState<Item<ChatData> | null>(null)
+  const [pinIndex, setPinIndex] = useState(0)
+  const [flash, setFlash] = useState<string | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
   const { busy, error, run } = useSubmit()
   const keyboard = useKeyboardOffset()
+  const recorder = useRecorder()
+  const statuses = useItems<ChatStatusData>('chat_status')
+  const themes = useItems<ChatThemeData>('chat_theme')
+  const themeItem = themes.data?.[0] ?? null
+  const theme = themeItem?.data ?? DEFAULT_CHAT_THEME
+  const partner = space.members.find((m) => m.id !== space.me)
+
   // The server sends newest first; a chat reads oldest first.
   const list = [...(props.messages ?? [])].reverse()
   const newest = list.at(-1)
   const photoIds = list.filter((m) => m.data.photoId).map((m) => m.data.photoId!)
+  const pinned = list.filter((m) => m.data.pinned)
+  const shownPin = pinned[Math.min(pinIndex, pinned.length - 1)]
   const closeViewer = useCallback(() => setViewing(null), [])
+  const closeDoodle = useCallback(() => setDoodling(false), [])
+  const closeTheme = useCallback(() => setThemeOpen(false), [])
+  const closeActions = useCallback(() => setActing(null), [])
   const photos = usePhotoPicker(async (ids) => {
     for (const photoId of ids) await api.addItem<ChatData>('chat', { photoId })
     props.onSent()
   })
+  const myStatus = statusOf(statuses.data, space.me)
+  const partnerStatus = statusOf(statuses.data, partner?.id)
+  const latestFromPartner = [...list].reverse().find((m) => m.owner !== space.me)
 
-  // Mark everything as read while the chat is open, and keep the newest message in view.
+  // While the chat is open everything is read: on this phone, and for the partner's blue ticks.
   useEffect(() => {
-    if (newest) {
-      try {
-        localStorage.setItem(READ_KEY, newest.createdAt)
-      } catch {
-        // not important
-      }
+    if (!newest) return
+    try {
+      localStorage.setItem(READ_KEY, newest.createdAt)
+    } catch {
+      // not important
     }
-  }, [newest])
+    if (latestFromPartner && statuses.data) {
+      markChat(myStatus, latestFromPartner.createdAt, true).then((changed) => changed && statuses.reload()).catch(() => {})
+    }
+  }, [newest, latestFromPartner, statuses, myStatus])
+
   useLayoutEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [newest?.id, keyboard, stickersOpen])
+  }, [newest?.id, keyboard, panel])
+
+  function reply(): ChatData['replyTo'] {
+    return replyTo ? { id: replyTo.id, owner: replyTo.data.bot ? 'bot' : replyTo.owner, preview: preview(replyTo.data) } : undefined
+  }
+
+  async function sendData(data: ChatData) {
+    const withReply = replyTo ? { ...data, replyTo: reply() } : data
+    setReplyTo(null)
+    const ok = await run(() => api.addItem<ChatData>('chat', withReply))
+    props.onSent()
+    return ok
+  }
 
   async function send(e?: FormEvent) {
     e?.preventDefault()
     const message = text.trim()
     if (!message) return
     setText('')
-    if (!(await run(() => api.addItem<ChatData>('chat', { text: message })))) setText(message)
-    props.onSent()
+    if (!(await sendData({ text: message }))) setText(message)
   }
 
   async function sendSticker(sticker: string) {
     rememberSticker(sticker)
-    await run(() => api.addItem<ChatData>('chat', { sticker }))
+    await sendData({ sticker })
+  }
+
+  async function toggleVoice() {
+    if (!recorder.recording) {
+      setPanel(null)
+      await recorder.start()
+      return
+    }
+    const clip = await recorder.stop()
+    if (!clip) return
+    await run(async () => {
+      const audioId = await api.uploadPhoto(clip.blob)
+      await api.addItem<ChatData>('chat', { audioId, seconds: clip.seconds, ...(replyTo ? { replyTo: reply() } : {}) })
+    })
+    setReplyTo(null)
+    props.onSent()
+  }
+
+  async function togglePin(m: Item<ChatData>) {
+    await run(() => api.updateItem<ChatData>(m.id, { ...m.data, pinned: !m.data.pinned }))
     props.onSent()
   }
 
   async function remove(m: Item<ChatData>) {
-    if (m.owner === space.me && window.confirm(t('Delete this message for both of you?'))) {
+    if (window.confirm(t('Delete this message for both of you?'))) {
       await run(() => api.removeItem(m.id))
       props.onSent()
     }
   }
 
-  const partner = space.members.find((m) => m.id !== space.me)
+  function jumpTo(id: string) {
+    document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    setFlash(id)
+    setTimeout(() => setFlash(null), 1400)
+  }
+
+  const nameOf = (owner: string) => (owner === 'bot' ? 'TwoGether AI' : owner === space.me ? t('Me') : (partner?.displayName ?? ''))
   let lastDay = ''
 
   return (
-    <>
-      <div className={stickersOpen ? 'chat-log with-stickers' : 'chat-log'}>
+    <div className="chat" style={{ ['--bubble' as string]: bubbleColor(theme) }}>
+      <ChatWallpaper theme={theme} />
+
+      <div className="chat-bar">
+        {shownPin ? (
+          <button
+            className="pin-bar"
+            onClick={() => {
+              jumpTo(shownPin.id)
+              setPinIndex((i) => (i + 1) % pinned.length)
+            }}
+          >
+            <span aria-hidden>📌</span>
+            <span className="pin-text">
+              {pinned.length > 1 && (
+                <span className="muted small">
+                  {Math.min(pinIndex, pinned.length - 1) + 1}/{pinned.length} ·{' '}
+                </span>
+              )}
+              {preview(shownPin.data)}
+            </span>
+          </button>
+        ) : (
+          <span className="chat-hint muted small">{t('Tip: write @ai to ask the AI helper')}</span>
+        )}
+        <button className="icon-button" onClick={() => setThemeOpen(true)} aria-label={t('Chat theme')}>
+          🎨
+        </button>
+      </div>
+
+      <div className={panel ? 'chat-log with-stickers' : 'chat-log'}>
         {props.messages && list.length === 0 && (
           <div className="chat-empty">
             <p aria-hidden>💬</p>
@@ -108,30 +234,20 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           const day = m.createdAt.slice(0, 10)
           const showDay = day !== lastDay
           lastDay = day
-          const mine = m.owner === space.me
-          const removeOnHold = {
-            onDoubleClick: () => remove(m),
-            onContextMenu: (e: MouseEvent) => {
-              e.preventDefault()
-              remove(m)
-            },
-          }
+          const mine = m.owner === space.me && !m.data.bot
           return (
-            <div key={m.id}>
+            <div key={m.id} id={`msg-${m.id}`}>
               {showDay && <p className="chat-day">{dayLabel(m.createdAt)}</p>}
-              <div className={mine ? 'bubble-row mine' : 'bubble-row'}>
-                {m.data.sticker ? (
-                  <div className={m.id === newest?.id ? 'sticker-msg pop' : 'sticker-msg'} {...removeOnHold}>
-                    <Sticker code={m.data.sticker} size="big" />
-                    <span className="bubble-time">{clock(m.createdAt)}</span>
-                  </div>
-                ) : (
-                  <div className={m.data.photoId ? 'bubble photo' : 'bubble'} {...removeOnHold}>
-                    {m.data.photoId && <ChatPhoto photoId={m.data.photoId} onOpen={() => setViewing(photoIds.indexOf(m.data.photoId!))} />}
-                    {m.data.text && <p>{m.data.text}</p>}
-                    <span className="bubble-time">{clock(m.createdAt)}</span>
-                  </div>
-                )}
+              <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash === m.id && 'flash'].filter(Boolean).join(' ')}>
+                <Message
+                  m={m}
+                  pop={m.id === newest?.id}
+                  tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
+                  nameOf={nameOf}
+                  onTap={() => setActing(m)}
+                  onOpenPhoto={() => setViewing(photoIds.indexOf(m.data.photoId!))}
+                  onJump={jumpTo}
+                />
               </div>
             </div>
           )
@@ -141,45 +257,203 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       </div>
 
       <div className="composer-wrap" style={{ bottom: keyboard > 0 ? keyboard : undefined }}>
-        {stickersOpen && keyboard === 0 && <StickerPanel onPick={sendSticker} busy={busy} />}
-        <form className="composer" onSubmit={send}>
-          <button type="button" className="icon-button composer-photo" onClick={photos.pick} disabled={photos.busy} aria-label={t('Send photos')}>
-            📷
-          </button>
-          {photos.element}
-          <button
-            type="button"
-            className={stickersOpen ? 'icon-button composer-photo on' : 'icon-button composer-photo'}
-            onClick={() => setStickersOpen((v) => !v)}
-            aria-label={t('Stickers')}
-            aria-pressed={stickersOpen}
-          >
-            😊
-          </button>
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onFocus={() => setStickersOpen(false)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                send()
-              }
-            }}
-            rows={1}
-            maxLength={2000}
-            placeholder={t('Message')}
-            aria-label={t('Message')}
-          />
-          <button className="composer-send" disabled={!text.trim()} aria-label={t('Send')}>
-            ↑
-          </button>
-        </form>
+        {panel === 'stickers' && keyboard === 0 && <StickerPanel onPick={sendSticker} busy={busy} />}
+        {replyTo && (
+          <div className="reply-bar">
+            <div>
+              <span className="small accent">{t('Replying to {name}', { name: nameOf(replyTo.data.bot ? 'bot' : replyTo.owner) })}</span>
+              <span className="small muted reply-snippet">{preview(replyTo.data)}</span>
+            </div>
+            <button className="icon-button" onClick={() => setReplyTo(null)} aria-label={t('Cancel')}>
+              ×
+            </button>
+          </div>
+        )}
+        {recorder.recording ? (
+          <div className="composer recording">
+            <button className="icon-button" onClick={() => recorder.stop(true)} aria-label={t('Cancel')}>
+              🗑
+            </button>
+            <span className="rec-dot" aria-hidden />
+            <span className="rec-time">{formatSeconds(recorder.seconds)}</span>
+            <span className="muted small rec-hint">{t('Recording… tap send when done')}</span>
+            <button className="composer-send" onClick={toggleVoice} aria-label={t('Send voice message')}>
+              ↑
+            </button>
+          </div>
+        ) : (
+          <form className="composer" onSubmit={send}>
+            <button type="button" className="icon-button composer-photo" onClick={photos.pick} disabled={photos.busy} aria-label={t('Send photos')}>
+              📷
+            </button>
+            {photos.element}
+            <button type="button" className="icon-button composer-photo" onClick={() => setDoodling(true)} aria-label={t('Doodle')}>
+              ✏️
+            </button>
+            <button
+              type="button"
+              className={panel === 'stickers' ? 'icon-button composer-photo on' : 'icon-button composer-photo'}
+              onClick={() => setPanel((p) => (p ? null : 'stickers'))}
+              aria-label={t('Stickers')}
+              aria-pressed={panel === 'stickers'}
+            >
+              😊
+            </button>
+            <textarea
+              ref={input}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value)
+                sendTyping()
+              }}
+              onFocus={() => setPanel(null)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  send()
+                }
+              }}
+              rows={1}
+              maxLength={2000}
+              placeholder={t('Message')}
+              aria-label={t('Message')}
+            />
+            {text.trim() || !canRecord() ? (
+              <button className="composer-send" disabled={!text.trim()} aria-label={t('Send')}>
+                ↑
+              </button>
+            ) : (
+              <button type="button" className="composer-send mic" onClick={toggleVoice} aria-label={t('Record a voice message')}>
+                🎤
+              </button>
+            )}
+          </form>
+        )}
       </div>
-      {(error || photos.error) && <p className="error chat-error">{error || photos.error}</p>}
+      {(error || photos.error || recorder.error) && (
+        <p className="error chat-error">
+          {recorder.error === 'denied'
+            ? t('Allow the microphone for TwoGether to send voice messages.')
+            : recorder.error === 'unsupported'
+              ? t("This phone can't record voice messages here.")
+              : error || photos.error}
+        </p>
+      )}
 
       {viewing !== null && viewing >= 0 && <PhotoViewer photoIds={photoIds} start={viewing} onClose={closeViewer} />}
-    </>
+      {doodling && (
+        <DoodleSheet
+          onClose={closeDoodle}
+          onSend={async (photoId) => {
+            await sendData({ photoId, doodle: true })
+          }}
+        />
+      )}
+      {themeOpen && <ChatThemeSheet item={themeItem} onClose={closeTheme} onSaved={themes.reload} />}
+      {acting && (
+        <Sheet title={t('Message')} onClose={closeActions}>
+          <div className="action-list">
+            <button
+              className="button"
+              onClick={() => {
+                setReplyTo(acting)
+                setActing(null)
+                input.current?.focus()
+              }}
+            >
+              ↩️ {t('Reply')}
+            </button>
+            <button
+              className="button"
+              onClick={() => {
+                togglePin(acting)
+                setActing(null)
+              }}
+            >
+              📌 {acting.data.pinned ? t('Unpin') : t('Pin')}
+            </button>
+            {acting.data.text && (
+              <button
+                className="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(acting.data.text!).catch(() => {})
+                  setActing(null)
+                }}
+              >
+                📋 {t('Copy')}
+              </button>
+            )}
+            {(acting.owner === space.me || acting.data.bot) && (
+              <button
+                className="button danger"
+                onClick={() => {
+                  remove(acting)
+                  setActing(null)
+                }}
+              >
+                🗑 {t('Delete')}
+              </button>
+            )}
+          </div>
+        </Sheet>
+      )}
+    </div>
+  )
+}
+
+function Message(props: {
+  m: Item<ChatData>
+  pop: boolean
+  tick: Tick | null
+  nameOf: (owner: string) => string
+  onTap: () => void
+  onOpenPhoto: () => void
+  onJump: (id: string) => void
+}) {
+  const d = props.m.data
+  const tickLabel = props.tick === 'read' ? t('Read') : props.tick === 'delivered' ? t('Delivered') : t('Sent')
+  const meta = (
+    <span className="bubble-time">
+      {d.pinned && '📌 '}
+      {clock(props.m.createdAt)}
+      {props.tick && (
+        <span className={`tick ${props.tick}`} aria-label={tickLabel} title={tickLabel}>
+          {props.tick === 'sent' ? ' ✓' : ' ✓✓'}
+        </span>
+      )}
+    </span>
+  )
+  const quote = d.replyTo && (
+    <button
+      className="quote"
+      onClick={(e) => {
+        e.stopPropagation()
+        props.onJump(d.replyTo!.id)
+      }}
+    >
+      <strong>{props.nameOf(d.replyTo.owner)}</strong>
+      <span>{d.replyTo.preview}</span>
+    </button>
+  )
+
+  if (d.sticker) {
+    return (
+      <div className={props.pop ? 'sticker-msg pop' : 'sticker-msg'} onClick={props.onTap}>
+        {quote}
+        <Sticker code={d.sticker} size="big" />
+        {meta}
+      </div>
+    )
+  }
+  return (
+    <div className={[d.photoId ? 'bubble photo' : 'bubble', d.bot && 'bot-bubble'].filter(Boolean).join(' ')} onClick={props.onTap}>
+      {d.bot && <span className="bot-name">🤖 TwoGether AI</span>}
+      {quote}
+      {d.photoId && <ChatPhoto photoId={d.photoId} onOpen={props.onOpenPhoto} />}
+      {d.audioId && <VoiceNote audioId={d.audioId} seconds={d.seconds} />}
+      {d.text && <p>{d.text}</p>}
+      {meta}
+    </div>
   )
 }
 
@@ -194,9 +468,19 @@ function dayLabel(iso: string) {
 
 function ChatPhoto({ photoId, onOpen }: { photoId: string; onOpen: () => void }) {
   const url = usePhotoUrl(photoId)
-  return url ? <img src={url} alt="" onClick={onOpen} /> : <span className="chat-photo-loading" />
+  return url ? (
+    <img
+      src={url}
+      alt=""
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+    />
+  ) : (
+    <span className="chat-photo-loading" />
+  )
 }
-
 
 /**
  * How far the on-screen keyboard covers the bottom of the page (0 when closed). iPhones do not

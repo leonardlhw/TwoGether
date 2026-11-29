@@ -3,6 +3,8 @@ import { Field } from '../../components/Field'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { daysBetween, daysLeftLabel, formatDate, formatLongDate, timeAgo, todayISO } from '../../lib/dates'
+import { goalOf, waterOn, type BodyGoalData, type WaterData } from '../body/bodyLogic'
+import { jarState, type HabitData, type SlipData } from '../habits/habitLogic'
 import { useItems } from '../../lib/hooks'
 import type { CountdownData, Item, Member, MoodData, MoodLevel, NudgeData, Space } from '../../lib/types'
 import { upcomingDates } from '../../lib/upcoming'
@@ -395,6 +397,11 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const letters = useItems<LetterData>('letter')
   const unopened = unopenedLetters(letters.data, space.me)
   const past = onThisDay(memories.data ?? [], today)
+  const habits = useItems<HabitData>('habit')
+  const slips = useItems<SlipData>('habit_slip')
+  const fullJars = (habits.data ?? []).filter((h) => jarState(h.data, h.id, slips.data ?? []).over).length
+  const water = useItems<WaterData>('water')
+  const goals = useItems<BodyGoalData>('body_goal')
 
   return (
     <>
@@ -421,6 +428,22 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           <span className="shortcut-label">{t('Letters')}</span>
           <span className={unopened ? 'small accent' : 'muted small'}>{unopened ? t('{n} for you', { n: unopened }) : t('Write one')}</span>
           {unopened > 0 && <span className="badge corner">{unopened}</span>}
+        </button>
+        <button className="card shortcut" onClick={() => goTo('habits')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🫙
+          </span>
+          <span className="shortcut-label">{t('Habit jar')}</span>
+          <span className={fullJars ? 'small danger-text' : 'muted small'}>
+            {fullJars ? t('{n} jar full!', { n: fullJars }) : t('{n} habits', { n: habits.data?.length ?? 0 })}
+          </span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('body')}>
+          <span className="shortcut-emoji" aria-hidden>
+            💧
+          </span>
+          <span className="shortcut-label">{t('Water & poop')}</span>
+          <span className="muted small">{t('{n} / {total} ml today', { n: waterOn(water.data ?? [], space.me, today), total: goalOf(goals.data, space.me).waterMl })}</span>
         </button>
       </div>
     </>

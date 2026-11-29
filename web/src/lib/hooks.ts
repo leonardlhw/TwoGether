@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, getToken, onAuthChange } from './api'
 import { getLang, onLangChange, type Lang } from './i18n'
-import { getLiveStatus, onLiveStatus, onTopic, type LiveStatus } from './live'
+import { getLiveStatus, isOnline, isTyping, onLiveStatus, onPresence, onTopic, type LiveStatus } from './live'
 import type { Item, Space } from './types'
 
 export function useToken(): string | null {
@@ -10,6 +10,13 @@ export function useToken(): string | null {
 
 export function useLang(): Lang {
   return useSyncExternalStore(onLangChange, getLang)
+}
+
+/** Whether a member has the app open, and whether they are typing right now. */
+export function usePresence(memberId: string | undefined): { online: boolean; typing: boolean } {
+  const online = useSyncExternalStore(onPresence, () => (memberId ? isOnline(memberId) : false))
+  const typing = useSyncExternalStore(onPresence, () => (memberId ? isTyping(memberId) : false))
+  return { online, typing }
 }
 
 export function useLiveStatus(): LiveStatus {

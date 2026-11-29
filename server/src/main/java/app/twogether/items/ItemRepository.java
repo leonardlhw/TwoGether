@@ -41,6 +41,15 @@ public class ItemRepository {
                 .list();
     }
 
+    /** The newest `limit` shared items of a kind, newest first (never anyone's private items). */
+    public List<Item> latestShared(String kind, int limit) {
+        return jdbc.sql("select " + COLUMNS + " from items where kind = :kind and visibility = 'shared' order by created_at desc, id desc limit :limit")
+                .param("kind", kind)
+                .param("limit", limit)
+                .query(ItemRepository::map)
+                .list();
+    }
+
     public List<Item> allVisible(UUID me) {
         return jdbc.sql("select " + COLUMNS + " from items where " + VISIBLE + " order by created_at, id")
                 .param("me", me)

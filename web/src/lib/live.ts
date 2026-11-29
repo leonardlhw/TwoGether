@@ -44,7 +44,7 @@ function connect() {
 
   ws.onmessage = (event) => {
     if (socket !== ws || event.data === 'PONG') return
-    let message: { type?: string; topic?: string }
+    let message: { type?: string; topic?: string; from?: string; online?: string[] }
     try {
       message = JSON.parse(String(event.data))
     } catch {
@@ -59,6 +59,13 @@ function connect() {
       emit('*')
     } else if (message.type === 'changed' && message.topic) {
       emit(message.topic)
+    } else if (message.type === 'presence' && message.online) {
+      online = message.online
+      presenceListeners.forEach((l) => l())
+    } else if (message.type === 'typing' && message.from) {
+      typingUntil[message.from] = Date.now() + 4000
+      presenceListeners.forEach((l) => l())
+      setTimeout(() => presenceListeners.forEach((l) => l()), 4100)
     }
   }
 
@@ -105,6 +112,34 @@ export function stopLive(): void {
   socket = null // set first, so the old connection's close event is ignored
   old?.close()
   setStatus('offline')
+}
+
+// Who has the app open, and who is typing (until when), from the server's live events.
+let online: string[] = []
+const typingUntil: Record<string, number> = {}
+const presenceListeners = new Set<() => void>()
+let lastTypingSent = 0
+
+export function onPresence(listener: () => void): () => void {
+  presenceListeners.add(listener)
+  return () => presenceListeners.delete(listener)
+}
+
+export function isOnline(memberId: string): boolean {
+  return status === 'live' && online.includes(memberId)
+}
+
+export function isTyping(memberId: string): boolean {
+  return (typingUntil[memberId] ?? 0) > Date.now()
+}
+
+/** Tells the partner "typing…"; sent at most every 2.5 seconds. */
+export function sendTyping(): void {
+  const now = Date.now()
+  if (socket?.readyState === WebSocket.OPEN && now - lastTypingSent > 2500) {
+    lastTypingSent = now
+    socket.send('TYPING')
+  }
 }
 
 export function onTopic(listener: TopicListener): () => void {

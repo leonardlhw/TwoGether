@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { WakingUp } from '../../components/WakingUp'
 import { Field } from '../../components/Field'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
@@ -40,16 +41,7 @@ export function AuthScreen() {
 
       {state === null ? (
         <div className="card">
-          {loadError ? (
-            <>
-              <p>{loadError}</p>
-              <button className="button" onClick={load}>
-                {t('Try again')}
-              </button>
-            </>
-          ) : (
-            <p className="muted">{t('Loading…')}</p>
-          )}
+          <WakingUp error={loadError} retry={load} />
         </div>
       ) : state === 'NEW' ? (
         <SetUpForm />

@@ -121,3 +121,53 @@ describe("today's mood timeline", () => {
     expect(stepCorners([], 900)).toEqual([])
   })
 })
+
+import { jarState } from '../features/habits/habitLogic'
+
+describe('habit jar', () => {
+  const habit = { title: 'Procrastinating', emoji: '⏰', who: 'a', limit: 3, punishment: 'Dishes', reward: 'Movie', rewardDays: 7,
+    resetAt: '2026-11-01T00:00:00.000Z', rewardFrom: '2026-11-01T00:00:00.000Z' }
+  const slip = (id: string, at: string, habitId = 'h1') => ({ id, kind: 'habit_slip', owner: 'b', visibility: 'shared' as const, createdAt: at, updatedAt: at, data: { habitId, habitTitle: '', note: '' } })
+
+  it('counts coins since the jar was emptied and flags the punishment at the limit', () => {
+    const slips = [slip('1', '2026-10-30T10:00:00.000Z'), slip('2', '2026-11-10T10:00:00.000Z'), slip('3', '2026-11-12T10:00:00.000Z'), slip('x', '2026-11-13T10:00:00.000Z', 'other')]
+    const s = jarState(habit, 'h1', slips, new Date('2026-11-14T10:00:00.000Z'))
+    expect([s.coins, s.over, s.cleanDays, s.rewardReady]).toEqual([2, false, 2, false])
+    const full = jarState(habit, 'h1', [...slips, slip('4', '2026-11-13T09:00:00.000Z')], new Date('2026-11-14T10:00:00.000Z'))
+    expect([full.coins, full.over]).toEqual([3, true])
+    // Punishment done: the jar empties.
+    expect(jarState({ ...habit, resetAt: '2026-11-14T00:00:00.000Z' }, 'h1', slips, new Date('2026-11-14T10:00:00.000Z')).coins).toBe(0)
+  })
+
+  it('earns the reward after enough clean days, counting from the last slip or last reward', () => {
+    const s = jarState(habit, 'h1', [slip('1', '2026-11-02T10:00:00.000Z')], new Date('2026-11-09T11:00:00.000Z'))
+    expect([s.cleanDays, s.rewardReady, s.rewardProgress]).toEqual([7, true, 1])
+    const claimed = jarState({ ...habit, rewardFrom: '2026-11-09T11:00:00.000Z' }, 'h1', [slip('1', '2026-11-02T10:00:00.000Z')], new Date('2026-11-12T11:00:00.000Z'))
+    expect([claimed.cleanDays, claimed.rewardReady]).toEqual([3, false])
+  })
+})
+
+import { formatDuration, goalOf, poopSeconds, poopsOn, runningPoop, waterOn, week } from '../features/body/bodyLogic'
+
+describe('water and poop targets', () => {
+  const at = (h: number, d = 29) => new Date(2026, 10, d, h, 0, 0).toISOString()
+  const item = <T,>(id: string, owner: string, createdAt: string, data: T) => ({ id, kind: 'x', owner, visibility: 'shared' as const, createdAt, updatedAt: createdAt, data })
+
+  it('adds up today’s water per person and uses default goals', () => {
+    const water = [item('1', 'a', at(9), { ml: 250 }), item('2', 'a', at(13), { ml: 500 }), item('3', 'b', at(10), { ml: 250 }), item('4', 'a', at(10, 28), { ml: 250 })]
+    expect(waterOn(water, 'a', '2026-11-29')).toBe(750)
+    expect(goalOf([], 'a').waterMl).toBe(2000)
+    expect(goalOf([item('g', 'a', at(1), { waterMl: 3000 })] as never, 'a')).toEqual({ waterMl: 3000, glassMl: 250, poops: 1 })
+    expect(week(water, [], 'a', new Date(2026, 10, 29, 20)).map((d) => d.water)).toEqual([0, 0, 0, 0, 0, 250, 750])
+  })
+
+  it('times visits, counts finished ones, and ignores forgotten timers', () => {
+    const done = item('p1', 'a', at(8), { startAt: at(8), endAt: new Date(2026, 10, 29, 8, 4, 30).toISOString() })
+    const running = item('p2', 'a', at(12), { startAt: at(12), endAt: null })
+    expect(poopSeconds(done.data)).toBe(270)
+    expect(formatDuration(270)).toBe('4:30')
+    expect(poopsOn([done, running], 'a', '2026-11-29').length).toBe(1)
+    expect(runningPoop([done, running], 'a', new Date(2026, 10, 29, 12, 5))?.id).toBe('p2')
+    expect(runningPoop([done, running], 'a', new Date(2026, 10, 29, 15))).toBeNull()
+  })
+})

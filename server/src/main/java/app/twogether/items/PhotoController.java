@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Photos shared by both of us. The app shrinks a photo before uploading it, and sends the
+ * Photos (and voice messages) shared by both of us. The app shrinks a photo before uploading it, and sends the
  * image bytes as the request body (Content-Type image/jpeg, image/png or image/webp).
  */
 @RestController
@@ -31,7 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class PhotoController {
 
     private static final int MAX_BYTES = 3 * 1024 * 1024;
-    private static final Set<String> TYPES = Set.of("image/jpeg", "image/png", "image/webp");
+    private static final Set<String> TYPES = Set.of("image/jpeg", "image/png", "image/webp",
+            // voice messages (iPhone records audio/mp4, Android and desktop Chrome audio/webm)
+            "audio/mp4", "audio/aac", "audio/mpeg", "audio/webm", "audio/ogg", "audio/x-m4a");
 
     private final JdbcClient jdbc;
 
@@ -39,16 +41,17 @@ public class PhotoController {
         this.jdbc = jdbc;
     }
 
-    @PostMapping(consumes = {"image/jpeg", "image/png", "image/webp"})
+    @PostMapping(consumes = {"image/jpeg", "image/png", "image/webp", "audio/mp4", "audio/aac", "audio/mpeg", "audio/webm",
+        "audio/ogg", "audio/x-m4a"})
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, UUID> upload(@RequestBody byte[] bytes, @RequestHeader("Content-Type") String type,
             @AuthenticationPrincipal UUID me) {
         String contentType = type.split(";")[0].trim().toLowerCase();
         if (!TYPES.contains(contentType)) {
-            throw ApiException.badRequest("Photos must be JPEG, PNG or WebP.");
+            throw ApiException.badRequest("Files must be a JPEG, PNG or WebP photo, or a voice recording.");
         }
         if (bytes.length == 0 || bytes.length > MAX_BYTES) {
-            throw ApiException.badRequest("Photos must be smaller than 3 MB.");
+            throw ApiException.badRequest("Files must be smaller than 3 MB.");
         }
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into photos (id, owner_id, content_type, bytes, created_at) values (?, ?, ?, ?, ?)")

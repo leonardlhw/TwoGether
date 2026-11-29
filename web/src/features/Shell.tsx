@@ -3,19 +3,23 @@ import { ChatIcon, FoodIcon, GearIcon, HeartIcon, MoneyIcon, PawIcon, PlanIcon }
 import { useItems, useLiveStatus } from '../lib/hooks'
 import { t } from '../lib/i18n'
 import type { Space } from '../lib/types'
-import { ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
+import { ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
+import { markChat, statusOf, type ChatStatusData } from './chat/chatStatus'
+import { BodyScreen } from './body/BodyScreen'
 import { FoodScreen } from './food/FoodScreen'
+import { HabitsScreen } from './habits/HabitsScreen'
 import { LettersScreen } from './letters/LettersScreen'
 import { MemoriesScreen } from './memories/MemoriesScreen'
 import { MoneyScreen } from './money/MoneyScreen'
 import { MoreScreen } from './more/MoreScreen'
+import { FloatingPet } from './pets/FloatingPet'
 import { PetsScreen } from './pets/PetsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -30,10 +34,12 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   more: () => t('Settings'),
   memories: () => t('Memories'),
   letters: () => t('Letters'),
+  habits: () => t('Habit jar'),
+  body: () => t('Water & poop'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body']
 
 function savedTab(): Tab {
   try {
@@ -50,6 +56,15 @@ export function Shell({ space }: { space: Space }) {
   const live = useLiveStatus()
   const chat = useItems<ChatData>('chat', 100)
   const unread = tab === 'chat' ? 0 : unreadCount(chat.data, space.me)
+  const chatStatus = useItems<ChatStatusData>('chat_status')
+
+  // My phone has the partner's messages: tell them (✓✓ delivered), even before I open the chat.
+  const latestFromPartner = chat.data?.find((m) => m.owner !== space.me)
+  useEffect(() => {
+    if (latestFromPartner && chatStatus.data) {
+      markChat(statusOf(chatStatus.data, space.me), latestFromPartner.createdAt, false).catch(() => {})
+    }
+  }, [latestFromPartner?.id, chatStatus.data, space.me])
   const isPage = tab in PAGE_TITLES
 
   useEffect(() => {
@@ -62,7 +77,9 @@ export function Shell({ space }: { space: Space }) {
   }, [tab])
 
   const names = space.members.map((m) => m.displayName).join(' & ')
-  const title = tab === 'us' ? names : (PAGE_TITLES[tab]?.() ?? TABS.find((x) => x.id === tab)!.label())
+  const partnerName = space.members.find((m) => m.id !== space.me)?.displayName
+  const title =
+    tab === 'us' ? names : tab === 'chat' && partnerName ? partnerName : (PAGE_TITLES[tab]?.() ?? TABS.find((x) => x.id === tab)!.label())
 
   return (
     <div className={tab === 'chat' ? 'app chat-mode' : 'app'}>
@@ -72,7 +89,10 @@ export function Shell({ space }: { space: Space }) {
             ‹
           </button>
         )}
-        <h1>{title}</h1>
+        <div className="title-block">
+          <h1>{title}</h1>
+          {tab === 'chat' && <ChatPresence space={space} />}
+        </div>
         <span className={`live live-${live}`} title={t('Live updates from your partner')}>
           {live === 'live' ? t('Live') : live === 'connecting' ? t('Connecting') : t('Offline')}
         </span>
@@ -93,9 +113,12 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'more' && <MoreScreen space={space} />}
         {tab === 'memories' && <MemoriesScreen />}
         {tab === 'letters' && <LettersScreen space={space} />}
+        {tab === 'habits' && <HabitsScreen space={space} />}
+        {tab === 'body' && <BodyScreen space={space} />}
       </main>
 
       <MoodBurst space={space} />
+      <FloatingPet space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>
         {TABS.map((x) => (

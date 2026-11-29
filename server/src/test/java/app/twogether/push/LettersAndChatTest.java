@@ -93,6 +93,29 @@ class LettersAndChatTest {
             assertThat(chatPush.get("body").asString()).isEqualTo("Dinner at 7?");
             assertThat(call("GET", "/api/items?kind=chat&latest=50", sam, null).get(0).get("data").get("text").asString()).isEqualTo("Dinner at 7?");
 
+            // @ai with no API key on this test server: the bot answers once, explaining how to switch it on.
+            call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"text\":\"@ai where should we eat tonight?\"}}");
+            inbox.poll(10, TimeUnit.SECONDS); // Sam's notification for Alex's message
+            JsonNode botReply = null;
+            for (int i = 0; i < 50 && botReply == null; i++) {
+                Thread.sleep(100);
+                for (JsonNode m : call("GET", "/api/items?kind=chat&latest=5", sam, null)) {
+                    if (m.get("data").path("bot").asBoolean(false)) {
+                        botReply = m;
+                    }
+                }
+            }
+            assertThat(botReply).isNotNull();
+            assertThat(botReply.get("data").get("text").asString()).contains("ANTHROPIC_API_KEY");
+            assertThat(json.readTree(PushTestSupport.decrypt(inbox.poll(10, TimeUnit.SECONDS), phone, auth)).get("title").asString())
+                    .isEqualTo("🤖 TwoGether AI");
+
+            // Voice messages upload like photos.
+            var voice = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/photos"))
+                    .header("Authorization", "Bearer " + alex).header("Content-Type", "audio/mp4")
+                    .POST(BodyPublishers.ofByteArray(new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p'})).build(), BodyHandlers.ofString());
+            assertThat(voice.statusCode()).isEqualTo(201);
+
             // Stickers: an emoji sticker shows the emoji; one made from a photo says so.
             call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"sticker\":\"e:🥰\"}}");
             assertThat(json.readTree(PushTestSupport.decrypt(inbox.poll(10, TimeUnit.SECONDS), phone, auth)).get("body").asString()).isEqualTo("🥰");

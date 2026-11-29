@@ -1,17 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { t } from '../lib/i18n'
 
 const CHECK_EVERY_MS = 30 * 60 * 1000
 
 /**
- * When a new version of TwoGether has been deployed, shows a banner with an Update button
- * that switches to it straight away. Checks for new versions every 30 minutes while the app
+ * When a new version of TwoGether has been deployed, covers the app with an "Update now"
+ * screen: both of us always run the same version, so nothing breaks between old and new. Checks for new versions every 30 minutes while the app
  * is open, and whenever the app comes back to the foreground (phones pause web apps).
  */
 export function UpdateBanner() {
   const {
-    needRefresh: [needRefresh, setNeedRefresh],
+    needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
@@ -29,16 +29,26 @@ export function UpdateBanner() {
     if (needRefresh) navigator.vibrate?.(30)
   }, [needRefresh])
 
+  const [updating, setUpdating] = useState(false)
+
+  function update() {
+    setUpdating(true)
+    updateServiceWorker(true)
+    // If the switch doesn't reload the page by itself, do it.
+    setTimeout(() => location.reload(), 4000)
+  }
+
   if (!needRefresh) return null
   return (
-    <div className="update-banner" role="status">
-      <span>✨ {t('A new version of TwoGether is ready')}</span>
-      <button className="button small primary" onClick={() => updateServiceWorker(true)}>
-        {t('Update')}
-      </button>
-      <button className="icon-button" onClick={() => setNeedRefresh(false)} aria-label={t('Later')}>
-        ×
-      </button>
+    <div className="update-gate" role="alertdialog" aria-modal="true" aria-labelledby="update-title">
+      <div className="update-card">
+        <span className="update-emoji" aria-hidden>✨</span>
+        <h2 id="update-title">{t('A new version of TwoGether is ready')}</h2>
+        <p className="muted">{t('Please update to keep using the app. It only takes a second.')}</p>
+        <button className="button primary big" onClick={update} disabled={updating}>
+          {updating ? t('Updating…') : t('Update now')}
+        </button>
+      </div>
     </div>
   )
 }

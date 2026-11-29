@@ -55,6 +55,7 @@ class TwoPartnersFlowTest {
         WebSocket alexSocket = connect(alexInbox, new CompletableFuture<>());
         alexSocket.sendText("AUTH " + alex, true).get(5, TimeUnit.SECONDS);
         assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"ready\"}");
+        assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).startsWith("{\"type\":\"presence\",\"online\":[\"");
 
         // A second setup is refused.
         assertThat(call("POST", "/api/auth/setup", null, """
@@ -71,6 +72,7 @@ class TwoPartnersFlowTest {
         String sam = join.body().get("token").asString();
         // Alex's open app hears about it straight away.
         assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"changed\",\"topic\":\"space\"}");
+        alexInbox.clear();
 
         // The space is now locked: no invite code, and nobody else can join.
         assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("FULL");
@@ -94,8 +96,16 @@ class TwoPartnersFlowTest {
         WebSocket samSocket = connect(samInbox, new CompletableFuture<>());
         samSocket.sendText("AUTH " + sam, true).get(5, TimeUnit.SECONDS);
         assertThat(samInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"ready\"}");
+        // Both are online now: everyone gets the list.
+        String presence = samInbox.poll(5, TimeUnit.SECONDS);
+        assertThat(presence).startsWith("{\"type\":\"presence\"").contains(full.body().get("me").asString());
+        assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).startsWith("{\"type\":\"presence\"");
         samSocket.sendText("PING", true).get(5, TimeUnit.SECONDS);
         assertThat(samInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("PONG");
+        // Typing reaches the partner only.
+        samSocket.sendText("TYPING", true).get(5, TimeUnit.SECONDS);
+        assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"typing\",\"from\":\"" + full.body().get("me").asString() + "\"}");
+        assertThat(samInbox.poll(500, TimeUnit.MILLISECONDS)).isNull();
 
         // Alex logs a private mood: Sam cannot see it and is not told about it.
         Res privateMood = call("POST", "/api/items", alex, """

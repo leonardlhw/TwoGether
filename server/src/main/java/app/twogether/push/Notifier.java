@@ -67,6 +67,12 @@ public class Notifier {
                 if (!text.isBlank()) {
                     body = text;
                     bodyZh = text;
+                } else if (data.has("audioId")) {
+                    body = "🎤 Voice message";
+                    bodyZh = "🎤 语音消息";
+                } else if (data.path("doodle").asBoolean(false)) {
+                    body = "✏️ Sent a doodle";
+                    bodyZh = "✏️ 发了一张涂鸦";
                 } else if (sticker.startsWith("e:") || sticker.startsWith("w:")) {
                     body = sticker.substring(2); // the emoji or the sticker's words
                     bodyZh = body;
@@ -77,7 +83,13 @@ public class Notifier {
                     body = "📷 Photo";
                     bodyZh = "📷 照片";
                 }
-                partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat")));
+                if (data.path("bot").asBoolean(false)) {
+                    // The AI's answer goes to both of us, under its own name.
+                    members.findAll().forEach(m -> push.notify(m.id(),
+                            new PushService.Message("🤖 TwoGether AI", shorten(body), "🤖 TwoGether AI", shorten(bodyZh), "chat")));
+                } else {
+                    partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat")));
+                }
             }
             case "letter" -> {
                 String openOn = data.path("openOn").asString("");
@@ -88,6 +100,13 @@ public class Notifier {
                         "💌 " + name + " 给你写了一封信",
                         sealed ? openOn + " 才能打开" : "现在就可以打开",
                         "letter");
+                partners(from).forEach(id -> push.notify(id, message));
+            }
+            case "habit_slip" -> {
+                String habit = data.path("habitTitle").asString("");
+                var message = new PushService.Message(
+                        "🫙 " + name + " dropped a coin in the jar",
+                        habit, "🫙 " + name + " 往罐子里投了一枚硬币", habit, "habit");
                 partners(from).forEach(id -> push.notify(id, message));
             }
             default -> {

@@ -124,6 +124,7 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
   const [editing, setEditing] = useState(false)
   const [logged, setLogged] = useState<string | null>(null)
   const [nextVet, setNextVet] = useState(pet.data.nextVet ?? '')
+  const [planningVet, setPlanningVet] = useState(false)
   const closeEdit = useCallback(() => setEditing(false), [])
   const { busy, error, run } = useSubmit()
   const history = props.care.filter((c) => c.data.petId === pet.id)
@@ -182,8 +183,25 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
       </section>
 
       <section className="card form">
-        <h2>{t('Next vet visit')}</h2>
-        <Field label={t('Date')} type="date" value={nextVet} onChange={(e) => saveVet(e.target.value)} hint={t('Shows in Coming up for both of us')} />
+        <div className="card-head">
+          <h2>{t('Next vet visit')}</h2>
+          <span className="muted small">{t('Optional')}</span>
+        </div>
+        {nextVet || planningVet ? (
+          <>
+            <Field label={t('Date')} type="date" value={nextVet} onChange={(e) => saveVet(e.target.value)} hint={t('Shows in Coming up for both of us')} />
+            <button className="button small" onClick={() => { setPlanningVet(false); saveVet('') }} disabled={busy}>
+              {t('No visit planned')}
+            </button>
+          </>
+        ) : (
+          <div className="row center">
+            <p className="muted small">{t('No visit planned.')}</p>
+            <button className="button small" onClick={() => setPlanningVet(true)}>
+              + {t('Plan a visit')}
+            </button>
+          </div>
+        )}
       </section>
 
       <PetGallery pet={pet} photos={gallery} onChange={() => { photos.reload(); props.onChange() }} />

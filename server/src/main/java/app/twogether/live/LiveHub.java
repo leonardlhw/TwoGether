@@ -26,6 +26,10 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
  *
  * <p>The app sends "PING" every 25 seconds and gets "PONG", which keeps hosting proxies from
  * closing a quiet connection.
+ *
+ * <p>Chat extras: the app sends "TYPING" while someone types; the partner gets
+ * {"type":"typing","from":"<member id>"}. Whenever someone connects or disconnects, both get
+ * {"type":"presence","online":["<member id>", ...]}.
  */
 @Component
 public class LiveHub extends TextWebSocketHandler {
@@ -64,14 +68,41 @@ public class LiveHub extends TextWebSocketHandler {
             Client signedIn = new Client(client.session(), member.get());
             clients.put(session.getId(), signedIn);
             send(signedIn, "{\"type\":\"ready\"}");
+            broadcastPresence();
         } else if ("PING".equals(text)) {
             send(client, "PONG");
+        } else if ("TYPING".equals(text)) {
+            String event = "{\"type\":\"typing\",\"from\":\"" + client.memberId() + "\"}";
+            for (Client other : clients.values()) {
+                if (other.memberId() != null && !other.memberId().equals(client.memberId())) {
+                    send(other, event);
+                }
+            }
         }
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        clients.remove(session.getId());
+        Client gone = clients.remove(session.getId());
+        if (gone != null && gone.memberId() != null) {
+            broadcastPresence();
+        }
+    }
+
+    /** Tells everyone which members have the app open right now. */
+    private void broadcastPresence() {
+        String online = clients.values().stream()
+                .map(Client::memberId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .map(id -> "\"" + id + "\"")
+                .collect(java.util.stream.Collectors.joining(","));
+        String event = "{\"type\":\"presence\",\"online\":[" + online + "]}";
+        for (Client c : clients.values()) {
+            if (c.memberId() != null) {
+                send(c, event);
+            }
+        }
     }
 
     /** Tells both of us that something under `topic` changed. */

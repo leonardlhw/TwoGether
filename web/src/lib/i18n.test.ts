@@ -8,6 +8,10 @@ import { PACKS, WORD_STICKERS } from '../features/chat/stickers'
 import { ACCENTS } from './theme'
 import { CATEGORIES, INCOME_CATEGORIES, SETTLE_UP } from './money'
 import { zh } from './zh'
+import { THEME_LABELS } from '../features/chat/ChatTheme'
+import { HABIT_IDEAS } from '../features/habits/habitLogic'
+import { PET_LINES } from '../features/pets/FloatingPet'
+import { WAKE_STEPS } from '../components/WakingUp'
 
 /** Every file under src, except tests. */
 function sources(dir: string): string[] {
@@ -32,7 +36,7 @@ describe('Chinese translations', () => {
   })
 
   it('cover texts translated through a variable (categories and moods)', () => {
-    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), ...IDEAS.flatMap((i) => (i.unit ? [i.title, i.unit] : [i.title])), ...ACCENTS.map((a) => a.label), ...Object.values(BG_LABELS), ...PACKS.map((p) => p.label), ...WORD_STICKERS, 'Rough', 'Low', 'Okay', 'Good', 'Great']
+    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), ...IDEAS.flatMap((i) => (i.unit ? [i.title, i.unit] : [i.title])), ...ACCENTS.map((a) => a.label), ...Object.values(BG_LABELS), ...PACKS.map((p) => p.label), ...WORD_STICKERS, ...THEME_LABELS, ...HABIT_IDEAS.flatMap((h) => [h.title, h.punishment, h.reward]), ...PET_LINES, ...WAKE_STEPS, 'Rough', 'Low', 'Okay', 'Good', 'Great']
     expect(dynamic.filter((k) => !(k in zh))).toEqual([])
   })
 })

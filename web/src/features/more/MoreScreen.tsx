@@ -6,6 +6,7 @@ import { useLang, useLiveStatus } from '../../lib/hooks'
 import { setLang, t } from '../../lib/i18n'
 import { Segmented } from '../../components/Segmented'
 import { AppearanceCard } from './AppearanceCard'
+import { FloatingPetCard } from './FloatingPetCard'
 import { NotificationsCard } from './NotificationsCard'
 import type { Space } from '../../lib/types'
 
@@ -22,6 +23,7 @@ export function MoreScreen({ space }: { space: Space }) {
       </section>
       <AppearanceCard />
       <NotificationsCard />
+      <FloatingPetCard space={space} />
       <SpaceForm space={space} />
       <ProfileForm displayName={me.displayName} birthday={me.birthday} />
       {!partner && space.inviteCode && (

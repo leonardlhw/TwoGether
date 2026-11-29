@@ -2,6 +2,7 @@ package app.twogether.items;
 
 import app.twogether.common.ApiException;
 import app.twogether.common.Times;
+import app.twogether.chat.AiBot;
 import app.twogether.live.LiveHub;
 import app.twogether.push.Notifier;
 import jakarta.validation.Valid;
@@ -42,12 +43,14 @@ public class ItemController {
     private final LiveHub hub;
     private final Notifier notifier;
     private final JsonMapper json;
+    private final AiBot bot;
 
-    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json) {
+    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json, AiBot bot) {
         this.items = items;
         this.hub = hub;
         this.notifier = notifier;
         this.json = json;
+        this.bot = bot;
     }
 
     /** ?kind=mood for all, oldest first; add &latest=20 for the newest 20, newest first. */
@@ -74,6 +77,9 @@ public class ItemController {
         items.insert(item);
         announce(item.kind(), item.isShared(), me);
         notifier.itemCreated(item);
+        if ("chat".equals(item.kind())) {
+            bot.onChatMessage(item);
+        }
         return item;
     }
 
