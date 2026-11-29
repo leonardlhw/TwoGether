@@ -16,6 +16,7 @@ import { markChat, statusOf, tickFor, type ChatStatusData, type Tick } from './c
 import { DoodleSheet } from './DoodleSheet'
 import { Sticker, StickerPanel } from './StickerPanel'
 import { rememberSticker } from './stickers'
+import { SwipeToReply } from './SwipeToReply'
 import { VoiceNote } from './VoiceNote'
 
 export interface ChatData {
@@ -130,6 +131,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     bottom.current?.scrollIntoView({ block: 'end' })
   }, [newest?.id, keyboard, panel])
 
+  function startReply(m: Item<ChatData>) {
+    setReplyTo(m)
+    input.current?.focus()
+  }
+
   function reply(): ChatData['replyTo'] {
     return replyTo ? { id: replyTo.id, owner: replyTo.data.bot ? 'bot' : replyTo.owner, preview: preview(replyTo.data) } : undefined
   }
@@ -239,15 +245,17 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             <div key={m.id} id={`msg-${m.id}`}>
               {showDay && <p className="chat-day">{dayLabel(m.createdAt)}</p>}
               <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash === m.id && 'flash'].filter(Boolean).join(' ')}>
-                <Message
-                  m={m}
-                  pop={m.id === newest?.id}
-                  tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
-                  nameOf={nameOf}
-                  onTap={() => setActing(m)}
-                  onOpenPhoto={() => setViewing(photoIds.indexOf(m.data.photoId!))}
-                  onJump={jumpTo}
-                />
+                <SwipeToReply onReply={() => startReply(m)}>
+                  <Message
+                    m={m}
+                    pop={m.id === newest?.id}
+                    tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
+                    nameOf={nameOf}
+                    onTap={() => setActing(m)}
+                    onOpenPhoto={() => setViewing(photoIds.indexOf(m.data.photoId!))}
+                    onJump={jumpTo}
+                  />
+                </SwipeToReply>
               </div>
             </div>
           )
@@ -356,9 +364,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             <button
               className="button"
               onClick={() => {
-                setReplyTo(acting)
+                startReply(acting)
                 setActing(null)
-                input.current?.focus()
               }}
             >
               ↩️ {t('Reply')}
