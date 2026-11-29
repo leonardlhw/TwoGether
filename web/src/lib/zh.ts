@@ -843,4 +843,9 @@ export const zh: Record<string, string> = {
   "1 of your expenses is hidden from {name}.": "你有 1 笔支出 {name} 看不到。",
   "{n} of your expenses are hidden from {name}.": "你有 {n} 笔支出 {name} 看不到。",
   "Show them to {name}": "让 {name} 也看到",
+  "Emergency": "紧急",
+  "Only when we fight": "吵架时才用",
+  "Emergency use only": "仅限紧急时使用",
+  "For when we are fighting or hurt. A calm, private space just for this, away from your everyday chat.": "吵架或受伤时才用。一个安静、私密的地方，和平时的聊天分开。",
+  "Emergency make-up talk": "紧急和好谈话",
 }

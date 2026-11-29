@@ -490,13 +490,13 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           </span>
           {occasion && occasion.daysLeft <= 7 && <span className="badge corner">!</span>}
         </button>
-        <button className={talking ? 'card shortcut talking' : 'card shortcut'} onClick={() => goTo('makeup')}>
+        <button className={talking ? 'card shortcut emergency talking' : 'card shortcut emergency'} onClick={() => goTo('makeup')}>
+          <span className="sos-tag">🚨 {t('Emergency')}</span>
           <span className="shortcut-emoji" aria-hidden>
             💋
           </span>
           <span className="shortcut-label">{t('Kiss & make up')}</span>
-          <span className={talking ? 'small accent' : 'muted small'}>{talking ? t('A talk is open') : t('For after a fight')}</span>
-          {talking && <span className="badge corner">💬</span>}
+          <span className={talking ? 'small sos-text' : 'muted small'}>{talking ? t('A talk is open') : t('Only when we fight')}</span>
         </button>
       </div>
     </>

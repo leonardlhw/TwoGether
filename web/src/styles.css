@@ -4303,3 +4303,17 @@ img.moment-avatar { object-fit: cover; object-position: center; }
 .story-media img.story-photo.fill { object-fit: cover; }
 /* The chat page doesn't rise in: its message box is pinned to the screen and would jump during it. */
 .content > .chat { animation: none; }
+
+/* Kiss & make up is for emergencies: red SOS tag, pulsing when a talk is open */
+.shortcut.emergency { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--danger) 9%, var(--surface)), var(--surface) 70%); }
+.sos-tag {
+  position: absolute; top: 10px; right: 10px; padding: 2px 8px; border-radius: 99px; background: var(--danger); color: #fff;
+  font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.sos-text { color: var(--danger); font-weight: 700; }
+.shortcut.emergency.talking { animation: sos-pulse 1.6s ease-in-out infinite; }
+@keyframes sos-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 45%, transparent), var(--shadow); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 0%, transparent), var(--shadow); } }
+.sos-banner {
+  justify-self: center; padding: 4px 12px; border-radius: 99px; background: var(--danger); color: #fff;
+  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+}

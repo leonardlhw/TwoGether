@@ -66,6 +66,7 @@ function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: 
   return (
     <div className="stack makeup">
       <section className="card hero makeup-hero">
+        <span className="sos-banner">🚨 {t('Emergency use only')}</span>
         <span className="makeup-lips" aria-hidden>
           💋
         </span>
@@ -74,7 +75,7 @@ function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: 
         <button className="button primary" onClick={() => setStarting(true)} disabled={!partner}>
           💬 {t('Start a make-up talk')}
         </button>
-        <p className="muted small">{t('A calm, private space just for this, away from your everyday chat.')}</p>
+        <p className="muted small">{t('For when we are fighting or hurt. A calm, private space just for this, away from your everyday chat.')}</p>
       </section>
 
       {partner && (
@@ -245,7 +246,7 @@ function TalkRoom(props: { space: Space; talk: Item<MakeupData>; msgs: Item<Make
         </button>
       )}
       <section className="card talk-head">
-        <p className="eyebrow">{readOnly ? t('We made up 💕') : t('Make-up talk')}</p>
+        <p className="eyebrow">{readOnly ? t('We made up 💕') : `🚨 ${t('Emergency make-up talk')}`}</p>
         <h2>{d.topic || t('Let’s talk it through')}</h2>
         <p className="muted small">
           {t('Started by {name}', { name: nameOf(space, talk.owner) })} · {timeAgo(talk.createdAt)}

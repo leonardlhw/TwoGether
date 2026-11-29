@@ -91,7 +91,7 @@ class RemindersAndReactionsTest {
             String talk = "{\"topic\":\"Last night\",\"feelings\":{},\"needs\":{},\"status\":\"open\",\"ready\":[%s],\"pauseUntil\":null,\"agreement\":\"\",\"resolvedAt\":null}";
             String talkId = call("POST", "/api/items", alex, "{\"kind\":\"makeup\",\"data\":" + talk.formatted("") + "}").get("id").asString();
             JsonNode talkPush = next(inbox, phone, auth);
-            assertThat(talkPush.get("title").asString()).isEqualTo("💌 Alex wants to talk things through");
+            assertThat(talkPush.get("title").asString()).isEqualTo("🚨 Alex wants to talk things through");
             assertThat(talkPush.get("body").asString()).isEqualTo("Last night");
             call("POST", "/api/items", alex, "{\"kind\":\"makeup_msg\",\"data\":{\"talkId\":\"" + talkId + "\",\"text\":\"I feel hurt\",\"style\":\"feel\"}}");
             assertThat(next(inbox, phone, auth).get("body").asString()).isEqualTo("I feel hurt");

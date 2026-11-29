@@ -151,9 +151,9 @@ public class Notifier {
             case "makeup" -> {
                 String topic = data.path("topic").asString("");
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(
-                        "💌 " + name + " wants to talk things through",
+                        "🚨 " + name + " wants to talk things through",
                         topic.isBlank() ? "Open Kiss & make up when you're ready." : topic,
-                        "💌 " + name + " 想和你好好谈谈",
+                        "🚨 " + name + " 想和你好好谈谈",
                         topic.isBlank() ? "准备好了就打开「亲亲和好」。" : topic,
                         "makeup")));
             }
