@@ -123,6 +123,9 @@ class RemindersAndReactionsTest {
             // A second jar that has stayed clean for 10 days earns its reward.
             call("POST", "/api/items", sam, "{\"kind\":\"habit\",\"data\":{\"title\":\"Phone in bed\",\"who\":\"" + alexId
                     + "\",\"limit\":3,\"punishment\":\"Massage\",\"reward\":\"Breakfast in bed\",\"rewardDays\":7,\"resetAt\":\"" + longAgo + "\",\"rewardFrom\":\"" + longAgo + "\"}}");
+            // A to-do for both of us due at 3:30 pm today: Sam (on UTC) is reminded at 4 pm, once.
+            call("POST", "/api/items", alex, "{\"kind\":\"todo\",\"data\":{\"text\":\"Book the cinema\",\"done\":false,\"assignee\":\"both\",\"dueDate\":\""
+                    + LocalDate.now(ZoneOffset.UTC) + "\",\"dueTime\":\"15:30\"}}");
             Instant fourPm = LocalDate.now(ZoneOffset.UTC).atTime(16, 0).toInstant(ZoneOffset.UTC);
             reminders.run(fourPm);
             reminders.run(fourPm.plusSeconds(600)); // nothing twice
@@ -130,7 +133,7 @@ class RemindersAndReactionsTest {
             for (JsonNode n; (n = nextOrNull(inbox, phone, auth)) != null; ) {
                 titles.add(n.get("title").asString());
             }
-            assertThat(titles).containsExactlyInAnyOrder("💧 Time for some water", "🎉 Alex earned a reward!");
+            assertThat(titles).containsExactlyInAnyOrder("💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema");
 
             // Monthly bills: one due on the 1st is added once, however often it's checked;
             // one due tomorrow reminds its owner (Sam, who lives on UTC).

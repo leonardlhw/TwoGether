@@ -4455,3 +4455,14 @@ img.moment-avatar { object-fit: cover; object-position: center; }
 .search-hit { overflow-wrap: anywhere; }
 .search-hit mark { background: color-mix(in srgb, #f6c667 70%, transparent); color: inherit; border-radius: 4px; padding: 0 2px; }
 .sleep-target span { right: auto; left: 0; top: -17px; background: var(--surface); padding: 0 3px; border-radius: 4px; }
+
+/* To-dos: date & time */
+.due-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
+.due-fields .link-button { grid-column: 1 / -1; justify-self: start; }
+.todos li { display: flex; align-items: flex-start; gap: 10px; }
+.todo-check { margin-top: 4px; width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.todo-text { flex: 1; min-width: 0; display: grid; gap: 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; }
+.todos li.done .todo-text > span:first-child { text-decoration: line-through; color: var(--muted); }
+.due-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 0.75rem; }
+.due-chip.soon { background: var(--accent-soft); color: var(--accent); }
+.due-chip.overdue { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }

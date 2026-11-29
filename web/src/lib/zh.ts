@@ -1009,4 +1009,13 @@ export const zh: Record<string, string> = {
   "Grocery run": "去买菜",
   "Water the plants": "浇花",
   "Gift ideas": "礼物灵感",
+  "Time (optional)": "时间（可选）",
+  "No date": "不设日期",
+  "Add date & time": "加日期和时间",
+  "You will both get a reminder at that time (or 9 am if no time).": "到时候会提醒你们（没设时间就早上 9 点提醒）。",
+  "Write what needs doing.": "写下要做什么。",
+  "Edit to-do": "编辑待办",
+  "To-do": "待办",
+  "Remove date & time": "移除日期和时间",
+  "Overdue": "已过期",
 }

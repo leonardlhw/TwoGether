@@ -355,3 +355,21 @@ describe('sleep tracker', () => {
     expect(bedMinutes(at(29, 1, 30))).toBe(450)
   })
 })
+
+import { dueLabel, sortTodos } from '../features/plan/todoLogic'
+
+describe('to-dos with a date and time', () => {
+  const todo = (id: string, data: Partial<{ dueDate: string | null; dueTime: string | null; done: boolean }>, createdAt = '2026-11-01') => ({ id, kind: 'todo', owner: 'a', visibility: 'shared' as const, createdAt, updatedAt: '', data: { text: id, done: false, assignee: 'both', ...data } })
+
+  it('labels the due day, and overdue ones', () => {
+    expect(dueLabel(todo('x', {}).data, '2026-11-29')).toBeNull()
+    expect(dueLabel(todo('x', { dueDate: '2026-11-30' }).data, '2026-11-29')).toMatchObject({ text: 'Tomorrow', overdue: false, soon: true })
+    expect(dueLabel(todo('x', { dueDate: '2026-11-27' }).data, '2026-11-29')).toMatchObject({ overdue: true })
+    expect(dueLabel(todo('x', { dueDate: '2026-11-27', done: true }).data, '2026-11-29')).toMatchObject({ overdue: false })
+  })
+
+  it('puts the soonest due first, undated next, done last', () => {
+    const list = [todo('done', { dueDate: '2026-11-01', done: true }), todo('nodate', {}), todo('later', { dueDate: '2026-12-05' }), todo('soon', { dueDate: '2026-11-30', dueTime: '09:00' }), todo('soon-earlier', { dueDate: '2026-11-30', dueTime: '08:00' })]
+    expect(sortTodos(list).map((x) => x.id)).toEqual(['soon-earlier', 'soon', 'later', 'nodate', 'done'])
+  })
+})

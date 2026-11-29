@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Timed reminders: an afternoon nudge to drink water, and "you earned your reward" for habit jars.
- * Checked every 10 minutes while the server is awake (the free host sleeps when nobody uses the app,
+ * Checked every 5 minutes while the server is awake (the free host sleeps when nobody uses the app,
  * so a reminder may wait until one of us opens it). Each reminder is sent at most once.
  */
 @Component
@@ -48,7 +48,7 @@ public class Reminders {
         this.json = json;
     }
 
-    @Scheduled(initialDelay = 60_000, fixedDelay = 600_000)
+    @Scheduled(initialDelay = 60_000, fixedDelay = 300_000)
     public void tick() {
         try {
             run(Instant.now());
@@ -67,6 +67,46 @@ public class Reminders {
             water(m, prefs.get(m.id()), now);
         }
         rewards(all, now);
+        todos(all, prefs, now);
+    }
+
+    /**
+     * To-dos with a date: remind whoever it's for (or both of us) at its time, or 9 am without
+     * one, in their own time zone. Once per person per due time; skipped if more than 6 hours late.
+     */
+    private void todos(List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
+        for (Item todo : items.allOfKind("todo")) {
+            JsonNode d = json.readTree(todo.data());
+            String date = d.path("dueDate").asString("");
+            if (date.isBlank() || d.path("done").asBoolean(false)) {
+                continue;
+            }
+            String time = d.path("dueTime").asString("");
+            String assignee = d.path("assignee").asString("both");
+            List<Member> to = all.stream()
+                    .filter(m -> todo.isShared() ? ("both".equals(assignee) || m.id().toString().equals(assignee)) : m.id().equals(todo.ownerId()))
+                    .toList();
+            String text = d.path("text").asString("");
+            for (Member m : to) {
+                Instant due;
+                try {
+                    due = java.time.LocalDateTime.parse(date + "T" + (time.isBlank() ? "09:00" : time)).atZone(zoneOf(prefs.get(m.id()))).toInstant();
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                if (now.isBefore(due) || Duration.between(due, now).toHours() >= 6) {
+                    continue;
+                }
+                String key = "todo:" + todo.id() + ":" + m.id().toString().substring(0, 6) + ":" + Integer.toHexString((date + time).hashCode());
+                if (!once.claim(key)) {
+                    continue;
+                }
+                String when = time.isBlank() ? "today" : "now";
+                push.notify(m.id(), new PushService.Message(
+                        "⏰ " + text, "To-do due " + when + ". Tap to tick it off.",
+                        "⏰ " + text, time.isBlank() ? "今天要完成的待办。" : "待办时间到了。", "todo"));
+            }
+        }
     }
 
     static ZoneId zoneOf(JsonNode prefs) {
