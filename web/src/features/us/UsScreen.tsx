@@ -31,6 +31,7 @@ import { RecapCard } from './RecapCard'
 import { StatusCard } from '../status/StatusCard'
 import { TimelineCard } from '../timeline/TimelineCard'
 import { LiveTouchCard } from '../touch/LiveTouch'
+import { CloserCard } from '../closer/CloserCard'
 import { StreaksCard } from '../badges/BadgesScreen'
 import { QuestionCard } from '../question/QuestionCard'
 import { MonthRecapBanner, monthName } from '../recap/MonthRecapScreen'
@@ -75,6 +76,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
       </>
     ),
     timeline: <TimelineCard space={space} goTo={goTo} />,
+    closer: partner && <CloserCard space={space} />,
     touch: partner && <LiveTouchCard space={space} />,
     streaks: <StreaksCard space={space} goTo={goTo} />,
     question: partner && <QuestionCard space={space} goTo={goTo} compact />,

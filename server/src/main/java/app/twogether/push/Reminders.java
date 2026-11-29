@@ -72,6 +72,46 @@ public class Reminders {
         for (Member m : all) {
             monthRecap(m, prefs.get(m.id()), now);
         }
+        for (Member m : all) {
+            closerCheckIn(m, all, prefs.get(m.id()), now);
+        }
+    }
+
+    /**
+     * "Getting closer": near the end of each window (10 am, 4 pm, 10 pm my time), a gentle nudge
+     * if I haven't checked in yet. Once per window.
+     */
+    private void closerCheckIn(Member m, List<Member> all, JsonNode prefs, Instant now) {
+        if (all.size() < 2) {
+            return;
+        }
+        ZonedDateTime local = now.atZone(zoneOf(prefs));
+        String slot = switch (local.getHour()) {
+            case 10, 11 -> "morning";
+            case 16, 17 -> "afternoon";
+            case 22, 23 -> "night";
+            default -> null;
+        };
+        if (slot == null) {
+            return;
+        }
+        String day = local.toLocalDate().toString();
+        boolean done = items.allOfKind("daily_check").stream()
+                .filter(c -> c.ownerId().equals(m.id()))
+                .map(c -> json.readTree(c.data()))
+                .anyMatch(d -> day.equals(d.path("day").asString("")) && slot.equals(d.path("slot").asString("")));
+        if (done || !once.claim("close:" + m.id().toString().substring(0, 8) + ":" + day + ":" + slot)) {
+            return;
+        }
+        String partner = all.stream().filter(x -> !x.id().equals(m.id())).map(Member::shortName).findFirst().orElse("");
+        String[] w = switch (slot) {
+            case "afternoon" -> new String[] {"🌤️", "Afternoon", "下午"};
+            case "night" -> new String[] {"🌙", "Night", "晚上"};
+            default -> new String[] {"☀️", "Morning", "早上"};
+        };
+        push.notify(m.id(), new PushService.Message(
+                w[0] + " " + w[1] + " check-in", "Check in to get closer to " + partner + " 🌍",
+                w[0] + " " + w[2] + "打卡", "打卡就能离 " + partner + " 更近一点 🌍", "closer"));
     }
 
     /** Early in a new month (1st to 3rd, from 9 am my time): "last month's recap is ready", once per month. */

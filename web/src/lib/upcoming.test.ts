@@ -648,3 +648,27 @@ describe('star signs', () => {
     expect(zodiacOf(null)).toBeNull()
   })
 })
+
+import { distanceKm, progress, togetherStreak, windowNow } from '../features/closer/closerLogic'
+
+describe('getting closer', () => {
+  const c = (id: string, owner: string, day: string, slot: 'morning' | 'afternoon' | 'night') => ({ id, kind: 'daily_check', owner, visibility: 'shared' as const, createdAt: '', updatedAt: '', data: { day, slot } })
+
+  it('knows the window, with 1 am still counting as last night', () => {
+    expect(windowNow(new Date(2026, 10, 30, 8))).toEqual({ slot: 'morning', day: '2026-11-30' })
+    expect(windowNow(new Date(2026, 10, 30, 13))).toEqual({ slot: 'afternoon', day: '2026-11-30' })
+    expect(windowNow(new Date(2026, 10, 30, 21))).toEqual({ slot: 'night', day: '2026-11-30' })
+    expect(windowNow(new Date(2026, 10, 30, 1))).toEqual({ slot: 'night', day: '2026-11-29' })
+  })
+
+  it('brings us closer with each check-in, and counts full days in a row', () => {
+    const day = '2026-11-30'
+    const half = [c('1', 'a', day, 'morning'), c('2', 'b', day, 'morning'), c('3', 'a', day, 'afternoon')]
+    expect(progress(half, ['a', 'b'], day)).toBeCloseTo(0.5)
+    expect(distanceKm(0.5)).toBe(10_000)
+    expect(distanceKm(1)).toBe(0)
+    const full = (d: string) => ['morning', 'afternoon', 'night'].flatMap((s, i) => [c(`${d}a${i}`, 'a', d, s as 'morning'), c(`${d}b${i}`, 'b', d, s as 'morning')])
+    const items = [...full('2026-11-28'), ...full('2026-11-29'), ...half]
+    expect(togetherStreak(items, ['a', 'b'], day)).toBe(2)
+  })
+})

@@ -134,7 +134,7 @@ class RemindersAndReactionsTest {
                 String title = n.get("title").asString();
                 if (!title.startsWith("🎁")) titles.add(title); // the monthly recap, if this runs on the 1st to 3rd
             }
-            assertThat(titles).containsExactlyInAnyOrder("📝 Alex added a to-do for us", "💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema");
+            assertThat(titles).containsExactlyInAnyOrder("📝 Alex added a to-do for us", "💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema", "🌤️ Afternoon check-in");
 
             // Monthly bills: one due on the 1st is added once, however often it's checked;
             // one due tomorrow reminds its owner (Sam, who lives on UTC).
@@ -163,7 +163,7 @@ class RemindersAndReactionsTest {
                 recaps.add(n.get("title").asString());
             }
             String monthName = thisMonth.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
-            assertThat(recaps).containsExactly("🎁 Our " + monthName + " together is ready");
+            assertThat(recaps).containsExactlyInAnyOrder("🎁 Our " + monthName + " together is ready", "☀️ Morning check-in");
 
             // Everyday news about Alex reaches Sam: a meal, a finished poop.
             call("POST", "/api/items", alex, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-11-29\",\"slot\":\"lunch\",\"text\":\"Laksa\",\"who\":\"" + alexId + "\",\"place\":\"Kopitiam\",\"photoId\":null,\"rating\":3}}");
@@ -180,6 +180,12 @@ class RemindersAndReactionsTest {
             call("POST", "/api/items", sam, "{\"kind\":\"prefs\",\"visibility\":\"private\",\"data\":{\"tz\":\"UTC\",\"partnerActivity\":false}}");
             call("POST", "/api/items", alex, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-11-29\",\"slot\":\"dinner\",\"text\":\"Rice\",\"who\":\"both\",\"place\":\"\",\"photoId\":null,\"rating\":0}}");
             assertThat(nextOrNull(inbox, phone, auth)).isNull();
+
+            // Getting closer: Alex checks in this morning; Sam hears how far is left.
+            call("POST", "/api/items", alex, "{\"kind\":\"daily_check\",\"data\":{\"day\":\"2026-11-30\",\"slot\":\"morning\"}}");
+            JsonNode closer = next(inbox, phone, auth);
+            assertThat(closer.get("title").asString()).isEqualTo("☀️ Alex checked in this morning");
+            assertThat(closer.get("body").asString()).isEqualTo("16,670 km to go. Check in too 💕");
 
             // Our avatars: a hug from Alex arrives as "🤗 sent you a hug" (chat isn't muted with activity).
             call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"avatar\":{\"action\":\"hug\"}}}");

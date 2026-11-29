@@ -216,6 +216,22 @@ public class Notifier {
                             "💞 It's a match!", "You both want: " + title, "💞 配对成功！", "你们都想要：" + title, "match")));
                 }
             }
+            case "daily_check" -> {
+                // "☀️ Sam checked in this morning · 13,330 km to go"
+                String day = data.path("day").asString("");
+                String slot = data.path("slot").asString("morning");
+                long done = items.allOfKind("daily_check").stream().filter(c -> day.equals(json.readTree(c.data()).path("day").asString(""))).count();
+                long km = Math.max(0, Math.round(20000.0 * (1 - Math.min(6, done) / 6.0) / 10) * 10);
+                String[] w = switch (slot) {
+                    case "afternoon" -> new String[] {"🌤️", "this afternoon", "下午"};
+                    case "night" -> new String[] {"🌙", "tonight", "今晚"};
+                    default -> new String[] {"☀️", "this morning", "早上"};
+                };
+                String bodyEn = km == 0 ? "All 6 done: you're together 💞" : String.format("%,d km to go. Check in too 💕", km);
+                String bodyZh = km == 0 ? "6 次都打完啦：你们在一起了 💞" : String.format("还差 %,d 公里，你也来打卡吧 💕", km);
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                        w[0] + " " + name + " checked in " + w[1], bodyEn, w[0] + " " + name + " " + w[2] + "打卡了", bodyZh, "closer")));
+            }
             case "meal_log" -> {
                 String slot = data.path("slot").asString("snack");
                 String text = data.path("text").asString("");
