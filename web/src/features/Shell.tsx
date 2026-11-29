@@ -22,13 +22,17 @@ import { PetsScreen } from './pets/PetsScreen'
 import { ShoppingScreen } from './shopping/ShoppingScreen'
 import { WishesScreen } from './wishes/WishesScreen'
 import { MakeupScreen } from './makeup/MakeupScreen'
+import { BucketScreen } from './bucket/BucketScreen'
+import { ChoresScreen } from './chores/ChoresScreen'
+import { SleepScreen } from './sleep/SleepScreen'
+import { SearchScreen } from './search/SearchScreen'
 import { MomentsScreen } from './moments/MomentsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -49,10 +53,14 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   wishes: () => t('Wishlist'),
   makeup: () => t('Kiss & make up'),
   moments: () => t('Moments'),
+  bucket: () => t('Bucket list'),
+  chores: () => t('Chores'),
+  sleep: () => t('Sleep'),
+  search: () => t('Search'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search']
 
 function savedTab(): Tab {
   try {
@@ -140,6 +148,11 @@ export function Shell({ space }: { space: Space }) {
         <span className={`live live-${live}`} title={t('Live updates from your partner')}>
           {live === 'live' ? t('Live') : live === 'connecting' ? t('Connecting') : t('Offline')}
         </span>
+        {tab !== 'search' && (
+          <button className="icon-button search-button" onClick={() => setTab('search')} aria-label={t('Search')}>
+            🔍
+          </button>
+        )}
         {tab !== 'more' && (
           <button className="icon-button gear" onClick={() => setTab('more')} aria-label={t('Settings')}>
             <GearIcon />
@@ -166,6 +179,10 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'wishes' && <WishesScreen space={space} />}
         {tab === 'moments' && <MomentsScreen space={space} />}
         {tab === 'makeup' && <MakeupScreen space={space} />}
+        {tab === 'bucket' && <BucketScreen goTo={setTab} />}
+        {tab === 'chores' && <ChoresScreen space={space} />}
+        {tab === 'sleep' && <SleepScreen space={space} />}
+        {tab === 'search' && <SearchScreen goTo={setTab} />}
       </main>
 
       <MoodBurst space={space} />

@@ -160,6 +160,20 @@ public class Notifier {
             case "love_tap" -> partners(from).forEach(id -> push.notify(id, new PushService.Message(
                     "❤️ " + name + " sent you love today", "Tap the heart to send some back 💕",
                     "❤️ " + name + " 今天给你送了爱", "点爱心回送一份吧 💕", "love")));
+            case "chore_done" -> {
+                String title = data.path("title").asString("");
+                int points = data.path("points").asInt(1);
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                        "🧽 " + name + " did " + title + " (+" + points + ")", "Your turn to catch up? 😏",
+                        "🧽 " + name + " 完成了 " + title + "（+" + points + "）", "轮到你追分了吗？😏", "chores")));
+            }
+            case "sleep" -> partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                    "🌙 " + name + " is going to sleep", "Good night 💤", "🌙 " + name + " 要睡觉了", "晚安 💤", "sleep")));
+            case "bucket" -> {
+                String title = data.path("title").asString("");
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                        "🪣 " + name + " added to our bucket list", title, "🪣 " + name + " 加了一个愿望清单", title, "bucket")));
+            }
             case "makeup_msg" -> {
                 String text = data.path("text").asString("");
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(

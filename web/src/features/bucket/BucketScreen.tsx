@@ -1,0 +1,310 @@
+import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { Field } from '../../components/Field'
+import { usePhotoPicker } from '../../components/PhotoPicker'
+import { Sheet } from '../../components/Sheet'
+import { useSubmit } from '../../components/useSubmit'
+import { api } from '../../lib/api'
+import { formatDate, todayISO } from '../../lib/dates'
+import { useItems } from '../../lib/hooks'
+import { t } from '../../lib/i18n'
+import { celebrate, haptic } from '../../lib/motion'
+import type { ISODate, Item } from '../../lib/types'
+import type { MemoryData } from '../memories/MemoriesScreen'
+import type { Tab } from '../Shell'
+
+/** Something we want to do together, someday. Ticking it off (with photos) saves it as a Memory. */
+export interface BucketData {
+  title: string
+  emoji: string
+  category: string
+  done: boolean
+  doneOn: ISODate | null
+  memoryId: string | null
+}
+
+export const BUCKET_CATEGORIES = ['Date', 'Adventure', 'Travel', 'Food', 'Cozy', 'Learn']
+const EMOJIS = ['💕', '🌅', '✈️', '🍝', '🎢', '🏕️', '🎨', '🎬', '🧁', '🌊', '🎤', '🧩']
+
+/** Date ideas to add in one tap. */
+export const DATE_IDEAS: { title: string; emoji: string; category: string }[] = [
+  { title: 'Watch the sunrise together', emoji: '🌅', category: 'Adventure' },
+  { title: 'Cook a 3-course dinner at home', emoji: '🍝', category: 'Food' },
+  { title: 'Picnic in the park', emoji: '🧺', category: 'Date' },
+  { title: 'Movie marathon with blanket fort', emoji: '🎬', category: 'Cozy' },
+  { title: 'Take a pottery class', emoji: '🏺', category: 'Learn' },
+  { title: 'Weekend trip somewhere new', emoji: '✈️', category: 'Travel' },
+  { title: 'Karaoke night', emoji: '🎤', category: 'Date' },
+  { title: 'Stargazing', emoji: '✨', category: 'Adventure' },
+  { title: 'Try a cuisine we have never had', emoji: '🥢', category: 'Food' },
+  { title: 'Theme park day', emoji: '🎢', category: 'Adventure' },
+  { title: 'Bake a cake together', emoji: '🧁', category: 'Cozy' },
+  { title: 'Beach day', emoji: '🌊', category: 'Travel' },
+  { title: 'Paint each other portraits', emoji: '🎨', category: 'Cozy' },
+  { title: 'Camping night', emoji: '🏕️', category: 'Adventure' },
+]
+
+export function bucketCounts(items: Item<BucketData>[] | null) {
+  const list = items ?? []
+  return { todo: list.filter((b) => !b.data.done).length, done: list.filter((b) => b.data.done).length }
+}
+
+export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
+  const bucket = useItems<BucketData>('bucket')
+  const [title, setTitle] = useState('')
+  const [emoji, setEmoji] = useState(EMOJIS[0])
+  const [category, setCategory] = useState(BUCKET_CATEGORIES[0])
+  const [open, setOpen] = useState<Item<BucketData> | null>(null)
+  const [drawn, setDrawn] = useState<Item<BucketData> | null>(null)
+  const [rolling, setRolling] = useState<string | null>(null)
+  const closeOpen = useCallback(() => setOpen(null), [])
+  const { busy, error, run } = useSubmit()
+  const all = [...(bucket.data ?? [])].reverse()
+  const todo = all.filter((b) => !b.data.done)
+  const done = all.filter((b) => b.data.done).sort((a, b) => (b.data.doneOn ?? '').localeCompare(a.data.doneOn ?? ''))
+  const have = new Set(all.map((b) => b.data.title.toLowerCase()))
+
+  async function add(data: Omit<BucketData, 'done' | 'doneOn' | 'memoryId'>) {
+    if (!data.title.trim()) return
+    if (await run(() => api.addItem<BucketData>('bucket', { ...data, title: data.title.trim(), done: false, doneOn: null, memoryId: null }))) {
+      setTitle('')
+      bucket.reload()
+    }
+  }
+
+  // Slot-machine style: flick through our ideas, then land on one.
+  const rollTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+  function surprise(el: Element) {
+    if (!todo.length) return
+    setDrawn(null)
+    clearInterval(rollTimer.current)
+    let n = 0
+    rollTimer.current = setInterval(() => {
+      setRolling(todo[Math.floor(Math.random() * todo.length)].data.title)
+      haptic(5)
+      if (++n >= 14) {
+        clearInterval(rollTimer.current)
+        const pick = todo[Math.floor(Math.random() * todo.length)]
+        setRolling(null)
+        setDrawn(pick)
+        celebrate([pick.data.emoji, '✨', '💕'], el, 18)
+      }
+    }, 80)
+  }
+
+  return (
+    <div className="stack">
+      <section className="card hero bucket-hero">
+        <span className="hero-emoji" aria-hidden>
+          🪣
+        </span>
+        <h2>{t('Our bucket list')}</h2>
+        <p className="muted">{t('{todo} to do · {done} done together', { todo: todo.length, done: done.length })}</p>
+        <button className="button primary" onClick={(e) => surprise(e.currentTarget)} disabled={!todo.length || !!rolling}>
+          🎲 {t('Surprise us')}
+        </button>
+        {(rolling || drawn) && (
+          <div className={rolling ? 'draw rolling' : 'draw'}>
+            {rolling ? (
+              <p>{rolling}</p>
+            ) : (
+              drawn && (
+                <>
+                  <p className="eyebrow">{t("Let's do this")}</p>
+                  <p className="draw-title">
+                    {drawn.data.emoji} {drawn.data.title}
+                  </p>
+                  <button className="button small" onClick={() => setOpen(drawn)}>
+                    ✅ {t('We did it')}
+                  </button>
+                </>
+              )
+            )}
+          </div>
+        )}
+      </section>
+
+      <form
+        className="card form"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault()
+          add({ title, emoji, category })
+        }}
+      >
+        <h2>{t('Add to our list')}</h2>
+        <div className="emoji-row" role="radiogroup" aria-label={t('Emoji')}>
+          {EMOJIS.map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={emoji === x} onClick={() => setEmoji(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
+        <Field label={t('Something to do together')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={t('See the northern lights')} />
+        <div className="chips">
+          {BUCKET_CATEGORIES.map((c) => (
+            <button type="button" key={c} className={c === category ? 'chip selected' : 'chip'} onClick={() => setCategory(c)}>
+              {t(c)}
+            </button>
+          ))}
+        </div>
+        <button className="button primary" disabled={busy || !title.trim()}>
+          + {t('Add')}
+        </button>
+        {error && <p className="error">{error}</p>}
+        <details className="date-ideas">
+          <summary>💡 {t('Need ideas? Tap to add')}</summary>
+          <div className="chips">
+            {DATE_IDEAS.filter((i) => !have.has(t(i.title).toLowerCase())).map((i) => (
+              <button type="button" key={i.title} className="chip" onClick={() => add({ title: t(i.title), emoji: i.emoji, category: i.category })} disabled={busy}>
+                {i.emoji} {t(i.title)}
+              </button>
+            ))}
+          </div>
+        </details>
+      </form>
+
+      <section className="card">
+        <h2>{t('To do')}</h2>
+        {todo.length === 0 ? (
+          <p className="muted small">{t('Nothing yet. Add a dream or two!')}</p>
+        ) : (
+          <ul className="list bucket-list">
+            {todo.map((b) => (
+              <li key={b.id}>
+                <button className="money-row" onClick={() => setOpen(b)}>
+                  <span className="bucket-emoji" aria-hidden>
+                    {b.data.emoji}
+                  </span>
+                  <div>
+                    <p>{b.data.title}</p>
+                    <p className="muted small">{t(b.data.category)}</p>
+                  </div>
+                  <span className="chevron" aria-hidden>
+                    ›
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {done.length > 0 && (
+        <section className="card">
+          <h2>✅ {t('Done together')}</h2>
+          <ul className="list bucket-list">
+            {done.map((b) => (
+              <li key={b.id}>
+                <button className="money-row done" onClick={() => (b.data.memoryId ? goTo('memories') : setOpen(b))}>
+                  <span className="bucket-emoji" aria-hidden>
+                    {b.data.emoji}
+                  </span>
+                  <div>
+                    <p>{b.data.title}</p>
+                    <p className="muted small">
+                      {b.data.doneOn && formatDate(b.data.doneOn)}
+                      {b.data.memoryId && ` · 📸 ${t('In our memories')}`}
+                    </p>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {open && (
+        <DoneSheet
+          item={open}
+          onClose={closeOpen}
+          onChanged={() => {
+            bucket.reload()
+            setDrawn(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Tick it off: add photos and a note, and it becomes a Memory. Or edit/delete it. */
+function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClose: () => void; onChanged: () => void }) {
+  const d = item.data
+  const [photoIds, setPhotoIds] = useState<string[]>([])
+  const [note, setNote] = useState('')
+  const [date, setDate] = useState(todayISO())
+  const [title, setTitle] = useState(d.title)
+  const { busy, error, run } = useSubmit()
+  const picker = usePhotoPicker((ids) => setPhotoIds((p) => [...p, ...ids]), { multiple: true, limit: 10 })
+
+  async function did() {
+    if (
+      await run(async () => {
+        const memory = await api.addItem<MemoryData>('memory', { title: `${d.emoji} ${title.trim() || d.title}`, date, place: '', note: note.trim(), photoIds })
+        await api.updateItem<BucketData>(item.id, { ...d, title: title.trim() || d.title, done: true, doneOn: date, memoryId: memory.id })
+      })
+    ) {
+      celebrate([d.emoji, '🎉', '💕', '✨'], null, 34)
+      onChanged()
+      onClose()
+    }
+  }
+
+  async function undo() {
+    if (await run(() => api.updateItem<BucketData>(item.id, { ...d, done: false, doneOn: null, memoryId: null }))) {
+      onChanged()
+      onClose()
+    }
+  }
+
+  async function saveTitle() {
+    if (await run(() => api.updateItem<BucketData>(item.id, { ...d, title: title.trim() || d.title }))) {
+      onChanged()
+      onClose()
+    }
+  }
+
+  async function remove() {
+    if (window.confirm(t('Remove this from our bucket list?')) && (await run(() => api.removeItem(item.id)))) {
+      onChanged()
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`${d.emoji} ${d.title}`} onClose={onClose}>
+      <div className="form">
+        {d.done ? (
+          <>
+            <p className="muted">{t('Done on {date}', { date: d.doneOn ? formatDate(d.doneOn) : '' })}</p>
+            <button className="button" onClick={undo} disabled={busy}>
+              ↩️ {t('Not done after all')}
+            </button>
+          </>
+        ) : (
+          <>
+            <Field label={t('Name')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
+            <p className="field-label">✅ {t('Did it? Save it as a memory')}</p>
+            <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Field label={t('How was it? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
+            <button type="button" className="button" onClick={picker.pick} disabled={picker.busy}>
+              📷 {picker.busy ? (picker.status ?? t('Uploading…')) : photoIds.length ? t('{n} photos added', { n: photoIds.length }) : t('Add photos')}
+            </button>
+            {picker.element}
+            <button className="button primary" onClick={did} disabled={busy || picker.busy}>
+              🎉 {t('We did it!')}
+            </button>
+            {title.trim() !== d.title && (
+              <button className="button" onClick={saveTitle} disabled={busy}>
+                {t('Save name only')}
+              </button>
+            )}
+          </>
+        )}
+        {(error || picker.error) && <p className="error">{error ?? picker.error}</p>}
+        <button className="button danger" onClick={remove} disabled={busy}>
+          {t('Delete')}
+        </button>
+      </div>
+    </Sheet>
+  )
+}

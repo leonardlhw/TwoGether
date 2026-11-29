@@ -41,6 +41,9 @@ class RemindersAndReactionsTest {
     @Autowired
     Reminders reminders;
 
+    @Autowired
+    app.twogether.items.Bills bills;
+
     final HttpClient http = HttpClient.newHttpClient();
     final JsonMapper json = JsonMapper.builder().build();
 
@@ -128,6 +131,23 @@ class RemindersAndReactionsTest {
                 titles.add(n.get("title").asString());
             }
             assertThat(titles).containsExactlyInAnyOrder("💧 Time for some water", "🎉 Alex earned a reward!");
+
+            // Monthly bills: one due on the 1st is added once, however often it's checked;
+            // one due tomorrow reminds its owner (Sam, who lives on UTC).
+            call("POST", "/api/items", alex, "{\"kind\":\"bill\",\"data\":{\"name\":\"Rent\",\"amount\":120000,\"category\":\"Home\",\"day\":1,\"split\":\"equal\",\"paidBy\":\"" + alexId + "\",\"active\":true}}");
+            int tomorrow = LocalDate.now(ZoneOffset.UTC).plusDays(1).getDayOfMonth();
+            call("POST", "/api/items", sam, "{\"kind\":\"bill\",\"data\":{\"name\":\"Netflix\",\"amount\":5500,\"category\":\"Other\",\"day\":" + tomorrow + ",\"split\":\"personal\",\"active\":true}}");
+            bills.run(Instant.now());
+            bills.run(Instant.now());
+            call("POST", "/api/bills/run", alex, null);
+            JsonNode expenses = call("GET", "/api/items?kind=expense", alex, null);
+            long rents = 0;
+            for (JsonNode e : expenses) {
+                if ("Rent".equals(e.get("data").get("note").asString())) rents++;
+            }
+            assertThat(rents).isEqualTo(1);
+            JsonNode due = next(inbox, phone, auth);
+            assertThat(due.get("title").asString()).isEqualTo("🔁 Netflix is due tomorrow");
         } finally {
             pushService.stop(0);
         }

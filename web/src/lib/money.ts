@@ -155,3 +155,32 @@ export function savingsStreak(history: SavingsMonth[]): number {
   }
   return n
 }
+
+/** A monthly bill: the server adds it as an expense on `day` every month (from `from`, 'YYYY-MM'). */
+export interface BillData {
+  name: string
+  /** Cents. */
+  amount: number
+  category: string
+  /** Day of the month, 1 to 31 (short months use their last day). */
+  day: number
+  split: Split
+  paidBy: string
+  active: boolean
+  from: string
+}
+
+/** The next date (today or later) this bill is added, as 'YYYY-MM-DD'. */
+export function nextBillDate(day: number, from: string, today: string): string {
+  let [y, m] = today.split('-').map(Number)
+  const [fy, fm] = (from || today.slice(0, 7)).split('-').map(Number)
+  if (y * 12 + m < fy * 12 + fm) [y, m] = [fy, fm]
+  for (let i = 0; i < 3; i++) {
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+    const date = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`
+    if (date >= today) return date
+    m += 1
+    if (m > 12) [y, m] = [y + 1, 1]
+  }
+  return today
+}

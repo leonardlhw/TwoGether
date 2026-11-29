@@ -120,6 +120,7 @@ export const api = {
   requestLeave: () => request<Space>('POST', '/api/me/leave-request'),
   approveLeave: () => request<void>('POST', '/api/me/leave-request/approve'),
   cancelLeave: () => request<Space>('DELETE', '/api/me/leave-request'),
+  runBills: () => request<void>('POST', '/api/bills/run'),
   exportData: () => request<unknown>('GET', '/api/export'),
 
   /** Uploads an image (already shrunk by the app) and returns its id. */

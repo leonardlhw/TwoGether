@@ -29,6 +29,7 @@ import {
 import type { Item, Member, Space } from '../../lib/types'
 import { monthLabel, PersonCompare, TrendChart } from './charts'
 import { SavingsCard } from './SavingsCard'
+import { BillsCard } from './BillsCard'
 
 type Section = 'overview' | 'spending' | 'income'
 
@@ -94,6 +95,7 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'spending' && (
         <>
           <AddExpense me={me} partner={partner} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} onAdded={expenses.reload} />
+          <BillsCard space={space} currency={budget.currency} />
           <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
         </>
       )}
@@ -423,6 +425,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
               <button className="money-row" onClick={() => setEditing(item)}>
                 <div>
                   <p>
+                    {(item.data as ExpenseData & { billId?: string }).billId && '🔁 '}
                     {item.data.note || t(item.data.category)}
                     {item.visibility === 'private' ? (
                       <span className="tag">🔒 {t('Hidden')}</span>

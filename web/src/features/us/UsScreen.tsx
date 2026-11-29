@@ -7,6 +7,9 @@ import { daysBetween, daysLeftLabel, formatDate, formatLongDate, timeAgo, todayI
 import { goalOf, waterOn, type BodyGoalData, type WaterData } from '../body/bodyLogic'
 import { toBuy, type ShoppingData } from '../shopping/ShoppingScreen'
 import { openTalk, type MakeupData } from '../makeup/makeupLogic'
+import { bucketCounts, type BucketData } from '../bucket/BucketScreen'
+import { choreStatus, weekPoints, weekStart, type ChoreData, type ChoreDoneData } from '../chores/choresLogic'
+import { asleepNow, type SleepData } from '../sleep/sleepLogic'
 import { nextOccasion } from '../wishes/WishesScreen'
 import { jarState, type HabitData, type SlipData } from '../habits/habitLogic'
 import { useItems } from '../../lib/hooks'
@@ -424,6 +427,17 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const occasion = nextOccasion(space, today)
   const talks = useItems<MakeupData>('makeup')
   const talking = !!openTalk(talks.data)
+  const bucket = useItems<BucketData>('bucket')
+  const choreItems = useItems<ChoreData>('chore')
+  const choreDones = useItems<ChoreDoneData>('chore_done')
+  const sleeps = useItems<SleepData>('sleep')
+  const partnerId = space.members.find((m) => m.id !== space.me)?.id
+  const partnerFirst = space.members.find((m) => m.id !== space.me)?.displayName.split(/\s+/)[0] ?? ''
+  const chorePoints = weekPoints(choreDones.data ?? [], space.members.map((m) => m.id), weekStart(today))
+  const choresDue = (choreItems.data ?? []).filter((c) => choreStatus(c, choreDones.data ?? [], today).due).length
+  const sleepList = [...(sleeps.data ?? [])].reverse()
+  const partnerAsleep = partnerId ? !!asleepNow(sleepList, partnerId) : false
+  const iAmAsleep = !!asleepNow(sleepList, space.me)
   const fullJars = (habits.data ?? []).filter((h) => jarState(h.data, h.id, slips.data ?? []).over).length
   const water = useItems<WaterData>('water')
   const goals = useItems<BodyGoalData>('body_goal')
@@ -492,6 +506,29 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
             {occasion ? (occasion.daysLeft === 0 ? `${occasion.title} · ${t('Today!')}` : t('{title} in {n} days', { title: occasion.title, n: occasion.daysLeft })) : t('Wishes & gift ideas')}
           </span>
           {occasion && occasion.daysLeft <= 7 && <span className="badge corner">!</span>}
+        </button>
+        <button className="card shortcut" onClick={() => goTo('bucket')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🪣
+          </span>
+          <span className="shortcut-label">{t('Bucket list')}</span>
+          <span className="muted small">{t('{todo} to do · {done} done', bucketCounts(bucket.data))}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('chores')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🧽
+          </span>
+          <span className="shortcut-label">{t('Chores')}</span>
+          <span className={choresDue ? 'small accent' : 'muted small'}>
+            {choresDue ? t('{n} due', { n: choresDue }) : t('Me {a} · {name} {b}', { a: chorePoints[space.me] ?? 0, name: partnerFirst, b: partnerId ? (chorePoints[partnerId] ?? 0) : 0 })}
+          </span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('sleep')}>
+          <span className="shortcut-emoji" aria-hidden>
+            😴
+          </span>
+          <span className="shortcut-label">{t('Sleep')}</span>
+          <span className="muted small">{partnerAsleep ? `💤 ${t('{name} is asleep', { name: partnerFirst })}` : iAmAsleep ? `🌙 ${t('Sleeping…')}` : t('Good night & morning')}</span>
         </button>
         <button className={talking ? 'card shortcut emergency talking' : 'card shortcut emergency'} onClick={() => goTo('makeup')}>
           <span className="sos-tag">🚨 {t('Emergency')}</span>

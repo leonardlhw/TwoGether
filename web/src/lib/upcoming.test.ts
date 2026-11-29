@@ -294,3 +294,64 @@ describe('monthly savings goal', () => {
     expect(savingsStreak(h)).toBe(2)
   })
 })
+
+import { nextBillDate } from './money'
+
+describe('monthly bills', () => {
+  it('finds the next date, using the last day in short months', () => {
+    expect(nextBillDate(5, '', '2026-11-29')).toBe('2026-12-05')
+    expect(nextBillDate(30, '', '2026-11-29')).toBe('2026-11-30')
+    expect(nextBillDate(31, '', '2027-02-10')).toBe('2027-02-28')
+    expect(nextBillDate(1, '2027-01', '2026-11-29')).toBe('2027-01-01')
+  })
+})
+
+import { choreStatus, lastWeekWinner, weekPoints, weekStart } from '../features/chores/choresLogic'
+
+describe('chores with points', () => {
+  const done = (owner: string, day: string, points: number, choreId = 'c') => ({ id: owner + day + points, kind: 'chore_done', owner, visibility: 'shared' as const, createdAt: new Date(`${day}T12:00:00`).toISOString(), updatedAt: '', data: { choreId, title: '', points } })
+  const chore = (every: 'daily' | 'weekly' | 'anytime') => ({ id: 'c', kind: 'chore', owner: 'a', visibility: 'shared' as const, createdAt: '', updatedAt: '', data: { title: 'Dishes', emoji: '🍽️', points: 2, every } })
+
+  it('weeks start on Monday', () => {
+    expect(weekStart('2026-11-29')).toBe('2026-11-23') // Sunday
+    expect(weekStart('2026-11-30')).toBe('2026-11-30') // Monday
+  })
+
+  it('adds up points per week and finds last week’s winner', () => {
+    const dones = [done('a', '2026-11-23', 2), done('b', '2026-11-24', 3), done('b', '2026-11-29', 1), done('a', '2026-11-30', 5)]
+    expect(weekPoints(dones, ['a', 'b'], '2026-11-23')).toEqual({ a: 2, b: 4 })
+    expect(lastWeekWinner(dones, ['a', 'b'], '2026-12-01').winner).toBe('b')
+    expect(lastWeekWinner([done('a', '2026-11-23', 2), done('b', '2026-11-24', 2)], ['a', 'b'], '2026-12-01').winner).toBeNull()
+  })
+
+  it('knows when a chore is due again', () => {
+    expect(choreStatus(chore('daily'), [done('a', '2026-11-28', 2)], '2026-11-29').due).toBe(true)
+    expect(choreStatus(chore('daily'), [done('a', '2026-11-29', 2)], '2026-11-29').due).toBe(false)
+    expect(choreStatus(chore('weekly'), [done('a', '2026-11-24', 2)], '2026-11-29').due).toBe(false)
+    expect(choreStatus(chore('weekly'), [done('a', '2026-11-20', 2)], '2026-11-29').due).toBe(true)
+    expect(choreStatus(chore('anytime'), [], '2026-11-29').due).toBe(false)
+  })
+})
+
+import { asleepNow, bedMinutes, lastNights, summary } from '../features/sleep/sleepLogic'
+
+describe('sleep tracker', () => {
+  const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m).toISOString()
+  const s = (id: string, owner: string, start: string, end: string | null) => ({ id, kind: 'sleep', owner, visibility: 'shared' as const, createdAt: start, updatedAt: '', data: { start, end } })
+
+  it('knows who is asleep, ignoring forgotten "good mornings"', () => {
+    const list = [s('1', 'a', at(29, 0, 30), null), s('2', 'b', at(27, 23), null)]
+    expect(asleepNow(list, 'a', new Date(2026, 10, 29, 6).getTime())?.id).toBe('1')
+    expect(asleepNow(list, 'b', new Date(2026, 10, 29, 6).getTime())).toBeNull()
+  })
+
+  it('adds up each night by the morning you woke, with averages and late nights', () => {
+    const list = [s('1', 'a', at(27, 23), at(28, 7)), s('2', 'a', at(29, 1, 30), at(29, 8, 30)), s('3', 'b', at(28, 22), at(29, 6))]
+    const n = lastNights(list, 'a', '2026-11-29', 3)
+    expect(n.map((x) => [x.day, x.hours])).toEqual([['2026-11-27', 0], ['2026-11-28', 8], ['2026-11-29', 7]])
+    const sum = summary(n)
+    expect([sum.avg, sum.late, sum.tracked]).toEqual([7.5, 1, 2])
+    expect(bedMinutes(at(27, 23))).toBe(300)
+    expect(bedMinutes(at(29, 1, 30))).toBe(450)
+  })
+})

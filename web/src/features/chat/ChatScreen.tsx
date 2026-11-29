@@ -40,6 +40,27 @@ export interface ChatData {
 
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🙏']
 
+const JUMP_KEY = 'twogether.chatJump'
+
+/** Search asks the chat to open at a message. */
+export function requestChatJump(id: string) {
+  try {
+    sessionStorage.setItem(JUMP_KEY, id)
+  } catch {
+    // the chat just opens at the bottom
+  }
+}
+
+function takeChatJump(): string | null {
+  try {
+    const id = sessionStorage.getItem(JUMP_KEY)
+    sessionStorage.removeItem(JUMP_KEY)
+    return id
+  } catch {
+    return null
+  }
+}
+
 const READ_KEY = 'twogether.chatRead'
 
 function lastRead(): string {
@@ -139,7 +160,14 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   // Always open at the latest message. Photos, stickers and voice notes finish loading a moment
   // later and push the bottom down, so keep following it while I'm at (or near) the bottom.
   const openedAt = useRef(Date.now())
+  // Opened from search: go to that message instead of the bottom.
+  const jumpTarget = useRef<string | null>(takeChatJump())
   useEffect(() => {
+    const target = jumpTarget.current
+    if (target) {
+      const timers = [150, 500].map((ms) => setTimeout(() => jumpTo(target), ms))
+      return () => timers.forEach(clearTimeout)
+    }
     const toBottom = () => window.scrollTo(0, document.documentElement.scrollHeight)
     const nearBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160
     toBottom()
