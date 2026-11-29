@@ -42,7 +42,8 @@ export function ChatWallpaper({ theme }: { theme: ChatThemeData }) {
   return (
     <div
       className={`chat-wallpaper wp-${theme.wallpaper}`}
-      style={photo ? { backgroundImage: `linear-gradient(color-mix(in srgb, var(--bg) 55%, transparent), color-mix(in srgb, var(--bg) 70%, transparent)), url("${photo}")` } : undefined}
+      // A light veil keeps messages readable while our photo still shows clearly.
+      style={photo ? { backgroundImage: `linear-gradient(color-mix(in srgb, var(--bg) 18%, transparent), color-mix(in srgb, var(--bg) 32%, transparent)), url("${photo}")` } : undefined}
       aria-hidden
     />
   )
@@ -52,6 +53,7 @@ export function ChatThemeSheet(props: { item: Item<ChatThemeData> | null; onClos
   const [theme, setTheme] = useState<ChatThemeData>(props.item?.data ?? DEFAULT_CHAT_THEME)
   const { busy, error, run } = useSubmit()
   const photo = usePhotoPicker((ids) => setTheme((th) => ({ ...th, wallpaper: 'photo', photoId: ids[0] })), { multiple: false })
+  const ourPhoto = usePhotoUrl(theme.photoId)
 
   async function save() {
     if (await run(() => (props.item ? api.updateItem(props.item.id, theme) : api.addItem('chat_theme', theme)))) {
@@ -71,6 +73,7 @@ export function ChatThemeSheet(props: { item: Item<ChatThemeData> | null; onClos
                 key={w}
                 className={`wp-option wp-${w}`}
                 aria-pressed={theme.wallpaper === w}
+                style={w === 'photo' && ourPhoto ? { backgroundImage: `url("${ourPhoto}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
                 onClick={() => (w === 'photo' && !theme.photoId ? photo.pick() : setTheme({ ...theme, wallpaper: w }))}
               >
                 <span>{t(WALLPAPER_LABELS[w])}</span>

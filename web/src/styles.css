@@ -4975,7 +4975,8 @@ body[style*='overflow: hidden'] main.content { overflow-y: hidden; }
 .badge-pop-card h2 { margin: 6px 0 0; }
 
 /* ===================== Sky behind Us ===================== */
-main.content { position: relative; isolation: isolate; }
+/* No isolation here: it would trap sheets (rendered inside the page) below the tab bar. */
+main.content { position: relative; }
 .us-sky { position: absolute; left: 0; right: 0; top: 0; height: 300px; z-index: -1; pointer-events: none; overflow: hidden; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); animation: fade 0.6s ease; }
 .us-sky.dawn { background: linear-gradient(180deg, #ffb3a7, #ffd6c9 55%, transparent); }
 .us-sky.day { background: linear-gradient(180deg, #9ed2ff, #cfe8ff 55%, transparent); }
@@ -5067,3 +5068,7 @@ main.content { position: relative; isolation: isolate; }
 /* Names under the moment circles stay readable on a dark (night/sunset) sky. */
 .us-sky.night ~ .moments-bar .moment-person, .us-sky.dusk ~ .moments-bar .moment-person { color: #fff; text-shadow: 0 1px 3px #0008; }
 .us-sky.night ~ .moments-bar .moment-all { color: #ffd1dc; text-shadow: 0 1px 3px #0008; }
+/* The page colour lives on <html> only, so layers just behind the content (the sky on Us,
+   custom backgrounds) can sit above it without trapping sheets below the tab bar. */
+html { background: var(--bg); }
+body { background: transparent; }
