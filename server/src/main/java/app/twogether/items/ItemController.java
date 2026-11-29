@@ -1,0 +1,132 @@
+package app.twogether.items;
+
+import app.twogether.common.ApiException;
+import app.twogether.common.Times;
+import app.twogether.live.LiveHub;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+
+/** Create, read, update and delete items. Private items are only ever visible to their owner. */
+@RestController
+@RequestMapping("/api/items")
+public class ItemController {
+
+    private static final Pattern KIND = Pattern.compile("[a-z_]{1,32}");
+    private static final int MAX_DATA_CHARS = 20_000;
+    private static final int MAX_LATEST = 500;
+
+    public record CreateRequest(@NotBlank String kind, String visibility, JsonNode data) {}
+
+    public record UpdateRequest(JsonNode data, String visibility) {}
+
+    private final ItemRepository items;
+    private final LiveHub hub;
+
+    public ItemController(ItemRepository items, LiveHub hub) {
+        this.items = items;
+        this.hub = hub;
+    }
+
+    /** ?kind=mood for all, oldest first; add &latest=20 for the newest 20, newest first. */
+    @GetMapping
+    public List<Item> list(@RequestParam String kind, @RequestParam(required = false) Integer latest,
+            @AuthenticationPrincipal UUID me) {
+        checkKind(kind);
+        if (latest == null) {
+            return items.listVisible(kind, me);
+        }
+        if (latest < 1 || latest > MAX_LATEST) {
+            throw ApiException.badRequest("latest must be between 1 and " + MAX_LATEST);
+        }
+        return items.latestVisible(kind, me, latest);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Item create(@Valid @RequestBody CreateRequest r, @AuthenticationPrincipal UUID me) {
+        checkKind(r.kind());
+        String visibility = visibility(r.visibility(), Item.SHARED);
+        OffsetDateTime now = Times.now();
+        Item item = new Item(UUID.randomUUID(), r.kind(), me, visibility, json(r.data()), now, now);
+        items.insert(item);
+        announce(item.kind(), item.isShared(), me);
+        return item;
+    }
+
+    @PutMapping("/{id}")
+    public Item update(@PathVariable UUID id, @RequestBody UpdateRequest r, @AuthenticationPrincipal UUID me) {
+        Item old = visibleItem(id, me);
+        String visibility = visibility(r.visibility(), old.visibility());
+        if (!visibility.equals(old.visibility()) && !old.ownerId().equals(me)) {
+            throw ApiException.forbidden("Only the person who added this can change who sees it.");
+        }
+        Item updated = new Item(id, old.kind(), old.ownerId(), visibility, json(r.data()), old.createdAt(), Times.now());
+        items.update(id, updated.visibility(), updated.data(), updated.updatedAt());
+        announce(old.kind(), old.isShared() || updated.isShared(), old.ownerId());
+        return updated;
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
+        Item item = visibleItem(id, me);
+        items.delete(id);
+        announce(item.kind(), item.isShared(), item.ownerId());
+    }
+
+    /** Shared changes go to both of us; private ones only to their owner's devices. */
+    private void announce(String kind, boolean shared, UUID owner) {
+        hub.changed(kind, shared ? null : owner);
+    }
+
+    /** Someone else's private item answers "not found", so its existence is not revealed. */
+    private Item visibleItem(UUID id, UUID me) {
+        return items.findById(id)
+                .filter(item -> item.visibleTo(me))
+                .orElseThrow(() -> ApiException.notFound("That item does not exist."));
+    }
+
+    private static void checkKind(String kind) {
+        if (kind == null || !KIND.matcher(kind).matches()) {
+            throw ApiException.badRequest("kind must be 1 to 32 lowercase letters or underscores");
+        }
+    }
+
+    private static String visibility(String requested, String fallback) {
+        if (requested == null) {
+            return fallback;
+        }
+        if (!requested.equals(Item.SHARED) && !requested.equals(Item.PRIVATE)) {
+            throw ApiException.badRequest("visibility must be shared or private");
+        }
+        return requested;
+    }
+
+    private static String json(JsonNode data) {
+        if (data == null || !data.isObject()) {
+            throw ApiException.badRequest("data must be a JSON object");
+        }
+        String text = data.toString();
+        if (text.length() > MAX_DATA_CHARS) {
+            throw ApiException.badRequest("data is too large");
+        }
+        return text;
+    }
+}

@@ -1,0 +1,4 @@
+spring:
+  datasource:
+    # Tests use a throwaway in-memory database.
+    url: jdbc:h2:mem:twogether-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import type { CountdownData, Item, Space } from './types'
+import { upcomingDates } from './upcoming'
+
+const space: Space = {
+  name: 'Us',
+  startDate: '2023-02-14',
+  inviteCode: null,
+  me: 'a',
+  members: [
+    { id: 'a', displayName: 'Alex', birthday: '1998-12-03' },
+    { id: 'b', displayName: 'Sam', birthday: '1999-06-30' },
+  ],
+}
+
+function countdown(id: string, title: string, date: string): Item<CountdownData> {
+  return { id, kind: 'countdown', owner: 'a', visibility: 'shared', data: { title, date }, createdAt: '', updatedAt: '' }
+}
+
+describe('upcomingDates', () => {
+  it('lists anniversary, birthdays and countdowns, soonest first, without past dates', () => {
+    const list = upcomingDates(
+      space,
+      [countdown('c1', 'Trip to Penang', '2026-12-20'), countdown('c2', 'Concert', '2026-10-01')],
+      '2026-11-28',
+    )
+    expect(list.map((u) => [u.title, u.date, u.daysLeft])).toEqual([
+      ['My birthday', '2026-12-03', 5],
+      ['Trip to Penang', '2026-12-20', 22],
+      ['Our 4th anniversary', '2027-02-14', 78],
+      ["Sam's birthday", '2027-06-30', 214],
+    ])
+    expect(list[1].itemId).toBe('c1')
+    expect(list[0].itemId).toBeUndefined()
+  })
+
+  it('shows the first anniversary ahead, and none on day one', () => {
+    const list = upcomingDates({ ...space, startDate: '2026-06-01', members: [] }, [], '2026-11-28')
+    expect(list.map((u) => u.title)).toEqual(['Our 1st anniversary'])
+    expect(upcomingDates({ ...space, startDate: '2026-11-28', members: [] }, [], '2026-11-28')).toEqual([])
+  })
+})

@@ -1,0 +1,20 @@
+# Web
+web/node_modules
+web/dist
+web/dev-dist
+*.tsbuildinfo
+
+# Server
+server/target/
+server/.mvn/wrapper/maven-wrapper.jar
+server/data/
+.idea
+*.iml
+.vscode/
+
+# Secrets and OS files
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

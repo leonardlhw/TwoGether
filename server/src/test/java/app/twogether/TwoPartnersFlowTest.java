@@ -1,0 +1,193 @@
+package app.twogether;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.net.http.WebSocket;
+import java.time.Duration;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Walks through the whole two-person journey against a real running server. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class TwoPartnersFlowTest {
+
+    @Value("${local.server.port}")
+    int port;
+
+    final HttpClient http = HttpClient.newHttpClient();
+    final JsonMapper json = JsonMapper.builder().build();
+
+    record Res(int status, JsonNode body) {}
+
+    @Test
+    void twoPartnersShareOneSpace() throws Exception {
+        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("NEW");
+
+        // Alex sets up the space.
+        Res setUp = call("POST", "/api/auth/setup", null, """
+                {"username":"Alex","password":"correct horse","displayName":"Alex","startDate":"2023-02-14"}""");
+        assertThat(setUp.status()).isEqualTo(201);
+        String alex = setUp.body().get("token").asString();
+        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("WAITING_FOR_PARTNER");
+
+        Res space = call("GET", "/api/space", alex, null);
+        assertThat(space.status()).isEqualTo(200);
+        assertThat(space.body().get("startDate").asString()).isEqualTo("2023-02-14");
+        assertThat(space.body().get("members").size()).isEqualTo(1);
+        String code = space.body().get("inviteCode").asString();
+        assertThat(code).hasSize(8);
+
+        // Alex waits with the app open, listening for live updates.
+        BlockingQueue<String> alexInbox = new LinkedBlockingQueue<>();
+        WebSocket alexSocket = connect(alexInbox, new CompletableFuture<>());
+        alexSocket.sendText("AUTH " + alex, true).get(5, TimeUnit.SECONDS);
+        assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"ready\"}");
+
+        // A second setup is refused.
+        assertThat(call("POST", "/api/auth/setup", null, """
+                {"username":"eve","password":"password123","displayName":"Eve"}""").status()).isEqualTo(409);
+
+        // Sam joins with the invite code, typed in lowercase with a dash.
+        assertThat(call("POST", "/api/auth/join", null, """
+                {"inviteCode":"WRONG-123","username":"sam","password":"password123","displayName":"Sam"}""").status())
+                .isEqualTo(400);
+        String typedCode = (code.substring(0, 4) + "-" + code.substring(4)).toLowerCase();
+        Res join = call("POST", "/api/auth/join", null, """
+                {"inviteCode":"%s","username":"sam","password":"password123","displayName":"Sam"}""".formatted(typedCode));
+        assertThat(join.status()).isEqualTo(201);
+        String sam = join.body().get("token").asString();
+        // Alex's open app hears about it straight away.
+        assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"changed\",\"topic\":\"space\"}");
+
+        // The space is now locked: no invite code, and nobody else can join.
+        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("FULL");
+        Res full = call("GET", "/api/space", sam, null);
+        assertThat(full.body().get("members").size()).isEqualTo(2);
+        assertThat(full.body().get("inviteCode").isNull()).isTrue();
+        assertThat(call("POST", "/api/auth/join", null, """
+                {"inviteCode":"%s","username":"eve","password":"password123","displayName":"Eve"}""".formatted(code))
+                .status()).isEqualTo(409);
+
+        // Signing in.
+        assertThat(call("POST", "/api/auth/login", null, """
+                {"username":"alex","password":"wrong password"}""").status()).isEqualTo(401);
+        assertThat(call("POST", "/api/auth/login", null, """
+                {"username":" ALEX ","password":"correct horse"}""").status()).isEqualTo(200);
+        assertThat(call("GET", "/api/space", null, null).status()).isEqualTo(401);
+        assertThat(call("GET", "/api/space", "not-a-token", null).status()).isEqualTo(401);
+
+        // Sam listens for live updates.
+        BlockingQueue<String> samInbox = new LinkedBlockingQueue<>();
+        WebSocket samSocket = connect(samInbox, new CompletableFuture<>());
+        samSocket.sendText("AUTH " + sam, true).get(5, TimeUnit.SECONDS);
+        assertThat(samInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"ready\"}");
+        samSocket.sendText("PING", true).get(5, TimeUnit.SECONDS);
+        assertThat(samInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("PONG");
+
+        // Alex logs a private mood: Sam cannot see it and is not told about it.
+        Res privateMood = call("POST", "/api/items", alex, """
+                {"kind":"mood","visibility":"private","data":{"level":2,"note":"tired"}}""");
+        assertThat(privateMood.status()).isEqualTo(201);
+        String privateId = privateMood.body().get("id").asString();
+        assertThat(call("GET", "/api/items?kind=mood", sam, null).body().size()).isZero();
+        assertThat(call("GET", "/api/items?kind=mood", alex, null).body().size()).isEqualTo(1);
+        assertThat(call("DELETE", "/api/items/" + privateId, sam, null).status()).isEqualTo(404);
+
+        // Alex logs a shared mood: Sam sees it and hears about it live (and heard nothing before).
+        Res sharedMood = call("POST", "/api/items", alex, """
+                {"kind":"mood","data":{"level":4,"note":"good day"}}""");
+        assertThat(samInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"changed\",\"topic\":\"mood\"}");
+        String sharedId = sharedMood.body().get("id").asString();
+        Res samMoods = call("GET", "/api/items?kind=mood&latest=5", sam, null);
+        assertThat(samMoods.body().size()).isEqualTo(1);
+        assertThat(samMoods.body().get(0).get("data").get("note").asString()).isEqualTo("good day");
+        assertThat(samMoods.body().get(0).get("visibility").asString()).isEqualTo("shared");
+
+        // Both can edit a shared item, but only its owner can make it private.
+        assertThat(call("PUT", "/api/items/" + sharedId, sam, """
+                {"data":{"level":5,"note":"great day"}}""").status()).isEqualTo(200);
+        assertThat(call("PUT", "/api/items/" + sharedId, sam, """
+                {"data":{"level":5},"visibility":"private"}""").status()).isEqualTo(403);
+
+        // Bad input is refused with a readable message.
+        Res badKind = call("POST", "/api/items", alex, """
+                {"kind":"Mood!","data":{}}""");
+        assertThat(badKind.status()).isEqualTo(400);
+        assertThat(badKind.body().get("error").asString()).contains("kind");
+        assertThat(call("POST", "/api/items", alex, """
+                {"kind":"mood","data":[1,2]}""").status()).isEqualTo(400);
+
+        // A socket with a bad token is closed.
+        CompletableFuture<Integer> closed = new CompletableFuture<>();
+        WebSocket intruder = connect(new LinkedBlockingQueue<>(), closed);
+        intruder.sendText("AUTH not-a-token", true).get(5, TimeUnit.SECONDS);
+        assertThat(closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+
+        // Sam leaves: Sam's sign-in stops working and the space reopens with a new invite code.
+        samInbox.clear();
+        assertThat(call("DELETE", "/api/me", sam, null).status()).isEqualTo(204);
+        assertThat(call("GET", "/api/space", sam, null).status()).isEqualTo(401);
+        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("WAITING_FOR_PARTNER");
+        Res afterLeave = call("GET", "/api/space", alex, null);
+        assertThat(afterLeave.body().get("members").size()).isEqualTo(1);
+        assertThat(afterLeave.body().get("inviteCode").asString()).hasSize(8).isNotEqualTo(code);
+
+        // Signing out ends that token.
+        assertThat(call("POST", "/api/auth/logout", alex, null).status()).isEqualTo(204);
+        assertThat(call("GET", "/api/space", alex, null).status()).isEqualTo(401);
+    }
+
+    private Res call(String method, String path, String token, String body) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .timeout(Duration.ofSeconds(10));
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        if (body != null) {
+            request.header("Content-Type", "application/json").method(method, BodyPublishers.ofString(body));
+        } else {
+            request.method(method, BodyPublishers.noBody());
+        }
+        var response = http.send(request.build(), BodyHandlers.ofString());
+        String text = response.body();
+        return new Res(response.statusCode(), text == null || text.isEmpty() ? null : json.readTree(text));
+    }
+
+    private WebSocket connect(BlockingQueue<String> inbox, CompletableFuture<Integer> closeCode) throws Exception {
+        return http.newWebSocketBuilder()
+                .buildAsync(URI.create("ws://localhost:" + port + "/ws"), new WebSocket.Listener() {
+                    final StringBuilder buffer = new StringBuilder();
+
+                    @Override
+                    public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+                        buffer.append(data);
+                        if (last) {
+                            inbox.add(buffer.toString());
+                            buffer.setLength(0);
+                        }
+                        ws.request(1);
+                        return null;
+                    }
+
+                    @Override
+                    public CompletionStage<?> onClose(WebSocket ws, int statusCode, String reason) {
+                        closeCode.complete(statusCode);
+                        return null;
+                    }
+                })
+                .get(5, TimeUnit.SECONDS);
+    }
+}

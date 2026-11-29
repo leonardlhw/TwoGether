@@ -1,0 +1,56 @@
+/** Dates are plain calendar days, 'YYYY-MM-DD', so time zones never shift them. */
+export type ISODate = string
+
+export type Visibility = 'shared' | 'private'
+
+/** What the sign-in screen offers: set up, join with a code, or sign in. */
+export type SpaceState = 'NEW' | 'WAITING_FOR_PARTNER' | 'FULL'
+
+export interface Member {
+  id: string
+  displayName: string
+  birthday: ISODate | null
+}
+
+export interface Space {
+  name: string
+  /** The day we got together. */
+  startDate: ISODate | null
+  /** Shown until the second partner joins; null once the space is locked. */
+  inviteCode: string | null
+  members: Member[]
+  /** My member id. */
+  me: string
+}
+
+/**
+ * Every record in the app (a mood, a nudge, a countdown, later expenses and food places) is an Item.
+ * `kind` says what it is and `data` holds its fields.
+ */
+export interface Item<T> {
+  id: string
+  kind: string
+  owner: string
+  visibility: Visibility
+  data: T
+  createdAt: string
+  updatedAt: string
+}
+
+export type MoodLevel = 1 | 2 | 3 | 4 | 5
+
+export interface MoodData {
+  level: MoodLevel
+  note?: string
+}
+
+/** A quick reply sent to the partner, like "Sending a hug". */
+export interface NudgeData {
+  text: string
+  to: string
+}
+
+export interface CountdownData {
+  title: string
+  date: ISODate
+}

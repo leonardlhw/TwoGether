@@ -1,0 +1,38 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+
+const proxy = {
+  '/api': 'http://localhost:8080',
+  '/ws': { target: 'ws://localhost:8080', ws: true },
+}
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      // Never answer API calls or the live socket from the offline cache.
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/ws/] },
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'TwoGether',
+        short_name: 'TwoGether',
+        description: 'Our private space to plan, spend, check in and decide together.',
+        theme_color: '#e8576b',
+        background_color: '#fff8f6',
+        display: 'standalone',
+        start_url: '/',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
+  // In development the Java server runs on :8080; Vite forwards API calls and the live socket to it.
+  // host: true lets a phone on the same Wi-Fi open the dev server.
+  server: { host: true, proxy },
+  preview: { host: true, proxy },
+})

@@ -1,0 +1,120 @@
+import { getToken, setToken } from './api'
+
+/**
+ * The live connection to the server (a WebSocket at /ws).
+ *
+ * After connecting it sends "AUTH <token>". The server then sends {"type":"changed","topic":"mood"}
+ * whenever something changes, and the screens showing that topic reload it. After any reconnect,
+ * listeners get "*" so every screen reloads whatever it may have missed.
+ */
+
+export type LiveStatus = 'connecting' | 'live' | 'offline'
+
+type TopicListener = (topic: string) => void
+
+const topicListeners = new Set<TopicListener>()
+const statusListeners = new Set<(status: LiveStatus) => void>()
+
+let socket: WebSocket | null = null
+let status: LiveStatus = 'offline'
+let wanted = false
+let attempts = 0
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+let pingTimer: ReturnType<typeof setInterval> | undefined
+
+function setStatus(next: LiveStatus) {
+  status = next
+  statusListeners.forEach((listener) => listener(next))
+}
+
+function emit(topic: string) {
+  topicListeners.forEach((listener) => listener(topic))
+}
+
+function connect() {
+  const token = getToken()
+  if (!wanted || !token || socket) return
+  clearTimeout(retryTimer)
+  setStatus('connecting')
+
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
+  socket = ws
+
+  ws.onopen = () => ws.send(`AUTH ${token}`)
+
+  ws.onmessage = (event) => {
+    if (event.data === 'PONG') return
+    let message: { type?: string; topic?: string }
+    try {
+      message = JSON.parse(String(event.data))
+    } catch {
+      return
+    }
+    if (message.type === 'ready') {
+      attempts = 0
+      setStatus('live')
+      clearInterval(pingTimer)
+      // Hosting proxies close quiet connections; a ping every 25 s keeps this one open.
+      pingTimer = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('PING'), 25_000)
+      emit('*')
+    } else if (message.type === 'changed' && message.topic) {
+      emit(message.topic)
+    }
+  }
+
+  ws.onclose = (event) => {
+    if (socket === ws) socket = null
+    clearInterval(pingTimer)
+    setStatus('offline')
+    if (event.code === 1008) {
+      setToken(null) // the server rejected our token: sign in again
+      return
+    }
+    if (wanted) {
+      // Try again after 1 s, 2 s, 4 s ... up to 30 s.
+      const delay = Math.min(30_000, 1000 * 2 ** attempts++)
+      retryTimer = setTimeout(connect, delay)
+    }
+  }
+}
+
+/** Phones pause web apps in the background; reconnect straight away when it comes back. */
+function onWake() {
+  if (wanted && !socket && document.visibilityState === 'visible') {
+    attempts = 0
+    connect()
+  }
+}
+
+export function startLive(): void {
+  if (wanted) return
+  wanted = true
+  document.addEventListener('visibilitychange', onWake)
+  window.addEventListener('online', onWake)
+  connect()
+}
+
+export function stopLive(): void {
+  wanted = false
+  clearTimeout(retryTimer)
+  clearInterval(pingTimer)
+  document.removeEventListener('visibilitychange', onWake)
+  window.removeEventListener('online', onWake)
+  socket?.close()
+  socket = null
+  setStatus('offline')
+}
+
+export function onTopic(listener: TopicListener): () => void {
+  topicListeners.add(listener)
+  return () => topicListeners.delete(listener)
+}
+
+export function getLiveStatus(): LiveStatus {
+  return status
+}
+
+export function onLiveStatus(listener: (status: LiveStatus) => void): () => void {
+  statusListeners.add(listener)
+  return () => statusListeners.delete(listener)
+}

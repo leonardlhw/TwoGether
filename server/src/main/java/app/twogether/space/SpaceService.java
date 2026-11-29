@@ -1,0 +1,146 @@
+package app.twogether.space;
+
+import app.twogether.common.ApiException;
+import app.twogether.common.Times;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Our one space and its two members: setting it up, joining with the invite code, signing in,
+ * editing it, and leaving it.
+ */
+@Service
+public class SpaceService {
+
+    /** What the sign-in screen should offer: set up, join with a code, or sign in. */
+    public enum State { NEW, WAITING_FOR_PARTNER, FULL }
+
+    public record MemberView(UUID id, String displayName, LocalDate birthday) {}
+
+    public record SpaceView(String name, LocalDate startDate, String inviteCode, List<MemberView> members, UUID me) {}
+
+    private static final String USERNAME_RULE = "[a-z0-9._-]{3,40}";
+
+    private final SpaceRepository spaces;
+    private final MemberRepository members;
+    private final PasswordEncoder passwords;
+    /** Checked when a username does not exist, so a wrong username takes as long as a wrong password. */
+    private final String dummyHash;
+
+    public SpaceService(SpaceRepository spaces, MemberRepository members, PasswordEncoder passwords) {
+        this.spaces = spaces;
+        this.members = members;
+        this.passwords = passwords;
+        this.dummyHash = passwords.encode("not-a-real-password");
+    }
+
+    public State state() {
+        int count = members.count();
+        return count == 0 ? State.NEW : count == 1 ? State.WAITING_FOR_PARTNER : State.FULL;
+    }
+
+    @Transactional
+    public Member setUp(String username, String password, String displayName, LocalDate startDate, String spaceName) {
+        if (members.count() > 0) {
+            throw ApiException.conflict("Our space is already set up. Sign in instead.");
+        }
+        OffsetDateTime now = Times.now();
+        String name = spaceName == null || spaceName.isBlank() ? "Us" : spaceName.trim();
+        try {
+            spaces.insert(new OurSpace(name, startDate, InviteCodes.generate(), now));
+        } catch (DuplicateKeyException e) {
+            throw ApiException.conflict("Our space is already set up. Sign in instead.");
+        }
+        Member member = newMember(username, password, displayName, now);
+        members.insert(member);
+        return member;
+    }
+
+    @Transactional
+    public Member join(String inviteCode, String username, String password, String displayName) {
+        OurSpace space = spaces.findForUpdate()
+                .orElseThrow(() -> ApiException.conflict("Nobody has set up our space yet."));
+        if (space.inviteCode() == null || members.count() >= 2) {
+            throw ApiException.conflict("Our space already has two members.");
+        }
+        if (!InviteCodes.matches(space.inviteCode(), inviteCode)) {
+            throw ApiException.badRequest("That invite code is not right. Check it with your partner.");
+        }
+        Member member = newMember(username, password, displayName, Times.now());
+        if (members.findByUsername(member.username()).isPresent()) {
+            throw ApiException.conflict("That username is taken. Pick another one.");
+        }
+        members.insert(member);
+        spaces.setInviteCode(null); // both of us are here: nobody else can join
+        return member;
+    }
+
+    public Member signIn(String username, String password) {
+        Member member = members.findByUsername(normalize(username)).orElse(null);
+        boolean ok = passwords.matches(password, member == null ? dummyHash : member.passwordHash());
+        if (member == null || !ok) {
+            throw ApiException.unauthorized("Wrong username or password.");
+        }
+        return member;
+    }
+
+    public SpaceView view(UUID me) {
+        OurSpace space = spaces.find().orElseThrow(() -> ApiException.notFound("Our space does not exist yet."));
+        List<MemberView> people = members.findAll().stream()
+                .map(m -> new MemberView(m.id(), m.displayName(), m.birthday()))
+                .toList();
+        return new SpaceView(space.name(), space.startDate(), space.inviteCode(), people, me);
+    }
+
+    @Transactional
+    public void updateSpace(String name, LocalDate startDate) {
+        if (name == null || name.isBlank()) {
+            throw ApiException.badRequest("Give our space a name.");
+        }
+        spaces.update(name.trim(), startDate);
+    }
+
+    @Transactional
+    public void updateProfile(UUID me, String displayName, LocalDate birthday) {
+        if (displayName == null || displayName.isBlank()) {
+            throw ApiException.badRequest("Your name cannot be empty.");
+        }
+        members.updateProfile(me, displayName.trim(), birthday);
+    }
+
+    /**
+     * Deletes my account, my items and my sign-ins. If my partner stays, a new invite code lets
+     * them invite someone again; if nobody is left, the space is reset to brand new.
+     */
+    @Transactional
+    public void leave(UUID me) {
+        members.delete(me);
+        if (members.count() == 0) {
+            spaces.delete();
+        } else {
+            spaces.setInviteCode(InviteCodes.generate());
+        }
+    }
+
+    private Member newMember(String username, String password, String displayName, OffsetDateTime now) {
+        String name = normalize(username);
+        if (!name.matches(USERNAME_RULE)) {
+            throw ApiException.badRequest("Usernames are 3 to 40 letters, numbers, dots, dashes or underscores.");
+        }
+        if (password == null || password.length() < 8) {
+            throw ApiException.badRequest("Passwords need at least 8 characters.");
+        }
+        return new Member(UUID.randomUUID(), name, passwords.encode(password), displayName.trim(), null, now);
+    }
+
+    private static String normalize(String username) {
+        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+    }
+}
