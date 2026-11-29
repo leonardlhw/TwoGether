@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { freeTogether } from './freeTime'
-import { balance, formatMoney, monthSpending, parseAmount, SETTLE_UP, type ExpenseData } from './money'
+import {
+  balance,
+  formatMoney,
+  lastMonths,
+  monthlyTotals,
+  monthSpending,
+  parseAmount,
+  personMonth,
+  SETTLE_UP,
+  shiftMonth,
+  type ExpenseData,
+  type IncomeData,
+} from './money'
 import type { Item } from './types'
 
 let n = 0
@@ -63,5 +75,37 @@ describe('freeTogether', () => {
       { start: '20:00', end: '23:00' },
     ])
     expect(freeTogether([], '2026-11-28')).toEqual([{ start: '08:00', end: '23:00' }])
+  })
+})
+
+function income(owner: string, amount: number, date: string): Item<IncomeData> {
+  return { id: String(n++), kind: 'income', owner, visibility: 'shared', data: { amount, note: '', category: 'Salary', date }, createdAt: '', updatedAt: '' }
+}
+
+describe('income and spending stats', () => {
+  const expenses = [
+    expense({ amount: 3000, paidBy: 'a', date: '2026-11-02' }),
+    expense({ amount: 1000, paidBy: 'b', date: '2026-11-03', split: 'personal' }),
+    expense({ amount: 500, paidBy: 'b', date: '2026-11-04', category: SETTLE_UP, split: 'other' }),
+    expense({ amount: 700, paidBy: 'a', date: '2026-10-20' }),
+  ]
+  const incomes = [income('a', 200000, '2026-11-01'), income('b', 150000, '2026-11-25'), income('a', 10000, '2026-10-05')]
+
+  it('counts what each person earned and paid in a month, ignoring settle-ups', () => {
+    expect(personMonth(expenses, incomes, 'a', '2026-11')).toEqual({ income: 200000, spent: 3000 })
+    expect(personMonth(expenses, incomes, 'b', '2026-11')).toEqual({ income: 150000, spent: 1000 })
+  })
+
+  it('totals both of us per month', () => {
+    expect(monthlyTotals(expenses, incomes, ['2026-10', '2026-11'])).toEqual([
+      { month: '2026-10', income: 10000, spent: 700 },
+      { month: '2026-11', income: 350000, spent: 4000 },
+    ])
+  })
+
+  it('lists and moves months across a year end', () => {
+    expect(lastMonths('2026-02-15', 4)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02'])
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
   })
 })

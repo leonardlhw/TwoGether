@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CATEGORIES, SETTLE_UP } from './money'
+import { CATEGORIES, INCOME_CATEGORIES, SETTLE_UP } from './money'
 import { zh } from './zh'
 
 /** Every file under src, except tests. */
@@ -27,7 +27,7 @@ describe('Chinese translations', () => {
   })
 
   it('cover texts translated through a variable (categories and moods)', () => {
-    const dynamic = [...CATEGORIES, SETTLE_UP, 'Rough', 'Low', 'Okay', 'Good', 'Great']
+    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, 'Rough', 'Low', 'Okay', 'Good', 'Great']
     expect(dynamic.filter((k) => !(k in zh))).toEqual([])
   })
 })

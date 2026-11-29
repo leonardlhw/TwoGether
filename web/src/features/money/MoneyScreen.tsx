@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
+import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { formatDate, todayISO } from '../../lib/dates'
@@ -11,14 +12,23 @@ import {
   CATEGORIES,
   DEFAULT_BUDGET,
   formatMoney,
+  INCOME_CATEGORIES,
+  lastMonths,
+  monthlyTotals,
   monthSpending,
   parseAmount,
+  personMonth,
   SETTLE_UP,
+  shiftMonth,
   type BudgetData,
   type ExpenseData,
+  type IncomeData,
   type Split,
 } from '../../lib/money'
 import type { Item, Member, Space } from '../../lib/types'
+import { monthLabel, PersonCompare, TrendChart } from './charts'
+
+type Section = 'overview' | 'spending' | 'income'
 
 export function MoneyScreen({ space }: { space: Space }) {
   const me = space.members.find((m) => m.id === space.me)!
@@ -27,14 +37,69 @@ export function MoneyScreen({ space }: { space: Space }) {
   const budgets = useItems<BudgetData>('budget')
   const budgetItem = budgets.data?.[0] ?? null
   const budget = budgetItem?.data ?? DEFAULT_BUDGET
+  const incomes = useItems<IncomeData>('income')
   const list = expenses.data ?? []
+  const incomeList = incomes.data ?? []
+  const [section, setSection] = useState<Section>('overview')
+  const thisMonth = todayISO().slice(0, 7)
+  const [month, setMonth] = useState(thisMonth)
+
+  const people = space.members.map((m) => ({
+    name: m.id === space.me ? t('Me') : m.displayName,
+    ...personMonth(list, incomeList, m.id, month),
+  }))
 
   return (
     <>
-      {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} />}
-      <AddExpense me={me} partner={partner} currency={budget.currency} onAdded={expenses.reload} />
-      <MonthCard list={list} budget={budget} budgetItem={budgetItem} onBudgetSaved={budgets.reload} />
-      <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
+      <Segmented
+        label={t('Money')}
+        value={section}
+        onChange={setSection}
+        options={[
+          { value: 'overview', label: t('Overview') },
+          { value: 'spending', label: t('Spending') },
+          { value: 'income', label: t('Income') },
+        ]}
+      />
+
+      {section === 'overview' && (
+        <>
+          {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} />}
+          <div className="month-nav">
+            <button className="button small" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={t('Previous month')}>
+              ‹
+            </button>
+            <strong>{monthLabel(month, true)}</strong>
+            <button className="button small" onClick={() => setMonth(shiftMonth(month, 1))} disabled={month >= thisMonth} aria-label={t('Next month')}>
+              ›
+            </button>
+          </div>
+          <section className="card">
+            <h2>{t('Each of us this month')}</h2>
+            <PersonCompare people={people} currency={budget.currency} />
+            <p className="muted small chart-note">{t('Spending counts what each person paid. Private items are only counted for their owner.')}</p>
+          </section>
+          <section className="card">
+            <h2>{t('Income and spending, last 6 months')}</h2>
+            <TrendChart data={monthlyTotals(list, incomeList, lastMonths(`${month}-01`, 6))} currency={budget.currency} />
+          </section>
+          <MonthCard month={month} list={list} budget={budget} budgetItem={budgetItem} onBudgetSaved={budgets.reload} />
+        </>
+      )}
+
+      {section === 'spending' && (
+        <>
+          <AddExpense me={me} partner={partner} currency={budget.currency} onAdded={expenses.reload} />
+          <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
+        </>
+      )}
+
+      {section === 'income' && (
+        <>
+          <AddIncome currency={budget.currency} onAdded={incomes.reload} />
+          <IncomeList list={incomeList} space={space} currency={budget.currency} onChange={incomes.reload} />
+        </>
+      )}
     </>
   )
 }
@@ -87,6 +152,7 @@ function AddExpense(props: { me: Member; partner: Member | null; currency: strin
   const [category, setCategory] = useState<string>('Food')
   const [paidBy, setPaidBy] = useState(me.id)
   const [split, setSplit] = useState<Split>(partner ? 'equal' : 'personal')
+  const close = useCallback(() => setOpen(false), [])
   const [date, setDate] = useState(todayISO())
   const { busy, error, run, setError } = useSubmit()
 
@@ -107,18 +173,20 @@ function AddExpense(props: { me: Member; partner: Member | null; currency: strin
     }
   }
 
-  if (!open) {
-    return (
-      <button className="button primary" onClick={() => setOpen(true)}>
-        {t('+ Add an expense')}
-      </button>
-    )
-  }
+  const addButton = (
+    <button className="button primary" onClick={() => setOpen(true)}>
+      {t('+ Add an expense')}
+    </button>
+  )
+  if (!open) return addButton
 
   const other = partner?.displayName ?? ''
   return (
-    <form className="card form" onSubmit={save}>
-      <h2>{t('Add an expense')}</h2>
+    <>
+      {addButton}
+      <Sheet title={t('Add an expense')} onClose={close}>
+      <form className="form" onSubmit={save}>
+
       <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="25.00" required autoFocus />
       <Field label={t('What for')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('Dinner at the night market')} />
       <div className="field">
@@ -141,7 +209,7 @@ function AddExpense(props: { me: Member; partner: Member | null; currency: strin
               onChange={setSplit}
               options={[
                 { value: 'equal', label: t('Half each') },
-                { value: 'other', label: t('All for the other') },
+                { value: 'other', label: t('For them') },
                 { value: 'personal', label: t('Just mine') },
               ]}
             />
@@ -174,12 +242,13 @@ function AddExpense(props: { me: Member; partner: Member | null; currency: strin
         </button>
       </div>
     </form>
+      </Sheet>
+    </>
   )
 }
 
-function MonthCard(props: { list: Item<ExpenseData>[]; budget: BudgetData; budgetItem: Item<BudgetData> | null; onBudgetSaved: () => void }) {
-  const { budget } = props
-  const month = todayISO().slice(0, 7)
+function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: BudgetData; budgetItem: Item<BudgetData> | null; onBudgetSaved: () => void }) {
+  const { budget, month } = props
   const { total, categories } = monthSpending(props.list, month)
   const [editing, setEditing] = useState(false)
   const [limit, setLimit] = useState(budget.monthly ? String(budget.monthly / 100) : '')
@@ -200,7 +269,7 @@ function MonthCard(props: { list: Item<ExpenseData>[]; budget: BudgetData; budge
   return (
     <section className="card">
       <div className="card-head">
-        <h2>{t('This month')}</h2>
+        <h2>{t('Shared spending by category')}</h2>
         <button className="button small" onClick={() => setEditing((v) => !v)}>
           {editing ? t('Close') : t('Budget')}
         </button>
@@ -246,7 +315,7 @@ function MonthCard(props: { list: Item<ExpenseData>[]; budget: BudgetData; budge
           ))}
         </ul>
       ) : (
-        <p className="muted small">{t('No shared spending yet this month.')}</p>
+        <p className="muted small">{t('No shared spending this month.')}</p>
       )}
     </section>
   )
@@ -285,6 +354,121 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
               <button className="icon-button" onClick={() => remove(item)} aria-label={t('Delete')}>
                 ×
               </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
+  )
+}
+
+function AddIncome(props: { currency: string; onAdded: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+  const [category, setCategory] = useState<string>('Salary')
+  const close = useCallback(() => setOpen(false), [])
+  const [date, setDate] = useState(todayISO())
+  const [isPrivate, setIsPrivate] = useState(false)
+  const { busy, error, run, setError } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const cents = parseAmount(amount)
+    if (!cents) {
+      setError(t('Enter an amount above zero.'))
+      return
+    }
+    const data: IncomeData = { amount: cents, note: note.trim(), category, date }
+    if (await run(() => api.addItem('income', data, isPrivate ? 'private' : 'shared'))) {
+      setAmount('')
+      setNote('')
+      setOpen(false)
+      props.onAdded()
+    }
+  }
+
+  const addButton = (
+    <button className="button primary" onClick={() => setOpen(true)}>
+      {t('+ Add income')}
+    </button>
+  )
+  if (!open) return addButton
+
+  return (
+    <>
+      {addButton}
+      <Sheet title={t('Add income')} onClose={close}>
+      <form className="form" onSubmit={save}>
+
+      <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="2500.00" required autoFocus />
+      <div className="field">
+        <span className="field-label">{t('Source')}</span>
+        <div className="chips">
+          {INCOME_CATEGORIES.map((c) => (
+            <button type="button" key={c} className={c === category ? 'chip selected' : 'chip'} onClick={() => setCategory(c)}>
+              {t(c)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('November salary')} />
+      <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      <label className="check">
+        <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+        {t('Only me')}
+      </label>
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button className="button primary" disabled={busy}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+        <button type="button" className="button" onClick={() => setOpen(false)}>
+          {t('Cancel')}
+        </button>
+      </div>
+    </form>
+      </Sheet>
+    </>
+  )
+}
+
+function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: string; onChange: () => void }) {
+  const { run, error } = useSubmit()
+  const recent = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, 30)
+  const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
+
+  async function remove(item: Item<IncomeData>) {
+    if (window.confirm(t('Delete this income?'))) {
+      if (await run(() => api.removeItem(item.id))) props.onChange()
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>{t('Recent')}</h2>
+      {recent.length === 0 ? (
+        <p className="muted small">{t('Nothing logged yet.')}</p>
+      ) : (
+        <ul className="list">
+          {recent.map((item) => (
+            <li key={item.id}>
+              <div>
+                <p>
+                  {item.data.note || t(item.data.category)}
+                  {item.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
+                </p>
+                <p className="muted small">
+                  {name(item.owner)} · {t(item.data.category)} · {formatDate(item.data.date)}
+                </p>
+              </div>
+              <span className="num income-text">+{formatMoney(item.data.amount, props.currency)}</span>
+              {item.owner === props.space.me && (
+                <button className="icon-button" onClick={() => remove(item)} aria-label={t('Delete')}>
+                  ×
+                </button>
+              )}
             </li>
           ))}
         </ul>

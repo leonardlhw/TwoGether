@@ -66,3 +66,55 @@ export function parseAmount(text: string): number | null {
   const n = Number(text.replace(',', '.').replace(/[^\d.]/g, ''))
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null
 }
+
+export const INCOME_CATEGORIES = ['Salary', 'Part-time', 'Allowance', 'Bonus', 'Gift', 'Other'] as const
+
+export interface IncomeData {
+  /** In cents. Whose income it is = the item's owner. */
+  amount: number
+  note: string
+  category: string
+  date: string
+}
+
+/** 'YYYY-MM' for the `n` months ending with the month of `today`, oldest first. */
+export function lastMonths(today: string, n: number): string[] {
+  const [y, m] = today.split('-').map(Number)
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - (n - 1 - i), 1))
+    return d.toISOString().slice(0, 7)
+  })
+}
+
+/** 'YYYY-MM' moved by `delta` months. */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7)
+}
+
+/** Money that actually left someone's pocket: every expense except settle-ups. */
+function isSpending(e: ExpenseData): boolean {
+  return e.category !== SETTLE_UP
+}
+
+/** One person's income and spending (what they paid) in a month. */
+export function personMonth(expenses: Item<ExpenseData>[], incomes: Item<IncomeData>[], person: string, month: string) {
+  const income = incomes
+    .filter((i) => i.owner === person && i.data.date.startsWith(month))
+    .reduce((sum, i) => sum + i.data.amount, 0)
+  const spent = expenses
+    .filter((e) => e.data.paidBy === person && isSpending(e.data) && e.data.date.startsWith(month))
+    .reduce((sum, e) => sum + e.data.amount, 0)
+  return { income, spent }
+}
+
+/** Income and spending of both of us together, for each month in `months`. */
+export function monthlyTotals(expenses: Item<ExpenseData>[], incomes: Item<IncomeData>[], months: string[]) {
+  return months.map((month) => ({
+    month,
+    income: incomes.filter((i) => i.data.date.startsWith(month)).reduce((s, i) => s + i.data.amount, 0),
+    spent: expenses
+      .filter((e) => isSpending(e.data) && e.data.date.startsWith(month))
+      .reduce((s, e) => s + e.data.amount, 0),
+  }))
+}
