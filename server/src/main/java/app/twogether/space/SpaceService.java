@@ -27,7 +27,7 @@ public class SpaceService {
 
     /** `leaveRequest`: someone asked to leave and is waiting for the other to approve, or null. */
     public record SpaceView(String name, LocalDate startDate, String inviteCode, List<MemberView> members, UUID me,
-            LeaveRequests.LeaveRequest leaveRequest) {}
+            LeaveRequests.LeaveRequest leaveRequest, String myUsername) {}
 
     private static final String USERNAME_RULE = "[a-z0-9._-]{3,40}";
 
@@ -101,7 +101,9 @@ public class SpaceService {
         List<MemberView> people = members.findAll().stream()
                 .map(m -> new MemberView(m.id(), m.displayName(), m.birthday()))
                 .toList();
-        return new SpaceView(space.name(), space.startDate(), space.inviteCode(), people, me, leaveRequests.current().orElse(null));
+        // My own sign-in name only; my partner's is never sent to me.
+        String myUsername = members.findById(me).map(Member::username).orElse(null);
+        return new SpaceView(space.name(), space.startDate(), space.inviteCode(), people, me, leaveRequests.current().orElse(null), myUsername);
     }
 
     @Transactional

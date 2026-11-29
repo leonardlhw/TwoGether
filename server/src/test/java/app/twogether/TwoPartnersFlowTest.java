@@ -146,6 +146,10 @@ class TwoPartnersFlowTest {
         intruder.sendText("AUTH not-a-token", true).get(5, TimeUnit.SECONDS);
         assertThat(closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
 
+        // Each of us sees our own username in Settings, and never the other's.
+        assertThat(call("GET", "/api/space", alex, null).body().get("myUsername").asString()).isEqualTo("alex");
+        assertThat(call("GET", "/api/space", sam, null).body().toString()).doesNotContain("\"alex\"");
+
         // Sam can't just leave: Alex has to approve. Sam can call it off, and Alex can say no.
         samInbox.clear();
         Res refused = call("DELETE", "/api/me", sam, null);

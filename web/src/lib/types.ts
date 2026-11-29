@@ -23,6 +23,8 @@ export interface Space {
   me: string
   /** Someone asked to leave and is waiting for the other to approve. */
   leaveRequest?: { by: string; at: string } | null
+  /** The username I sign in with (only ever mine). */
+  myUsername?: string | null
 }
 
 /**

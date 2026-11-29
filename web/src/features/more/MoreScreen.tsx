@@ -27,7 +27,7 @@ export function MoreScreen({ space }: { space: Space }) {
       <NotificationsCard me={space.me} />
       <FloatingPetCard space={space} />
       <SpaceForm space={space} />
-      <ProfileForm displayName={me.displayName} birthday={me.birthday} />
+      <ProfileForm displayName={me.displayName} birthday={me.birthday} username={space.myUsername ?? null} />
       {!partner && space.inviteCode && (
         <section className="card">
           <h2>{t('Invite code')}</h2>
@@ -67,7 +67,7 @@ function SpaceForm({ space }: { space: Space }) {
   )
 }
 
-function ProfileForm(props: { displayName: string; birthday: string | null }) {
+function ProfileForm(props: { displayName: string; birthday: string | null; username: string | null }) {
   const [displayName, setDisplayName] = useState(props.displayName)
   const [birthday, setBirthday] = useState(props.birthday ?? '')
   const [saved, setSaved] = useState(false)
@@ -84,6 +84,15 @@ function ProfileForm(props: { displayName: string; birthday: string | null }) {
   return (
     <form className="card form" onSubmit={save}>
       <h2>{t('Me')}</h2>
+      {props.username && (
+        <div className="field">
+          <span className="field-label">{t('Username')}</span>
+          <p className="username-line">
+            <span>@{props.username}</span>
+          </p>
+          <span className="field-hint">{t('You sign in with this. It can’t be changed.')}</span>
+        </div>
+      )}
       <Field label={t('My name')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} />
       <Field label={t('My birthday')} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} hint={t('Shows up in Coming up for both of us')} />
       {error && <p className="error">{error}</p>}

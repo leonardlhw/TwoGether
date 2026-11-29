@@ -4466,3 +4466,4 @@ img.moment-avatar { object-fit: cover; object-position: center; }
 .due-chip { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 0.75rem; }
 .due-chip.soon { background: var(--accent-soft); color: var(--accent); }
 .due-chip.overdue { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+.username-line { margin: 0; min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--border); font-weight: 700; color: var(--muted); user-select: all; -webkit-user-select: all; }

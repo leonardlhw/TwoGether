@@ -1018,4 +1018,5 @@ export const zh: Record<string, string> = {
   "To-do": "待办",
   "Remove date & time": "移除日期和时间",
   "Overdue": "已过期",
+  "You sign in with this. It can’t be changed.": "用来登录，不能更改。",
 }
