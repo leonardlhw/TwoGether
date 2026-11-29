@@ -3,12 +3,13 @@ import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { formatDate, timeAgo, todayISO } from '../../lib/dates'
+import { timeAgo, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { shrinkImage, usePhotoUrl } from '../../lib/photos'
 import type { Item, Space } from '../../lib/types'
-import { CARE, careFor, petAge, SPECIES, speciesEmoji, type PetCareData, type PetData, type PetPhotoData } from './pets'
+import { PetIdCard } from './PetIdCard'
+import { CARE, careFor, SPECIES, speciesEmoji, type PetCareData, type PetData, type PetPhotoData } from './pets'
 
 export function PetsScreen({ space }: { space: Space }) {
   const pets = useItems<PetData>('pet')
@@ -36,23 +37,13 @@ export function PetsScreen({ space }: { space: Space }) {
       {list.map((pet) => {
         const last = (care.data ?? []).find((c) => c.data.petId === pet.id)
         return (
-          <button key={pet.id} className="card pet-card" onClick={() => setOpenId(pet.id)}>
-            <PetAvatar pet={pet.data} size={64} />
-            <div>
-              <p className="pet-name">{pet.data.name}</p>
-              <p className="muted small">
-                {t(pet.data.species)}
-                {pet.data.birthday && ` · ${ageText(pet.data.birthday)}`}
+          <button key={pet.id} className="pet-id-button" onClick={() => setOpenId(pet.id)} aria-label={pet.data.name}>
+            <PetIdCard pet={pet} space={space} compact />
+            {last && (
+              <p className="pet-last small">
+                {careFor(last.data.type).emoji} {t(careFor(last.data.type).label)} · {timeAgo(last.createdAt)} · {who(space, last.owner)}
               </p>
-              {last && (
-                <p className="small">
-                  {careFor(last.data.type).emoji} {t(careFor(last.data.type).label)} · {timeAgo(last.createdAt)} · {who(space, last.owner)}
-                </p>
-              )}
-            </div>
-            <span className="chevron" aria-hidden>
-              ›
-            </span>
+            )}
           </button>
         )
       })}
@@ -77,22 +68,7 @@ function who(space: Space, id: string) {
   return id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? '?')
 }
 
-function ageText(birthday: string) {
-  const { years, months } = petAge(birthday, todayISO())
-  if (years === 0) return t('{n} months old', { n: months })
-  return months ? t('{y} y {m} m old', { y: years, m: months }) : t('{y} years old', { y: years })
-}
 
-function PetAvatar({ pet, size }: { pet: PetData; size: number }) {
-  const url = usePhotoUrl(pet.photoId)
-  return url ? (
-    <img className="pet-avatar" src={url} width={size} height={size} alt={pet.name} />
-  ) : (
-    <span className="pet-avatar emoji" style={{ width: size, height: size, fontSize: size * 0.55 }} aria-hidden>
-      {speciesEmoji(pet.species)}
-    </span>
-  )
-}
 
 /** Picks a photo from the phone (camera or library), shrinks it, uploads it, and returns its id. */
 function usePhotoPicker(onPicked: (photoId: string) => void) {
@@ -211,17 +187,10 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
         ‹ {t('All pets')}
       </button>
 
-      <section className="card pet-hero">
-        <PetAvatar pet={pet.data} size={120} />
-        <h2>{pet.data.name}</h2>
-        <p className="muted small">
-          {speciesEmoji(pet.data.species)} {t(pet.data.species)}
-          {pet.data.birthday && ` · ${ageText(pet.data.birthday)} · ${t('born {date}', { date: formatDate(pet.data.birthday) })}`}
-        </p>
-        <button className="button small" onClick={() => setEditing(true)}>
-          {t('Edit')}
-        </button>
-      </section>
+      <PetIdCard pet={pet} space={space} />
+      <button className="button small edit-pet" onClick={() => setEditing(true)}>
+        ✏️ {t('Edit')}
+      </button>
 
       <section className="card">
         <h2>{t('Just did')}</h2>

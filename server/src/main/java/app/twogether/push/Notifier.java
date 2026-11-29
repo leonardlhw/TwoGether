@@ -1,6 +1,8 @@
 package app.twogether.push;
 
 import app.twogether.items.Item;
+import app.twogether.items.Letters;
+import java.util.stream.Stream;
 import app.twogether.space.Member;
 import app.twogether.space.MemberRepository;
 import java.util.UUID;
@@ -57,9 +59,34 @@ public class Notifier {
                         .filter(id -> id.toString().equals(to) && !id.equals(from.id()))
                         .forEach((UUID id) -> push.notify(id, new PushService.Message(name, text, name, text, "nudge")));
             }
+            case "chat" -> {
+                String text = data.path("text").asString("");
+                String body = text.isBlank() ? "📷 Photo" : text;
+                String bodyZh = text.isBlank() ? "📷 照片" : text;
+                partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat")));
+            }
+            case "letter" -> {
+                String openOn = data.path("openOn").asString("");
+                boolean sealed = Letters.isSealedPublic(data.path("openAt").asString(""));
+                var message = new PushService.Message(
+                        "💌 " + name + " wrote you a letter",
+                        sealed ? "It opens on " + openOn : "Open it now",
+                        "💌 " + name + " 给你写了一封信",
+                        sealed ? openOn + " 才能打开" : "现在就可以打开",
+                        "letter");
+                partners(from).forEach(id -> push.notify(id, message));
+            }
             default -> {
                 // other kinds do not notify (yet)
             }
         }
+    }
+
+    private Stream<UUID> partners(Member from) {
+        return members.findAll().stream().map(Member::id).filter(id -> !id.equals(from.id()));
+    }
+
+    private static String shorten(String text) {
+        return text.length() > 140 ? text.substring(0, 139) + "…" : text;
     }
 }

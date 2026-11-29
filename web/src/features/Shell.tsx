@@ -1,33 +1,44 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { FoodIcon, HeartIcon, MoneyIcon, MoreIcon, PawIcon, PlanIcon } from '../components/Icons'
-import { useLiveStatus } from '../lib/hooks'
+import { ChatIcon, FoodIcon, GearIcon, HeartIcon, MoneyIcon, PawIcon, PlanIcon } from '../components/Icons'
+import { useItems, useLiveStatus } from '../lib/hooks'
+import { t } from '../lib/i18n'
 import type { Space } from '../lib/types'
+import { ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
 import { FoodScreen } from './food/FoodScreen'
+import { LettersScreen } from './letters/LettersScreen'
+import { MemoriesScreen } from './memories/MemoriesScreen'
 import { MoneyScreen } from './money/MoneyScreen'
+import { MoreScreen } from './more/MoreScreen'
 import { PetsScreen } from './pets/PetsScreen'
 import { PlanScreen } from './plan/PlanScreen'
-import { MoreScreen } from './more/MoreScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
-import { t } from '../lib/i18n'
 
-export type Tab = 'us' | 'plan' | 'money' | 'food' | 'pets' | 'more'
+/** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
+  { id: 'chat', label: () => t('Chat'), icon: <ChatIcon /> },
   { id: 'plan', label: () => t('Plan'), icon: <PlanIcon /> },
   { id: 'money', label: () => t('Money'), icon: <MoneyIcon /> },
   { id: 'food', label: () => t('Food'), icon: <FoodIcon /> },
   { id: 'pets', label: () => t('Pets'), icon: <PawIcon /> },
-  { id: 'more', label: () => t('More'), icon: <MoreIcon /> },
 ]
 
+const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
+  more: () => t('Settings'),
+  memories: () => t('Memories'),
+  letters: () => t('Letters'),
+}
+
 const TAB_KEY = 'twogether.tab'
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters']
 
 function savedTab(): Tab {
   try {
     const saved = localStorage.getItem(TAB_KEY)
-    if (TABS.some((tab) => tab.id === saved)) return saved as Tab
+    if (ALL.includes(saved as Tab)) return saved as Tab
   } catch {
     // storage unavailable: start on Us
   }
@@ -37,6 +48,9 @@ function savedTab(): Tab {
 export function Shell({ space }: { space: Space }) {
   const [tab, setTab] = useState<Tab>(savedTab)
   const live = useLiveStatus()
+  const chat = useItems<ChatData>('chat', 100)
+  const unread = tab === 'chat' ? 0 : unreadCount(chat.data, space.me)
+  const isPage = tab in PAGE_TITLES
 
   useEffect(() => {
     window.scrollTo(0, 0) // each tab opens at its top
@@ -48,24 +62,37 @@ export function Shell({ space }: { space: Space }) {
   }, [tab])
 
   const names = space.members.map((m) => m.displayName).join(' & ')
-  const title = tab === 'us' ? names : TABS.find((x) => x.id === tab)!.label()
+  const title = tab === 'us' ? names : (PAGE_TITLES[tab]?.() ?? TABS.find((x) => x.id === tab)!.label())
 
   return (
-    <div className="app">
+    <div className={tab === 'chat' ? 'app chat-mode' : 'app'}>
       <header className="topbar">
+        {isPage && (
+          <button className="icon-button back" onClick={() => setTab('us')} aria-label={t('Back')}>
+            ‹
+          </button>
+        )}
         <h1>{title}</h1>
         <span className={`live live-${live}`} title={t('Live updates from your partner')}>
           {live === 'live' ? t('Live') : live === 'connecting' ? t('Connecting') : t('Offline')}
         </span>
+        {tab !== 'more' && (
+          <button className="icon-button gear" onClick={() => setTab('more')} aria-label={t('Settings')}>
+            <GearIcon />
+          </button>
+        )}
       </header>
 
       <main className="content">
         {tab === 'us' && <UsScreen space={space} goTo={setTab} />}
+        {tab === 'chat' && <ChatScreen space={space} messages={chat.data} onSent={chat.reload} />}
         {tab === 'plan' && <PlanScreen space={space} />}
         {tab === 'money' && <MoneyScreen space={space} />}
         {tab === 'food' && <FoodScreen />}
         {tab === 'pets' && <PetsScreen space={space} />}
         {tab === 'more' && <MoreScreen space={space} />}
+        {tab === 'memories' && <MemoriesScreen />}
+        {tab === 'letters' && <LettersScreen space={space} />}
       </main>
 
       <MoodBurst space={space} />
@@ -73,7 +100,10 @@ export function Shell({ space }: { space: Space }) {
       <nav className="tabbar" aria-label={t('Sections')}>
         {TABS.map((x) => (
           <button key={x.id} aria-current={tab === x.id ? 'page' : undefined} onClick={() => setTab(x.id)}>
-            {x.icon}
+            <span className="tab-icon">
+              {x.icon}
+              {x.id === 'chat' && unread > 0 && <span className="badge">{unread > 9 ? '9+' : unread}</span>}
+            </span>
             <span>{x.label()}</span>
           </button>
         ))}

@@ -3,6 +3,8 @@ package app.twogether.space;
 import app.twogether.common.Times;
 import app.twogether.items.Item;
 import app.twogether.items.ItemRepository;
+import app.twogether.items.Letters;
+import tools.jackson.databind.json.JsonMapper;
 import app.twogether.live.LiveHub;
 import app.twogether.space.SpaceService.SpaceView;
 import jakarta.validation.Valid;
@@ -37,11 +39,13 @@ public class SpaceController {
     private final SpaceService space;
     private final ItemRepository items;
     private final LiveHub hub;
+    private final JsonMapper json;
 
-    public SpaceController(SpaceService space, ItemRepository items, LiveHub hub) {
+    public SpaceController(SpaceService space, ItemRepository items, LiveHub hub, JsonMapper json) {
         this.space = space;
         this.items = items;
         this.hub = hub;
+        this.json = json;
     }
 
     @GetMapping("/space")
@@ -77,7 +81,7 @@ public class SpaceController {
     /** Everything I can see, as one JSON file to keep as a backup. */
     @GetMapping("/export")
     public ResponseEntity<Export> export(@AuthenticationPrincipal UUID me) {
-        Export export = new Export(Times.now(), space.view(me), items.allVisible(me));
+        Export export = new Export(Times.now(), space.view(me), Letters.sealForReader(items.allVisible(me), me, json));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"twogether-export.json\"")
                 .body(export);

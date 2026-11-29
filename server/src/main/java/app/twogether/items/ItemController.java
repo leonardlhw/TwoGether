@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Create, read, update and delete items. Private items are only ever visible to their owner. */
 @RestController
@@ -40,11 +41,13 @@ public class ItemController {
     private final ItemRepository items;
     private final LiveHub hub;
     private final Notifier notifier;
+    private final JsonMapper json;
 
-    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier) {
+    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json) {
         this.items = items;
         this.hub = hub;
         this.notifier = notifier;
+        this.json = json;
     }
 
     /** ?kind=mood for all, oldest first; add &latest=20 for the newest 20, newest first. */
@@ -53,12 +56,12 @@ public class ItemController {
             @AuthenticationPrincipal UUID me) {
         checkKind(kind);
         if (latest == null) {
-            return items.listVisible(kind, me);
+            return Letters.sealForReader(items.listVisible(kind, me), me, json);
         }
         if (latest < 1 || latest > MAX_LATEST) {
             throw ApiException.badRequest("latest must be between 1 and " + MAX_LATEST);
         }
-        return items.latestVisible(kind, me, latest);
+        return Letters.sealForReader(items.latestVisible(kind, me, latest), me, json);
     }
 
     @PostMapping
@@ -77,6 +80,9 @@ public class ItemController {
     @PutMapping("/{id}")
     public Item update(@PathVariable UUID id, @RequestBody UpdateRequest r, @AuthenticationPrincipal UUID me) {
         Item old = visibleItem(id, me);
+        if (Letters.KIND.equals(old.kind()) && !old.ownerId().equals(me)) {
+            throw ApiException.forbidden("Only the person who wrote this letter can change it.");
+        }
         String visibility = visibility(r.visibility(), old.visibility());
         if (!visibility.equals(old.visibility()) && !old.ownerId().equals(me)) {
             throw ApiException.forbidden("Only the person who added this can change who sees it.");

@@ -8,6 +8,8 @@ import type { CountdownData, Item, Member, MoodData, MoodLevel, NudgeData, Space
 import { upcomingDates } from '../../lib/upcoming'
 import type { MealData } from '../food/FoodScreen'
 import type { PetData } from '../pets/pets'
+import { unopenedLetters, type LetterData } from '../letters/LettersScreen'
+import { MemoryCard, onThisDay, yearsAgo, type MemoryData } from '../memories/MemoriesScreen'
 import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { latestMood, moodFor, MOODS, quickReplies } from './moods'
@@ -26,6 +28,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
     <>
       <TogetherCard space={space} today={today} goTo={goTo} />
       {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
+      <Shortcuts space={space} today={today} goTo={goTo} />
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
 
       <section className="card tonight-card">
@@ -383,5 +386,42 @@ function MoodHistory({ space, moods }: { space: Space; moods: Item<MoodData>[] |
         </button>
       )}
     </section>
+  )
+}
+
+function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: (tab: Tab) => void }) {
+  const memories = useItems<MemoryData>('memory')
+  const letters = useItems<LetterData>('letter')
+  const unopened = unopenedLetters(letters.data, space.me)
+  const past = onThisDay(memories.data ?? [], today)
+
+  return (
+    <>
+      {past.map((m) => (
+        <MemoryCard
+          key={m.id}
+          memory={m}
+          onOpen={() => goTo('memories')}
+          badge={yearsAgo(m.data.date, today) === 1 ? t('On this day · 1 year ago') : t('On this day · {n} years ago', { n: yearsAgo(m.data.date, today) })}
+        />
+      ))}
+      <div className="shortcuts">
+        <button className="card shortcut" onClick={() => goTo('memories')}>
+          <span className="shortcut-emoji" aria-hidden>
+            📸
+          </span>
+          <span className="shortcut-label">{t('Memories')}</span>
+          <span className="muted small">{t('{n} saved', { n: memories.data?.length ?? 0 })}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('letters')}>
+          <span className="shortcut-emoji" aria-hidden>
+            💌
+          </span>
+          <span className="shortcut-label">{t('Letters')}</span>
+          <span className={unopened ? 'small accent' : 'muted small'}>{unopened ? t('{n} for you', { n: unopened }) : t('Write one')}</span>
+          {unopened > 0 && <span className="badge corner">{unopened}</span>}
+        </button>
+      </div>
+    </>
   )
 }

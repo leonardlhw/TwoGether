@@ -62,3 +62,23 @@ describe('pets', () => {
     expect(petAge('2026-10-30', '2026-11-28')).toEqual({ years: 0, months: 0 })
   })
 })
+
+import { onThisDay, yearsAgo } from '../features/memories/MemoriesScreen'
+import { petIdNumber } from '../features/pets/PetIdCard'
+
+describe('memories and pet ID', () => {
+  const memory = (id: string, date: string) => ({
+    id, kind: 'memory', owner: 'a', visibility: 'shared' as const, createdAt: '', updatedAt: '',
+    data: { title: id, date, place: '', note: '', photoIds: [] },
+  })
+
+  it('finds memories from earlier years on the same day', () => {
+    const list = [memory('first date', '2023-11-29'), memory('today', '2026-11-29'), memory('other', '2024-11-28')]
+    expect(onThisDay(list, '2026-11-29').map((m) => m.id)).toEqual(['first date'])
+    expect(yearsAgo('2023-11-29', '2026-11-29')).toBe(3)
+  })
+
+  it('makes a stable pet ID number', () => {
+    expect(petIdNumber('3f2a91c0-1234-4abc-8def-000000000000')).toBe('TG-3F2A-91C0')
+  })
+})
