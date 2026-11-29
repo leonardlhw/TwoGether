@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { celebrate } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -102,7 +103,10 @@ function SpinCard({ places, meals, onEaten }: { places: Item<PlaceData>[]; meals
             pick={pick}
             onDone={() => {
               setSpinning(false)
-              if (pick) setWinner(candidates[pick.index] ?? null)
+              if (pick) {
+                setWinner(candidates[pick.index] ?? null)
+                celebrate(['🍽️', '😋', '✨', '🎉'], null, 24)
+              }
             }}
           />
           {winner ? (

@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { haptic, reducedMotion } from '../lib/motion'
 import { ChatIcon, FoodIcon, GearIcon, HeartIcon, MoneyIcon, PawIcon, PlanIcon } from '../components/Icons'
 import { useItems, useLiveStatus } from '../lib/hooks'
 import { useSyncTimeZone } from '../lib/prefs'
+import { PullToRefresh } from '../components/PullToRefresh'
 import { t } from '../lib/i18n'
 import type { Space } from '../lib/types'
 import { ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
@@ -57,12 +60,33 @@ function savedTab(): Tab {
 }
 
 export function Shell({ space }: { space: Space }) {
-  const [tab, setTab] = useState<Tab>(savedTab)
+  const [tab, setTabNow] = useState<Tab>(savedTab)
+
+  /** Switch screens with a slide: forwards to tabs on the right and to pages, backwards otherwise. */
+  function setTab(next: Tab) {
+    if (next === tab) return
+    haptic(8)
+    const forward = ALL.indexOf(next) > ALL.indexOf(tab)
+    document.documentElement.dataset.nav = forward ? 'forward' : 'back'
+    const doc = document as Document & { startViewTransition?: (update: () => void) => unknown }
+    if (doc.startViewTransition && !reducedMotion()) {
+      doc.startViewTransition(() => flushSync(() => setTabNow(next)))
+    } else {
+      setTabNow(next)
+    }
+  }
   const live = useLiveStatus()
   useSyncTimeZone(space.me)
   const chat = useItems<ChatData>('chat', 100)
   const unread = tab === 'chat' ? 0 : unreadCount(chat.data, space.me)
   const chatStatus = useItems<ChatStatusData>('chat_status')
+
+  // The home screen icon shows how many chats are waiting (cleared once I've read them).
+  useEffect(() => {
+    const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
+    if (!chat.data) return
+    ;(unread > 0 ? nav.setAppBadge?.(unread) : nav.clearAppBadge?.())?.catch(() => {})
+  }, [unread, chat.data])
 
   // My phone has the partner's messages: tell them (✓✓ delivered), even before I open the chat.
   const latestFromPartner = chat.data?.find((m) => m.owner !== space.me)
@@ -109,6 +133,7 @@ export function Shell({ space }: { space: Space }) {
         )}
       </header>
 
+      <PullToRefresh />
       <main className="content">
         {tab === 'us' && <UsScreen space={space} goTo={setTab} />}
         {tab === 'chat' && <ChatScreen space={space} messages={chat.data} onSent={chat.reload} />}
@@ -129,6 +154,11 @@ export function Shell({ space }: { space: Space }) {
       <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>
+        <span
+          className="tab-indicator"
+          aria-hidden
+          style={{ ['--i' as string]: Math.max(0, TABS.findIndex((x) => x.id === tab)), opacity: TABS.some((x) => x.id === tab) ? 1 : 0 }}
+        />
         {TABS.map((x) => (
           <button key={x.id} aria-current={tab === x.id ? 'page' : undefined} onClick={() => setTab(x.id)}>
             <span className="tab-icon">

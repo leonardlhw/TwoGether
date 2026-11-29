@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CountUp } from '../../lib/motion'
 import { formatDate } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
@@ -123,7 +124,9 @@ function Recap({ space, week, onClose }: { space: Space; week: NonNullable<Retur
       </table>
       <p className="recap-total">
         <span>💸 {t('We spent together')}</span>
-        <strong>{formatMoney(r.spent, currency)}</strong>
+        <strong>
+          <CountUp value={r.spent} format={(n) => formatMoney(Math.round(n), currency)} />
+        </strong>
       </p>
       <p className="muted small">
         {r.messages > 0 ? t('{n} messages between us this week 💕', { n: r.messages }) : t('A quiet week. Say hi! 👋')}

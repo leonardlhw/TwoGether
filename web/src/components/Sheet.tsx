@@ -1,13 +1,29 @@
-import { useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../lib/i18n'
+import { reducedMotion } from '../lib/motion'
+
+const CLOSE_MS = 220
+/** Drag the top of the sheet down this far (or flick it) to close it. */
+const DRAG_TO_CLOSE = 90
 
 /**
- * A bottom sheet, like iOS: slides up over a dimmed screen. Tap outside, press Escape,
- * or use the close button to dismiss it. The page behind it does not scroll.
+ * A bottom sheet, like iOS: slides up over a dimmed screen. Drag it down by the top, tap
+ * outside, press Escape, or use the close button to dismiss it. The page behind it does not scroll.
  */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const [closing, setClosing] = useState(false)
+  const [drag, setDrag] = useState(0)
+  const start = useRef<{ y: number; at: number } | null>(null)
+
+  // Slide away first, then really close.
+  const close = useCallback(() => {
+    if (reducedMotion()) return onClose()
+    setClosing(true)
+    setTimeout(onClose, CLOSE_MS)
+  }, [onClose])
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     document.addEventListener('keydown', onKey)
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -15,17 +31,48 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = overflow
     }
-  }, [onClose])
+  }, [close])
+
+  function down(e: React.PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest('button')) return
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // keeps working without capture
+    }
+    start.current = { y: e.clientY, at: performance.now() }
+  }
+  function move(e: React.PointerEvent<HTMLDivElement>) {
+    if (start.current) setDrag(Math.max(0, e.clientY - start.current.y))
+  }
+  function up(e: React.PointerEvent<HTMLDivElement>) {
+    const s = start.current
+    start.current = null
+    if (!s) return
+    const dy = e.clientY - s.y
+    const flick = dy > 30 && dy / (performance.now() - s.at) > 0.6
+    if (dy > DRAG_TO_CLOSE || flick) close()
+    else setDrag(0)
+  }
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" aria-hidden />
-        <div className="sheet-head">
-          <h2>{title}</h2>
-          <button className="icon-button" onClick={onClose} aria-label={t('Close sheet')}>
-            ×
-          </button>
+    <div className={closing ? 'sheet-backdrop closing' : 'sheet-backdrop'} onClick={close} style={drag ? { opacity: Math.max(0.35, 1 - drag / 400) } : undefined}>
+      <div
+        className={[closing ? 'sheet closing' : 'sheet', drag ? 'dragging' : ''].filter(Boolean).join(' ')}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        style={drag && !closing ? { transform: `translateY(${drag}px)` } : undefined}
+      >
+        <div className="sheet-drag" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="sheet-grip" aria-hidden />
+          <div className="sheet-head">
+            <h2>{title}</h2>
+            <button className="icon-button" onClick={close} aria-label={t('Close sheet')}>
+              ×
+            </button>
+          </div>
         </div>
         {children}
       </div>

@@ -155,3 +155,8 @@ export function onLiveStatus(listener: (status: LiveStatus) => void): () => void
   statusListeners.add(listener)
   return () => statusListeners.delete(listener)
 }
+
+/** Every screen reloads its data now (pull to refresh). */
+export function refreshAll(): void {
+  emit('*')
+}

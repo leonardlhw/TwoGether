@@ -1085,7 +1085,7 @@ button:not(:disabled):active {
   background: var(--surface);
   border-radius: 22px 22px 0 0;
   padding: 8px 16px calc(env(safe-area-inset-bottom) + 20px);
-  animation: slide-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation: slide-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
 }
 
 .sheet-grip {
@@ -3927,3 +3927,131 @@ button:not(:disabled):active {
 .occasion > span { font-size: 2rem; }
 .occasion p { margin: 0; }
 .wish-body a { color: var(--accent); text-decoration: none; font-weight: 600; }
+
+/* ───────────── Motion ───────────── */
+
+/* Effects layer: confetti and floating text (never blocks taps). */
+.fx-layer { position: fixed; inset: 0; z-index: 900; pointer-events: none; overflow: hidden; }
+.fx-confetti {
+  position: absolute; left: var(--x); top: var(--y); font-size: var(--s); line-height: 1;
+  animation: fx-confetti 1.35s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  opacity: 0;
+}
+@keyframes fx-confetti {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  35% { transform: translate(calc(-50% + var(--dx) * 0.7), calc(-50% + var(--up))) rotate(calc(var(--r) * 0.4)) scale(1.1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--up) + 240px)) rotate(var(--r)) scale(0.9); opacity: 0; }
+}
+.fx-float {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
+  font-weight: 800; color: var(--accent); text-shadow: 0 1px 0 var(--surface);
+  animation: fx-float 1s ease-out backwards; opacity: 0;
+}
+@keyframes fx-float {
+  0% { transform: translate(-50%, -30%) scale(0.8); opacity: 0; }
+  20% { transform: translate(-50%, -80%) scale(1.1); opacity: 1; }
+  100% { transform: translate(-50%, -260%) scale(1); opacity: 0; }
+}
+
+/* Screen changes slide sideways; the header, tab bar and pets stay where they are. */
+.topbar { view-transition-name: topbar; }
+.tabbar { view-transition-name: tabbar; }
+::view-transition-group(tabbar) { animation: none; }
+::view-transition-old(root) { animation: vt-out-left 0.2s ease-in both; }
+::view-transition-new(root) { animation: vt-in-right 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+html[data-nav='back']::view-transition-old(root) { animation-name: vt-out-right; }
+html[data-nav='back']::view-transition-new(root) { animation-name: vt-in-left; }
+@keyframes vt-out-left { to { opacity: 0; transform: translateX(-28px); } }
+@keyframes vt-out-right { to { opacity: 0; transform: translateX(28px); } }
+@keyframes vt-in-right { from { opacity: 0; transform: translateX(40px); } }
+@keyframes vt-in-left { from { opacity: 0; transform: translateX(-40px); } }
+
+/* Tab bar: a soft pill slides to the tab you pick, and its icon gives a little hop. */
+.tab-indicator {
+  position: absolute; top: 6px; left: 8px; height: calc(100% - 12px - env(safe-area-inset-bottom));
+  width: calc((100% - 16px) / 6); border-radius: 16px; background: var(--accent-soft);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1), opacity 0.2s ease;
+  pointer-events: none;
+}
+.tabbar button { position: relative; z-index: 1; }
+.tabbar button[aria-current='page'] .tab-icon { animation: tab-hop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes tab-hop { 0% { transform: scale(1); } 35% { transform: translateY(-4px) scale(1.18); } 100% { transform: none; } }
+
+/* Toggles: the white thumb slides between options. */
+.segmented.has-thumb { position: relative; }
+.segmented.has-thumb button { position: relative; z-index: 1; transition: color 0.2s ease; }
+.segmented.has-thumb button[aria-checked='true'] { background: none; box-shadow: none; }
+.segmented-thumb {
+  position: absolute; top: 4px; bottom: 4px; left: 4px;
+  width: calc((100% - 8px - (var(--n) - 1) * 2px) / var(--n));
+  border-radius: 10px; background: var(--surface); box-shadow: var(--shadow);
+  transform: translateX(calc(var(--i) * (100% + 2px)));
+  transition: transform 0.38s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+/* Press feedback: things you can tap give a little squish. */
+.button, .chip, .icon-button, .shortcut, .checkin-button, .water-button, .care-button, .swatch-button,
+.shop-item, .wp-option, .doodle-size, .pet-card, .wish-mine, .row-button {
+  transition: transform 0.18s cubic-bezier(0.3, 1.5, 0.6, 1), background-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+:is(.button, .chip, .icon-button, .shortcut, .checkin-button, .water-button, .care-button, .swatch-button,
+  .shop-item, .wp-option, .doodle-size, .pet-card, .wish-mine, .row-button):not(:disabled):active {
+  transform: scale(0.95);
+}
+.shortcut:not(:disabled):active .shortcut-emoji { animation: wiggle 0.4s ease; }
+@keyframes wiggle { 25% { transform: rotate(-12deg) scale(1.15); } 60% { transform: rotate(10deg) scale(1.1); } }
+.shortcut-emoji { display: inline-block; }
+
+/* Cards arrive one after another. */
+.content > *:nth-child(2), .stack > *:nth-child(2) { animation-delay: 40ms; }
+.content > *:nth-child(3), .stack > *:nth-child(3) { animation-delay: 80ms; }
+.content > *:nth-child(4), .stack > *:nth-child(4) { animation-delay: 120ms; }
+.content > *:nth-child(5), .stack > *:nth-child(5) { animation-delay: 160ms; }
+.content > *:nth-child(6), .stack > *:nth-child(6) { animation-delay: 200ms; }
+.content > *:nth-child(n + 7), .stack > *:nth-child(n + 7) { animation-delay: 240ms; }
+.stack > :not(.sheet-backdrop) { animation: rise 0.3s ease backwards; }
+.content > .stack { animation: none; }
+
+/* Bars and rings fill up when they appear. */
+.bar > span, .progress > span { animation: bar-grow 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; animation-delay: 150ms; }
+@keyframes bar-grow { from { width: 0; } }
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+.water-ring { transition: --p 0.7s cubic-bezier(0.2, 0.8, 0.3, 1); animation: ring-fill 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; animation-delay: 150ms; }
+@keyframes ring-fill { from { --p: 0; } }
+.jar-fill { transition: height 0.6s cubic-bezier(0.3, 1.3, 0.5, 1); }
+
+/* Ticks pop, reactions pop, badges bounce in. */
+.shop-item.done .shop-box { animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.reactions { animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.badge { animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+/* The "days together" heart beats. */
+.heartbeat { display: inline-block; animation: heartbeat 1.6s ease-in-out infinite; }
+@keyframes heartbeat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1.05); } 45% { transform: scale(1.18); } }
+
+/* Sheets: drag down by the top to close; they slide away instead of vanishing. */
+.sheet-drag { touch-action: none; cursor: grab; margin: -8px -16px 0; padding: 8px 16px 0; }
+.sheet { transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.sheet.dragging { transition: none; }
+.sheet.closing { animation: slide-down 0.22s cubic-bezier(0.4, 0, 1, 1) forwards; }
+.sheet-backdrop.closing { animation: fade-out 0.22s ease forwards; }
+@keyframes slide-down { to { transform: translateY(100%); } }
+
+/* Pull to refresh: a ball drops out from under the header and spins while reloading. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ptr {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 20px); z-index: 4; pointer-events: none;
+  transform: translate(-50%, var(--pull)); opacity: 0;
+}
+.ptr.on { opacity: 1; }
+.ptr.settle { transition: transform 0.3s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.3s ease; }
+.ptr-ball {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--accent); box-shadow: var(--shadow); border: 1px solid var(--border);
+  font-size: 1.2rem; font-weight: 800; transform: rotate(var(--turn)); transition: color 0.2s ease;
+}
+.ptr.spinning .ptr-ball {
+  border: 3px solid var(--accent-soft); border-top-color: var(--accent); animation: ptr-spin 0.7s linear infinite;
+}
+@keyframes ptr-spin { to { transform: rotate(360deg); } }

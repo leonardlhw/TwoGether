@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { celebrate } from '../../lib/motion'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { timeAgo } from '../../lib/dates'
@@ -38,7 +39,7 @@ export function CheckInCard({ space }: { space: Space }) {
   const theirs = partner ? recent(partner.id) : null
   const mine = recent(space.me)
 
-  async function send(type: CheckInData['type']) {
+  async function send(type: CheckInData['type'], el?: Element) {
     let data: CheckInData = { type }
     if (type === 'location') {
       const pos = await where().catch((e: Error) => {
@@ -50,6 +51,7 @@ export function CheckInCard({ space }: { space: Space }) {
     }
     if (await run(() => api.addItem('checkin', data))) {
       setSent(type)
+      celebrate([TYPES.find((x) => x.type === type)!.emoji, '💕'], el, 10)
       setTimeout(() => setSent(null), 2000)
       checkins.reload()
     }
@@ -62,7 +64,7 @@ export function CheckInCard({ space }: { space: Space }) {
       {mine && <CheckInLine c={mine} name="" mine />}
       <div className="checkin-buttons">
         {TYPES.map((x) => (
-          <button key={x.type} className={sent === x.type ? 'checkin-button done' : 'checkin-button'} onClick={() => send(x.type)} disabled={busy}>
+          <button key={x.type} className={sent === x.type ? 'checkin-button done' : 'checkin-button'} onClick={(e) => send(x.type, e.currentTarget)} disabled={busy}>
             <span aria-hidden>{sent === x.type ? '✅' : x.emoji}</span>
             {t(x.label)}
           </button>

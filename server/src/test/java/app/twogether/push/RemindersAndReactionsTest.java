@@ -75,6 +75,12 @@ class RemindersAndReactionsTest {
             assertThat(reaction.get("title").asString()).isEqualTo("Alex reacted ❤️");
             assertThat(reaction.get("body").asString()).isEqualTo("to “Dinner at 7?”");
 
+            // A chat from Alex carries Sam's unread count for the app icon badge.
+            call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"text\":\"On my way\"}}");
+            JsonNode chat = next(inbox, phone, auth);
+            assertThat(chat.get("title").asString()).isEqualTo("Alex");
+            assertThat(chat.get("badge").asInt()).isEqualTo(1);
+
             // Alex is home safe.
             call("POST", "/api/items", alex, "{\"kind\":\"checkin\",\"data\":{\"type\":\"home\"}}");
             assertThat(next(inbox, phone, auth).get("title").asString()).isEqualTo("🏠 Alex is home safe");

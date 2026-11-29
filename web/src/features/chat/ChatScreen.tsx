@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { celebrate } from '../../lib/motion'
 import { usePhotoPicker } from '../../components/PhotoPicker'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { Sheet } from '../../components/Sheet'
@@ -380,6 +381,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
                 className={acting.data.reactions?.[space.me] === e ? 'on' : undefined}
                 aria-pressed={acting.data.reactions?.[space.me] === e}
                 onClick={() => {
+                  if (acting.data.reactions?.[space.me] !== e) celebrate([e], null, 10)
                   react(acting, e)
                   setActing(null)
                 }}

@@ -34,7 +34,12 @@ public class PushService {
     public record Subscription(String endpoint, UUID memberId, String p256dh, String auth, String lang, String origin) {}
 
     /** What to show, in English and Chinese; the phone's chosen language picks one. */
-    public record Message(String titleEn, String bodyEn, String titleZh, String bodyZh, String tag) {}
+    /** `badge`: the number to show on the app icon (unread chats), or null to leave it alone. */
+    public record Message(String titleEn, String bodyEn, String titleZh, String bodyZh, String tag, Integer badge) {
+        public Message(String titleEn, String bodyEn, String titleZh, String bodyZh, String tag) {
+            this(titleEn, bodyEn, titleZh, bodyZh, tag, null);
+        }
+    }
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
@@ -90,12 +95,15 @@ public class PushService {
     void send(Subscription s, Message m) {
         try {
             boolean zh = "zh".equals(s.lang());
-            byte[] payload = json.writeValueAsString(Map.of(
-                            "title", zh ? m.titleZh() : m.titleEn(),
-                            "body", zh ? m.bodyZh() : m.bodyEn(),
-                            "tag", m.tag(),
-                            "url", "/"))
-                    .getBytes(StandardCharsets.UTF_8);
+            Map<String, Object> fields = new java.util.LinkedHashMap<>();
+            fields.put("title", zh ? m.titleZh() : m.titleEn());
+            fields.put("body", zh ? m.bodyZh() : m.bodyEn());
+            fields.put("tag", m.tag());
+            fields.put("url", "/");
+            if (m.badge() != null) {
+                fields.put("badge", m.badge());
+            }
+            byte[] payload = json.writeValueAsString(fields).getBytes(StandardCharsets.UTF_8);
             byte[] body = WebPushCrypto.encrypt(payload, WebPushCrypto.fromBase64Url(s.p256dh()), WebPushCrypto.fromBase64Url(s.auth()));
             URI endpoint = URI.create(s.endpoint());
             String audience = endpoint.getScheme() + "://" + endpoint.getRawAuthority();

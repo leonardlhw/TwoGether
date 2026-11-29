@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { celebrate } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -94,8 +95,9 @@ function TheirWishes({ space, name }: { space: Space; name: string }) {
   const theirs = (wishes.data ?? []).filter((w) => w.owner !== space.me).reverse()
   const claimOf = (id: string) => claims.data?.find((c) => c.owner === space.me && c.data.wishId === id) ?? null
 
-  const toggle = (w: Item<WishData>) => {
+  const toggle = (w: Item<WishData>, el?: Element) => {
     const c = claimOf(w.id)
+    if (!c) celebrate(['🎁', '💝', '✨'], el, 14)
     run(() => (c ? api.removeItem(c.id) : api.addItem<WishClaimData>('wish_claim', { wishId: w.id }, 'private'))).then(claims.reload)
   }
 
@@ -114,7 +116,7 @@ function TheirWishes({ space, name }: { space: Space; name: string }) {
         return (
           <section key={w.id} className={claimed ? 'card wish claimed' : 'card wish'}>
             <WishBody w={w.data} currency={currency} />
-            <button className={claimed ? 'button small' : 'button primary small'} onClick={() => toggle(w)} disabled={busy}>
+            <button className={claimed ? 'button small' : 'button primary small'} onClick={(e) => toggle(w, e.currentTarget)} disabled={busy}>
               {claimed ? `✓ ${t("You're getting this")} · ${t('Undo')}` : `🎁 ${t("I'll get this")}`}
             </button>
           </section>

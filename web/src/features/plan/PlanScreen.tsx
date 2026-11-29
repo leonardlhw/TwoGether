@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { celebrate } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { useSubmit } from '../../components/useSubmit'
@@ -72,8 +73,11 @@ function Todos({ space }: { space: Space }) {
     }
   }
 
-  async function toggle(todo: Item<TodoData>) {
-    if (await run(() => api.updateItem(todo.id, { ...todo.data, done: !todo.data.done }))) todos.reload()
+  async function toggle(todo: Item<TodoData>, el?: Element | null) {
+    if (await run(() => api.updateItem(todo.id, { ...todo.data, done: !todo.data.done }))) {
+      if (!todo.data.done) celebrate(['✅', '✨', '🎉'], el, 10)
+      todos.reload()
+    }
   }
 
   async function remove(todo: Item<TodoData>) {
@@ -96,7 +100,7 @@ function Todos({ space }: { space: Space }) {
           {list.map((todo) => (
             <li key={todo.id} className={todo.data.done ? 'done' : ''}>
               <label className="check grow">
-                <input type="checkbox" checked={todo.data.done} onChange={() => toggle(todo)} />
+                <input type="checkbox" checked={todo.data.done} onChange={(e) => toggle(todo, e.currentTarget)} />
                 <span>
                   {todo.data.text}
                   <span className="muted small"> · {whoName(space, todo.data.assignee)}</span>

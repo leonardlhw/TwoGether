@@ -265,7 +265,11 @@ function FloatingPet({ floater, index, faded }: { floater: Floater; index: numbe
 
   const leftSide = pos.x < innerWidth / 2
   return (
-    <div className={`floating-pet${faded ? ' faded' : ''}${settling ? ' settling' : ''}`} style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}>
+    <div
+      className={`floating-pet${faded ? ' faded' : ''}${settling ? ' settling' : ''}`}
+      // Its own layer in screen transitions, so it stays put while the page slides.
+      style={{ transform: `translate(${pos.x}px, ${pos.y}px)`, viewTransitionName: `pet-${index}` }}
+    >
       {bubble && (
         <div className={leftSide ? 'pet-bubble left' : 'pet-bubble'} role="status">
           {bubble}

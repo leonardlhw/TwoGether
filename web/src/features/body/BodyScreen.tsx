@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { celebrate, floatText } from '../../lib/motion'
+import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
@@ -44,13 +46,26 @@ export function BodyScreen({ space }: { space: Space }) {
   // Me first, then my partner.
   const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1))
 
-  const drink = (ml: number) => run(() => api.addItem<WaterData>('water', { ml })).then(water.reload)
+  const drink = async (ml: number, el: Element) => {
+    const before = waterOn(all.water, space.me, today)
+    floatText(`+${ml} ml 💧`, el)
+    if (await run(() => api.addItem<WaterData>('water', { ml }))) {
+      if (before < goal.waterMl && before + ml >= goal.waterMl) celebrate(['💧', '🎉', '✨', '🥤'], null, 26)
+      water.reload()
+    }
+  }
   const undoDrink = () => {
     const last = myWaterToday.at(-1)
     if (last) run(() => api.removeItem(last.id)).then(water.reload)
   }
   const startPoop = () => run(() => api.addItem<PoopData>('poop', { startAt: new Date().toISOString(), endAt: null })).then(poops.reload)
-  const endPoop = () => running && run(() => api.updateItem<PoopData>(running.id, { ...running.data, endAt: new Date().toISOString() })).then(poops.reload)
+  const endPoop = async (el: Element) => {
+    if (!running) return
+    if (await run(() => api.updateItem<PoopData>(running.id, { ...running.data, endAt: new Date().toISOString() }))) {
+      celebrate(['💩', '✨', '🧻'], el, 12)
+      poops.reload()
+    }
+  }
   const cancelPoop = () => running && run(() => api.removeItem(running.id)).then(poops.reload)
   const removePoop = (p: Item<PoopData>) => confirm(t('Delete this visit?')) && run(() => api.removeItem(p.id)).then(poops.reload)
 
@@ -74,10 +89,10 @@ export function BodyScreen({ space }: { space: Space }) {
           {t('{n} / {total} ml today', { n: waterOn(all.water, space.me, today), total: goal.waterMl })}
         </p>
         <div className="water-buttons">
-          <button className="water-button" onClick={() => drink(goal.glassMl)} disabled={busy}>
+          <button className="water-button" onClick={(e) => drink(goal.glassMl, e.currentTarget)} disabled={busy}>
             <span aria-hidden>🥛</span>+{goal.glassMl} ml
           </button>
-          <button className="water-button" onClick={() => drink(goal.glassMl * 2)} disabled={busy}>
+          <button className="water-button" onClick={(e) => drink(goal.glassMl * 2, e.currentTarget)} disabled={busy}>
             <span aria-hidden>🍶</span>+{goal.glassMl * 2} ml
           </button>
         </div>
@@ -92,7 +107,7 @@ export function BodyScreen({ space }: { space: Space }) {
           <>
             <p className="poop-clock" aria-live="polite">{formatDuration(poopSeconds(running.data, now))}</p>
             <p className="muted small">{t('Started at {time}', { time: clock(running.data.startAt) })}</p>
-            <button className="button primary big" onClick={endPoop} disabled={busy}>✅ {t('Done')}</button>
+            <button className="button primary big" onClick={(e) => endPoop(e.currentTarget)} disabled={busy}>✅ {t('Done')}</button>
             <button className="button small" onClick={cancelPoop} disabled={busy}>{t('Cancel')}</button>
           </>
         ) : (
@@ -135,7 +150,7 @@ function PersonToday(props: { member: Member; me: boolean; water: Item<WaterData
   return (
     <div className="body-person">
       <div className="water-ring" style={{ '--p': pct } as React.CSSProperties} role="img" aria-label={t('{n} / {total} ml', { n: ml, total: goal.waterMl })}>
-        <span>{reached ? '🎉' : `${Math.round(pct * 100)}%`}</span>
+        <span>{reached ? '🎉' : <CountUp value={pct * 100} format={(n) => `${Math.round(n)}%`} />}</span>
       </div>
       <strong>{props.me ? t('Me') : props.member.displayName}</strong>
       <span className="muted small">💧 {(ml / 1000).toFixed(1)} / {(goal.waterMl / 1000).toFixed(1)} L</span>

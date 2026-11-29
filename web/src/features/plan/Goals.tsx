@@ -1,4 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { celebrate, floatText } from '../../lib/motion'
+import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -124,10 +126,12 @@ function GoalCard(props: { goal: Item<GoalData>; space: Space; currency: string;
   const p = pace(g, todayISO())
   const pct = percent(g)
 
-  async function step(by: number) {
+  async function step(by: number, el?: Element | null) {
     const current = Math.max(0, Math.round((g.current + by) * 100) / 100)
     if (await run(() => api.updateItem<GoalData>(goal.id, { ...g, current: Math.min(current, g.target), lastBy: space.me }))) {
       setAdd('')
+      if (g.current < g.target && current >= g.target) celebrate(['🎉', '🏆', '✨', '🥳'], null, 30)
+      else if (by > 0) floatText(`+${by}`, el)
       props.onChange()
     }
   }
@@ -157,7 +161,9 @@ function GoalCard(props: { goal: Item<GoalData>; space: Space; currency: string;
         <p>
           <strong>{amount(g, g.current, currency)}</strong> <span className="muted">/ {amount(g, g.target, currency)}</span>
         </p>
-        <strong className="goal-pct">{pct}%</strong>
+        <strong className="goal-pct">
+          <CountUp value={pct} format={(n) => `${Math.round(n)}%`} />
+        </strong>
       </div>
 
       {p && (
@@ -185,7 +191,7 @@ function GoalCard(props: { goal: Item<GoalData>; space: Space; currency: string;
             {t('+ Add')}
           </button>
           {[50, 100].map((n) => (
-            <button key={n} type="button" className="chip" onClick={() => step(n)} disabled={busy}>
+            <button key={n} type="button" className="chip" onClick={(e) => step(n, e.currentTarget)} disabled={busy}>
               +{n}
             </button>
           ))}
@@ -195,11 +201,11 @@ function GoalCard(props: { goal: Item<GoalData>; space: Space; currency: string;
           <button className="button small" onClick={() => step(-1)} disabled={busy || g.current === 0} aria-label={t('One less')}>
             −
           </button>
-          <button className="button primary small" onClick={() => step(1)} disabled={busy} aria-label={t('One more')}>
+          <button className="button primary small" onClick={(e) => step(1, e.currentTarget)} disabled={busy} aria-label={t('One more')}>
             +1
           </button>
           {g.target - g.current >= 5 && (
-            <button className="button small" onClick={() => step(5)} disabled={busy}>
+            <button className="button small" onClick={(e) => step(5, e.currentTarget)} disabled={busy}>
               +5
             </button>
           )}

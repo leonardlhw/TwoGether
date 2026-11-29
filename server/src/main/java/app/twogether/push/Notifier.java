@@ -89,9 +89,9 @@ public class Notifier {
                 if (data.path("bot").asBoolean(false)) {
                     // The AI's answer goes to both of us, under its own name.
                     members.findAll().forEach(m -> push.notify(m.id(),
-                            new PushService.Message("🤖 TwoGether AI", shorten(body), "🤖 TwoGether AI", shorten(bodyZh), "chat")));
+                            new PushService.Message("🤖 TwoGether AI", shorten(body), "🤖 TwoGether AI", shorten(bodyZh), "chat", unreadChats(m.id()))));
                 } else {
-                    partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat")));
+                    partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat", unreadChats(id))));
                 }
             }
             case "letter" -> {
@@ -189,6 +189,27 @@ public class Notifier {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /** Chats waiting for this person: their partner's (and the AI's) messages since they last read the chat. */
+    int unreadChats(UUID member) {
+        String readAt = items.allOfKind("chat_status").stream()
+                .filter(st -> st.ownerId().equals(member))
+                .map(st -> json.readTree(st.data()).path("readAt").asString(""))
+                .findFirst()
+                .orElse("");
+        java.time.Instant since;
+        try {
+            since = readAt.isBlank() ? java.time.Instant.EPOCH : java.time.Instant.parse(readAt);
+        } catch (RuntimeException e) {
+            since = java.time.Instant.EPOCH;
+        }
+        java.time.Instant from = since;
+        return (int) items.allOfKind("chat").stream()
+                .filter(Item::isShared)
+                .filter(c -> !c.ownerId().equals(member) || json.readTree(c.data()).path("bot").asBoolean(false))
+                .filter(c -> c.createdAt().toInstant().isAfter(from))
+                .count();
     }
 
     private String nameOf(String memberId) {

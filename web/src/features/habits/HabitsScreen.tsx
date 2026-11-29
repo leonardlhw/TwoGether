@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react'
+import { celebrate, floatText } from '../../lib/motion'
+import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -54,8 +56,10 @@ function HabitCard(props: { habit: Item<HabitData>; slips: Item<SlipData>[]; who
   const [slipping, setSlipping] = useState(false)
   const mine = h.who === space.me
 
-  async function slip() {
+  async function slip(el: Element) {
     if (await run(() => api.addItem<SlipData>('habit_slip', { habitId: habit.id, habitTitle: h.title, note: note.trim() }))) {
+      if (s.coins + 1 >= h.limit) celebrate(['🫙', '😱', '🪙'], null, 20)
+      else floatText('🪙 +1', el)
       setNote('')
       setSlipping(false)
       props.onChanged()
@@ -77,7 +81,10 @@ function HabitCard(props: { habit: Item<HabitData>; slips: Item<SlipData>[]; who
         <Jar coins={s.coins} limit={h.limit} />
         <div className="jar-info">
           <p className="jar-count">
-            <strong>{s.coins}</strong> / {h.limit} {t('coins')}
+            <strong>
+              <CountUp value={s.coins} ms={600} />
+            </strong>{' '}
+            / {h.limit} {t('coins')}
           </p>
           {s.over ? (
             <p className="danger-text">⚠️ {t('Jar is full! Punishment: {p}', { p: h.punishment })}</p>
@@ -99,12 +106,18 @@ function HabitCard(props: { habit: Item<HabitData>; slips: Item<SlipData>[]; who
       {error && <p className="error">{error}</p>}
       <div className="row">
         {s.over && (
-          <button className="button primary small" disabled={busy} onClick={() => update({ resetAt: new Date().toISOString(), rewardFrom: new Date().toISOString() })}>
+          <button className="button primary small" disabled={busy} onClick={(e) => {
+            celebrate(['🧽', '✅', '✨'], e.currentTarget, 16)
+            update({ resetAt: new Date().toISOString(), rewardFrom: new Date().toISOString() })
+          }}>
             ✅ {t('Punishment done, empty the jar')}
           </button>
         )}
         {s.rewardReady && (
-          <button className="button primary small" disabled={busy} onClick={() => update({ rewardFrom: new Date().toISOString() })}>
+          <button className="button primary small" disabled={busy} onClick={() => {
+            celebrate(['🎁', '🎉', '🥳', '✨'], null, 30)
+            update({ rewardFrom: new Date().toISOString() })
+          }}>
             🎉 {t('Claim reward')}
           </button>
         )}
@@ -118,7 +131,7 @@ function HabitCard(props: { habit: Item<HabitData>; slips: Item<SlipData>[]; who
         <div className="slip-form">
           <Field label={t('What happened? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} />
           <div className="row">
-            <button className="button primary small" disabled={busy} onClick={slip}>{t('Drop a coin')}</button>
+            <button className="button primary small" disabled={busy} onClick={(e) => slip(e.currentTarget)}>{t('Drop a coin')}</button>
             <button className="button small" onClick={() => setSlipping(false)}>{t('Cancel')}</button>
           </div>
         </div>

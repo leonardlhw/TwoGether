@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -131,7 +132,9 @@ function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Me
         <p className="hero-label">{t('All square')}</p>
       ) : (
         <>
-          <p className="big-number money">{formatMoney(Math.abs(owed), currency)}</p>
+          <p className="big-number money">
+            <CountUp value={Math.abs(owed)} format={(n) => formatMoney(Math.round(n), currency)} />
+          </p>
           <p className="hero-label">
             {owed > 0 ? t('{name} owes you', { name: partner.displayName }) : t('You owe {name}', { name: partner.displayName })}
           </p>

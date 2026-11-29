@@ -708,4 +708,5 @@ export const zh: Record<string, string> = {
   "Share location": "分享位置",
   "{name} shared their location": "{name} 分享了位置",
   "You: {what}": "你：{what}",
+  "Refreshing…": "刷新中…",
 }

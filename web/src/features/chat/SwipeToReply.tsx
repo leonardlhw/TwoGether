@@ -37,7 +37,11 @@ export function SwipeToReply({ onReply, children }: { onReply: () => void; child
       }
       if (x > 10 && x > Math.abs(y) * 1.5) {
         mode.current = 'swipe'
-        e.currentTarget.setPointerCapture(e.pointerId)
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          // keeps working without capture
+        }
       } else {
         return
       }

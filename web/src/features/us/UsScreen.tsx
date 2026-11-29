@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
@@ -78,8 +79,15 @@ function TogetherCard({ space, today, goTo }: { space: Space; today: string; goT
     <section className="card hero">
       {days > 0 ? (
         <>
-          <p className="big-number">{days.toLocaleString()}</p>
-          <p className="hero-label">{t('days together')}</p>
+          <p className="big-number">
+            <CountUp value={days} ms={1300} />
+          </p>
+          <p className="hero-label">
+            <span className="heartbeat" aria-hidden>
+              ❤️
+            </span>{' '}
+            {t('days together')}
+          </p>
         </>
       ) : (
         <p className="hero-label">{days === 0 ? t('Day one together') : t('Our story starts soon')}</p>

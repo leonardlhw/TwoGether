@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
+import { floatText } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -130,8 +131,9 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
   const history = props.care.filter((c) => c.data.petId === pet.id)
   const gallery = (photos.data ?? []).filter((p) => p.data.petId === pet.id).reverse()
 
-  async function log(type: string) {
+  async function log(type: string, el?: Element | null) {
     if (await run(() => api.addItem<PetCareData>('pet_care', { petId: pet.id, type }))) {
+      floatText(CARE.find((c) => c.type === type)?.emoji ?? '✅', el)
       setLogged(type)
       setTimeout(() => setLogged(null), 1500)
       props.onChange()
@@ -173,7 +175,7 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
         <h2>{t('Just did')}</h2>
         <div className="care-grid">
           {CARE.map((c) => (
-            <button key={c.type} className={logged === c.type ? 'care-button done' : 'care-button'} onClick={() => log(c.type)} disabled={busy}>
+            <button key={c.type} className={logged === c.type ? 'care-button done' : 'care-button'} onClick={(e) => log(c.type, e.currentTarget)} disabled={busy}>
               <span aria-hidden>{logged === c.type ? '✅' : c.emoji}</span>
               {t(c.label)}
             </button>

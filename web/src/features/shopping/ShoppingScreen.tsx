@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { celebrate } from '../../lib/motion'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { useItems } from '../../lib/hooks'
@@ -48,8 +49,13 @@ export function ShoppingScreen({ space }: { space: Space }) {
     add(text)
   }
 
-  const toggle = (i: Item<ShoppingData>) =>
-    run(() => api.updateItem<ShoppingData>(i.id, { ...i.data, done: !i.data.done, doneBy: i.data.done ? null : space.me })).then(list.reload)
+  const toggle = async (i: Item<ShoppingData>) => {
+    if (await run(() => api.updateItem<ShoppingData>(i.id, { ...i.data, done: !i.data.done, doneBy: i.data.done ? null : space.me }))) {
+      // The last thing on the list went in the basket.
+      if (!i.data.done && open.length === 1) celebrate(['🛒', '🎉', '✨'], null, 22)
+      list.reload()
+    }
+  }
   const remove = (i: Item<ShoppingData>) => run(() => api.removeItem(i.id)).then(list.reload)
   const clearBasket = () => {
     if (!confirm(t('Remove everything in the basket?'))) return
