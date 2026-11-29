@@ -16,6 +16,7 @@ import { LettersScreen } from './letters/LettersScreen'
 import { MemoriesScreen } from './memories/MemoriesScreen'
 import { MoneyScreen } from './money/MoneyScreen'
 import { LeaveBanner } from './more/LeaveBanner'
+import { InAppBanner } from '../components/InAppBanner'
 import { MoreScreen } from './more/MoreScreen'
 import { FloatingPets } from './pets/FloatingPet'
 import { PetsScreen } from './pets/PetsScreen'
@@ -26,13 +27,15 @@ import { BucketScreen } from './bucket/BucketScreen'
 import { ChoresScreen } from './chores/ChoresScreen'
 import { SleepScreen } from './sleep/SleepScreen'
 import { SearchScreen } from './search/SearchScreen'
+import { AlbumScreen } from './album/AlbumScreen'
+import { TripsScreen } from './trips/TripsScreen'
 import { MomentsScreen } from './moments/MomentsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -57,10 +60,12 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   chores: () => t('Chores'),
   sleep: () => t('Sleep'),
   search: () => t('Search'),
+  album: () => t('Our album'),
+  trips: () => t('Trips'),
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips']
 
 function savedTab(): Tab {
   try {
@@ -183,9 +188,12 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'chores' && <ChoresScreen space={space} />}
         {tab === 'sleep' && <SleepScreen space={space} />}
         {tab === 'search' && <SearchScreen goTo={setTab} />}
+        {tab === 'album' && <AlbumScreen />}
+        {tab === 'trips' && <TripsScreen space={space} />}
       </main>
 
       <MoodBurst space={space} />
+      <InAppBanner space={space} tab={tab} goTo={setTab} />
       <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>

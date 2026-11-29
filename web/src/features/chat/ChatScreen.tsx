@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { celebrate } from '../../lib/motion'
+import { playSound } from '../../lib/sound'
+import { PHOTO_CACHE } from '../../lib/cache'
 import { usePhotoPicker } from '../../components/PhotoPicker'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { Sheet } from '../../components/Sheet'
@@ -38,6 +40,13 @@ export interface ChatData {
   replyTo?: { id: string; owner: string; preview: string }
   /** A moment shared from Moments (shown as a little story card). */
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
+  /** Changed after sending (within 15 minutes). */
+  edited?: boolean
+  /** Taken back by the sender (within 15 minutes): shown as "Message unsent". */
+  unsent?: boolean
+  /** A photo that can be opened once; `viewed` once it has been (then its file is deleted). */
+  viewOnce?: boolean
+  viewed?: boolean
   /** member id -> emoji. Each of us can leave one reaction per message. */
   reactions?: Record<string, string>
 }
@@ -100,6 +109,8 @@ export function preview(d: ChatData): string {
   if (d.sticker) return t('Sticker')
   if (d.audioId) return `🎤 ${t('Voice message')}`
   if (d.doodle) return `✏️ ${t('Doodle')}`
+  if (d.unsent) return `🚫 ${t('Message unsent')}`
+  if (d.viewOnce) return `📸 ${t('View-once photo')}`
   if (d.photoId) return `📷 ${t('Photo')}`
   if (d.moment) return `📸 ${t('Shared a moment')}`
   return ''
@@ -138,7 +149,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   // The server sends newest first; a chat reads oldest first.
   const list = [...(props.messages ?? [])].reverse()
   const newest = list.at(-1)
-  const photoIds = list.filter((m) => m.data.photoId).map((m) => m.data.photoId!)
+  const photoIds = list.filter((m) => m.data.photoId && !m.data.viewOnce && !m.data.unsent).map((m) => m.data.photoId!)
   const pinned = list.filter((m) => m.data.pinned)
   const shownPin = pinned[Math.min(pinIndex, pinned.length - 1)]
   const closeViewer = useCallback(() => setViewing(null), [])
@@ -149,6 +160,13 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     for (const photoId of ids) await api.addItem<ChatData>('chat', { photoId })
     props.onSent()
   })
+  const viewOncePicker = usePhotoPicker(async (ids) => {
+    if (ids[0]) await api.addItem<ChatData>('chat', { photoId: ids[0], viewOnce: true, viewed: false })
+    props.onSent()
+  }, { multiple: false })
+  const [photoMenu, setPhotoMenu] = useState(false)
+  const [editingMsg, setEditingMsg] = useState<Item<ChatData> | null>(null)
+  const [onceOpen, setOnceOpen] = useState<Item<ChatData> | null>(null)
   const myStatus = statusOf(statuses.data, space.me)
   const partnerStatus = statusOf(statuses.data, partner?.id)
   const latestFromPartner = [...list].reverse().find((m) => m.owner !== space.me)
@@ -208,6 +226,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }
 
   async function sendData(data: ChatData) {
+    playSound('send')
     const withReply = replyTo ? { ...data, replyTo: reply() } : data
     setReplyTo(null)
     const ok = await run(() => api.addItem<ChatData>('chat', withReply))
@@ -255,6 +274,28 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
 
   async function togglePin(m: Item<ChatData>) {
     await run(() => api.updateItem<ChatData>(m.id, { ...m.data, pinned: !m.data.pinned }))
+    props.onSent()
+  }
+
+  /** Take a message back: both of us see "Message unsent" instead (photos and voice are deleted). */
+  async function unsend(m: Item<ChatData>) {
+    const file = m.data.photoId ?? m.data.audioId
+    await run(() => api.updateItem<ChatData>(m.id, { unsent: true }))
+    if (file) api.removePhoto(file).catch(() => {})
+    props.onSent()
+  }
+
+  /** A view-once photo, opened by its receiver: afterwards it's gone for good. */
+  async function closeOnce() {
+    const m = onceOpen
+    setOnceOpen(null)
+    if (!m || m.owner === space.me) return
+    await api.updateItem<ChatData>(m.id, { ...m.data, viewed: true }).catch(() => {})
+    if (m.data.photoId) {
+      api.removePhoto(m.data.photoId).catch(() => {})
+      // …and from this phone's photo store, so no copy stays behind.
+      if ('caches' in window) caches.open(PHOTO_CACHE).then((c) => c.delete(`/api/photos/${m.data.photoId}`)).catch(() => {})
+    }
     props.onSent()
   }
 
@@ -348,6 +389,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
                     onOpenPhoto={() => setViewing(photoIds.indexOf(m.data.photoId!))}
                     onJump={jumpTo}
                     onOpenMoment={setViewingMoment}
+                    onOpenOnce={() => setOnceOpen(m)}
+                    mine={mine}
                   />
                 </SwipeToReply>
               </div>
@@ -394,10 +437,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           </div>
         ) : (
           <form className="composer" onSubmit={send}>
-            <button type="button" className="icon-button composer-photo" onClick={photos.pick} disabled={photos.busy} aria-label={t('Send photos')}>
+            <button type="button" className="icon-button composer-photo" onClick={() => setPhotoMenu(true)} disabled={photos.busy || viewOncePicker.busy} aria-label={t('Send photos')}>
               📷
             </button>
             {photos.element}
+            {viewOncePicker.element}
             <button type="button" className="icon-button composer-photo" onClick={() => setDoodling(true)} aria-label={t('Doodle')}>
               ✏️
             </button>
@@ -466,6 +510,21 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           }}
         />
       )}
+      {photoMenu && (
+        <Sheet title={t('Send a photo')} onClose={() => setPhotoMenu(false)}>
+          <div className="action-list">
+            <button className="button" onClick={() => { setPhotoMenu(false); photos.pick() }}>
+              📷 {t('Photos')}
+            </button>
+            <button className="button" onClick={() => { setPhotoMenu(false); viewOncePicker.pick() }}>
+              1️⃣ {t('View-once photo')}
+            </button>
+            <p className="muted small">{t('A view-once photo can be opened one time, then it disappears.')}</p>
+          </div>
+        </Sheet>
+      )}
+      {editingMsg && <EditMessageSheet item={editingMsg} onClose={() => setEditingMsg(null)} onSaved={props.onSent} />}
+      {onceOpen && onceOpen.data.photoId && <PhotoViewer photoIds={[onceOpen.data.photoId]} start={0} onClose={closeOnce} noSave />}
       {openMoment && (
         <MomentViewer
           space={space}
@@ -530,6 +589,28 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
                 📋 {t('Copy')}
               </button>
             )}
+            {acting.owner === space.me && !acting.data.bot && !acting.data.unsent && withinUnsend(acting) && acting.data.text && (
+              <button
+                className="button"
+                onClick={() => {
+                  setEditingMsg(acting)
+                  setActing(null)
+                }}
+              >
+                ✏️ {t('Edit')}
+              </button>
+            )}
+            {acting.owner === space.me && !acting.data.bot && !acting.data.unsent && withinUnsend(acting) && (
+              <button
+                className="button"
+                onClick={() => {
+                  unsend(acting)
+                  setActing(null)
+                }}
+              >
+                ↩️ {t('Unsend')}
+              </button>
+            )}
             {(acting.owner === space.me || acting.data.bot) && (
               <button
                 className="button danger"
@@ -557,12 +638,15 @@ function Message(props: {
   onOpenPhoto: () => void
   onJump: (id: string) => void
   onOpenMoment: (id: string) => void
+  onOpenOnce: () => void
+  mine: boolean
 }) {
   const d = props.m.data
   const tickLabel = props.tick === 'read' ? t('Read') : props.tick === 'delivered' ? t('Delivered') : t('Sent')
   const meta = (
     <span className="bubble-time">
       {d.pinned && '📌 '}
+      {d.edited && <span className="edited">{t('edited')} · </span>}
       {clock(props.m.createdAt)}
       {props.tick && (
         <span className={`tick ${props.tick}`} aria-label={tickLabel} title={tickLabel}>
@@ -596,6 +680,35 @@ function Message(props: {
     </span>
   )
 
+  if (d.unsent) {
+    return (
+      <div className="bubble unsent" onClick={props.onTap}>
+        <p>🚫 {props.mine ? t('You unsent a message') : t('Message unsent')}</p>
+        {meta}
+      </div>
+    )
+  }
+  if (d.viewOnce) {
+    const gone = d.viewed
+    return (
+      <div className="bubble once" onClick={props.onTap}>
+        <button
+          className="once-button"
+          disabled={props.mine || gone}
+          onClick={(e) => {
+            e.stopPropagation()
+            props.onOpenOnce()
+          }}
+        >
+          <span className="once-icon" aria-hidden>
+            {gone ? '✓' : '1'}
+          </span>
+          {gone ? t('Opened') : props.mine ? t('View-once photo · not opened yet') : t('Photo · tap to view once')}
+        </button>
+        {meta}
+      </div>
+    )
+  }
   if (d.sticker) {
     return (
       <div className={[props.pop ? 'sticker-msg pop' : 'sticker-msg', reactions && 'has-reactions'].filter(Boolean).join(' ')} onClick={props.onTap}>
@@ -690,4 +803,34 @@ function MomentCard({ moment, onOpen }: { moment: NonNullable<ChatData['moment']
       {moment.caption && <span className="moment-card-caption">{moment.caption}</span>}
     </button>
   )
+}
+
+/** Fix a typo in a message (within 15 minutes of sending). */
+function EditMessageSheet({ item, onClose, onSaved }: { item: Item<ChatData>; onClose: () => void; onSaved: () => void }) {
+  const [text, setText] = useState(item.data.text ?? '')
+  const { busy, error, run } = useSubmit()
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!text.trim()) return
+    if (await run(() => api.updateItem<ChatData>(item.id, { ...item.data, text: text.trim(), edited: true }))) {
+      onSaved()
+      onClose()
+    }
+  }
+  return (
+    <Sheet title={t('Edit message')} onClose={onClose}>
+      <form className="form" onSubmit={save}>
+        <textarea className="edit-message" value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} autoFocus aria-label={t('Edit message')} />
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" disabled={busy || !text.trim()}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+      </form>
+    </Sheet>
+  )
+}
+
+/** Edit and unsend are allowed for 15 minutes after sending. */
+function withinUnsend(m: Item<ChatData>): boolean {
+  return Date.now() - new Date(m.createdAt).getTime() < 15 * 60_000
 }

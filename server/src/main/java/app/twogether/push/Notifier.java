@@ -73,6 +73,9 @@ public class Notifier {
                 if (!text.isBlank()) {
                     body = text;
                     bodyZh = text;
+                } else if (data.path("viewOnce").asBoolean(false)) {
+                    body = "📸 View-once photo";
+                    bodyZh = "📸 一次性照片";
                 } else if (data.has("audioId")) {
                     body = "🎤 Voice message";
                     bodyZh = "🎤 语音消息";

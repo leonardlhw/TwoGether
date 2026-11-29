@@ -29,6 +29,10 @@ import {
 import type { Item, Member, Space } from '../../lib/types'
 import { monthLabel, PersonCompare, TrendChart } from './charts'
 import { SavingsCard } from './SavingsCard'
+import { usePhotoPicker } from '../../components/PhotoPicker'
+import { PhotoViewer } from '../../components/PhotoViewer'
+import { usePhotoUrl } from '../../lib/photos'
+import { takeIntent } from '../../lib/intent'
 import { BillsCard } from './BillsCard'
 
 type Section = 'overview' | 'spending' | 'income'
@@ -44,7 +48,9 @@ export function MoneyScreen({ space }: { space: Space }) {
   const incomes = useItems<IncomeData>('income')
   const list = expenses.data ?? []
   const incomeList = incomes.data ?? []
-  const [section, setSection] = useState<Section>('overview')
+  // Opened from Quick add: go straight to adding an expense.
+  const [quickExpense] = useState(() => takeIntent('add-expense'))
+  const [section, setSection] = useState<Section>(quickExpense ? 'spending' : 'overview')
   const thisMonth = todayISO().slice(0, 7)
   const [month, setMonth] = useState(thisMonth)
 
@@ -94,7 +100,7 @@ export function MoneyScreen({ space }: { space: Space }) {
 
       {section === 'spending' && (
         <>
-          <AddExpense me={me} partner={partner} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} onAdded={expenses.reload} />
+          <AddExpense startOpen={quickExpense} me={me} partner={partner} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} onAdded={expenses.reload} />
           <BillsCard space={space} currency={budget.currency} />
           <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
         </>
@@ -152,8 +158,8 @@ function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Me
   )
 }
 
-function AddExpense(props: { me: Member; partner: Member | null; currency: string; used: string[]; onAdded: () => void }) {
-  const [open, setOpen] = useState(false)
+function AddExpense(props: { me: Member; partner: Member | null; currency: string; used: string[]; onAdded: () => void; startOpen?: boolean }) {
+  const [open, setOpen] = useState(!!props.startOpen)
   const close = useCallback(() => setOpen(false), [])
   return (
     <>
@@ -212,6 +218,9 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
   const [paidBy, setPaidBy] = useState(d?.paidBy ?? me.id)
   const [split, setSplit] = useState<Split>(d?.split ?? (partner ? 'equal' : 'personal'))
   const [date, setDate] = useState(d?.date ?? todayISO())
+  const [receiptId, setReceiptId] = useState<string | null>(d?.receiptId ?? null)
+  const [viewReceipt, setViewReceipt] = useState(false)
+  const receipt = usePhotoPicker((ids) => setReceiptId(ids[0] ?? null), { multiple: false, max: 1600 })
   // Seeing each other's spending is the point; hiding one is a choice, and only for my own.
   const [hidden, setHidden] = useState(item?.visibility === 'private')
   const { busy, error, run, setError } = useSubmit()
@@ -224,7 +233,7 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
       return
     }
     const personal = split === 'personal'
-    const data: ExpenseData = { amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: personal ? item?.owner ?? me.id : paidBy, split, date }
+    const data: ExpenseData = { amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: personal ? item?.owner ?? me.id : paidBy, split, date, receiptId }
     const visibility = personal && hidden && partner ? 'private' : 'shared'
     if (await run(() => (item ? api.updateItem(item.id, data, mineItem ? visibility : undefined) : api.addItem('expense', data, visibility)))) {
       props.onSaved()
@@ -290,6 +299,27 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
           </>
         )}
         <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <div className="field">
+          <span className="field-label">🧾 {t('Receipt (optional)')}</span>
+          {receiptId ? (
+            <div className="receipt-row">
+              <ReceiptThumb id={receiptId} onOpen={() => setViewReceipt(true)} />
+              <button type="button" className="button small" onClick={receipt.pick} disabled={receipt.busy}>
+                {t('Change')}
+              </button>
+              <button type="button" className="button small" onClick={() => setReceiptId(null)}>
+                {t('Remove')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="button small" onClick={receipt.pick} disabled={receipt.busy}>
+              📷 {receipt.busy ? t('Uploading…') : t('Add a receipt photo')}
+            </button>
+          )}
+          {receipt.element}
+          {receipt.error && <span className="error">{receipt.error}</span>}
+        </div>
+        {viewReceipt && receiptId && <PhotoViewer photoIds={[receiptId]} start={0} onClose={() => setViewReceipt(false)} />}
         {error && <p className="error">{error}</p>}
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
@@ -426,6 +456,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
                 <div>
                   <p>
                     {(item.data as ExpenseData & { billId?: string }).billId && '🔁 '}
+                    {item.data.receiptId && '🧾 '}
                     {item.data.note || t(item.data.category)}
                     {item.visibility === 'private' ? (
                       <span className="tag">🔒 {t('Hidden')}</span>
@@ -588,5 +619,14 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
       )}
       {editing && <IncomeSheet item={editing} currency={props.currency} used={used} onClose={close} onSaved={props.onChange} />}
     </section>
+  )
+}
+
+function ReceiptThumb({ id, onOpen }: { id: string; onOpen: () => void }) {
+  const url = usePhotoUrl(id)
+  return (
+    <button type="button" className="receipt-thumb" onClick={onOpen} aria-label={t('View receipt')}>
+      {url ? <img src={url} alt="" /> : '🧾'}
+    </button>
   )
 }

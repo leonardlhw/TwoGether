@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { celebrate } from '../../lib/motion'
+import { sendThinkingOfYou } from './QuickAdd'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { timeAgo } from '../../lib/dates'
@@ -70,6 +71,20 @@ export function CheckInCard({ space }: { space: Space }) {
           </button>
         ))}
       </div>
+      <button
+        className={sent === 'thinking' ? 'checkin-button thinking done' : 'checkin-button thinking'}
+        onClick={async (e) => {
+          const el = e.currentTarget
+          if (await run(() => sendThinkingOfYou(space, el))) {
+            setSent('thinking')
+            setTimeout(() => setSent(null), 2000)
+          }
+        }}
+        disabled={busy}
+      >
+        <span aria-hidden>{sent === 'thinking' ? '✅' : '💭'}</span>
+        {t('Thinking of you')}
+      </button>
       <p className="muted small">{t('Your partner gets a notification. Location is only sent when you tap Share location.')}</p>
       {error && <p className="error">{error}</p>}
     </section>

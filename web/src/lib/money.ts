@@ -14,6 +14,8 @@ export interface ExpenseData {
   paidBy: string
   split: Split
   date: string
+  /** A photo of the receipt, if we kept one. */
+  receiptId?: string | null
 }
 
 export interface BudgetData {

@@ -21,6 +21,7 @@ import { BUCKET_CATEGORIES, DATE_IDEAS } from '../features/bucket/BucketScreen'
 import { PRESETS } from '../features/chores/choresLogic'
 import { SEARCH_LABELS } from '../features/search/SearchScreen'
 import { BILL_IDEAS } from '../features/money/BillsCard'
+import { PACKING_IDEAS } from '../features/trips/tripLogic'
 
 /** Every file under src, except tests. */
 function sources(dir: string): string[] {
@@ -45,7 +46,7 @@ describe('Chinese translations', () => {
   })
 
   it('cover texts translated through a variable (categories and moods)', () => {
-    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), ...IDEAS.flatMap((i) => (i.unit ? [i.title, i.unit] : [i.title])), ...ACCENTS.map((a) => a.label), ...Object.values(BG_LABELS), ...PACKS.map((p) => p.label), ...WORD_STICKERS, ...THEME_LABELS, ...HABIT_IDEAS.flatMap((h) => [h.title, h.punishment, h.reward]), ...PET_LINES, ...WAKE_STEPS, ...QUICK_ADD, ...CHECKIN_TEXTS, ...FEELINGS, ...NEEDS, ...PEACE, ...RULES, ...PROMPTS.flatMap((p) => [p.label, p.text]), ...ICONS.map((i) => i.label), ...AFFIRMATIONS, ...BUCKET_CATEGORIES, ...DATE_IDEAS.map((i) => i.title), ...PRESETS.map((p) => p.title), ...SEARCH_LABELS, ...BILL_IDEAS, 'Bubble tea 🧋', 'A massage 💆', 'Breakfast in bed 🥞', 'Movie of their choice 🎬', 'Dessert 🍰', 'Rough', 'Low', 'Okay', 'Good', 'Great']
+    const dynamic = [...CATEGORIES, ...INCOME_CATEGORIES, SETTLE_UP, ...SPECIES.map((s) => s.value), ...CARE.map((c) => c.label), ...IDEAS.flatMap((i) => (i.unit ? [i.title, i.unit] : [i.title])), ...ACCENTS.map((a) => a.label), ...Object.values(BG_LABELS), ...PACKS.map((p) => p.label), ...WORD_STICKERS, ...THEME_LABELS, ...HABIT_IDEAS.flatMap((h) => [h.title, h.punishment, h.reward]), ...PET_LINES, ...WAKE_STEPS, ...QUICK_ADD, ...CHECKIN_TEXTS, ...FEELINGS, ...NEEDS, ...PEACE, ...RULES, ...PROMPTS.flatMap((p) => [p.label, p.text]), ...ICONS.map((i) => i.label), ...AFFIRMATIONS, ...BUCKET_CATEGORIES, ...DATE_IDEAS.map((i) => i.title), ...PRESETS.map((p) => p.title), ...SEARCH_LABELS, ...BILL_IDEAS, ...PACKING_IDEAS, '{n} days together!', 'Happy {n} year anniversary!', 'Happy birthday to you!', 'It’s {name}’s birthday!', 'Bubble tea 🧋', 'A massage 💆', 'Breakfast in bed 🥞', 'Movie of their choice 🎬', 'Dessert 🍰', 'Rough', 'Low', 'Okay', 'Good', 'Great']
     expect(dynamic.filter((k) => !(k in zh))).toEqual([])
   })
 })

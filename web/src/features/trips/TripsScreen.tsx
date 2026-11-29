@@ -1,0 +1,437 @@
+import { useCallback, useState, type FormEvent } from 'react'
+import { Field } from '../../components/Field'
+import { Segmented } from '../../components/Segmented'
+import { Sheet } from '../../components/Sheet'
+import { useSubmit } from '../../components/useSubmit'
+import { api } from '../../lib/api'
+import { formatDate, todayISO } from '../../lib/dates'
+import { useItems } from '../../lib/hooks'
+import { t } from '../../lib/i18n'
+import { DEFAULT_BUDGET, formatMoney, parseAmount, type BudgetData, type ExpenseData, type Split } from '../../lib/money'
+import { celebrate } from '../../lib/motion'
+import type { Item, Space } from '../../lib/types'
+import { PACKING_IDEAS, tripDays, tripPhase, type PackData, type TripData, type TripPlanData } from './tripLogic'
+
+type TripExpense = ExpenseData & { tripId?: string | null }
+
+function useCurrency() {
+  const budgets = useItems<BudgetData>('budget')
+  return budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency
+}
+
+function phaseLabel(trip: TripData, today: string) {
+  const p = tripPhase(trip, today)
+  if (p.phase === 'upcoming') return p.inDays === 1 ? t('Tomorrow!') : t('In {n} days', { n: p.inDays })
+  if (p.phase === 'now') return t('Day {d} of {n}', { d: p.dayOf, n: p.days })
+  return t('Done ✓')
+}
+
+/** Our trips: a countdown, a day-by-day plan, a shared packing list and the trip budget. */
+export function TripsScreen({ space }: { space: Space }) {
+  const trips = useItems<TripData>('trip')
+  const [open, setOpen] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Item<TripData> | 'new' | null>(null)
+  const close = useCallback(() => setEditing(null), [])
+  const today = todayISO()
+  const list = [...(trips.data ?? [])].sort((a, b) => {
+    const pa = tripPhase(a.data, today).phase === 'past'
+    const pb = tripPhase(b.data, today).phase === 'past'
+    return pa !== pb ? Number(pa) - Number(pb) : pa ? b.data.start.localeCompare(a.data.start) : a.data.start.localeCompare(b.data.start)
+  })
+  const trip = list.find((x) => x.id === open)
+
+  if (trip) return <TripDetail space={space} trip={trip} onBack={() => setOpen(null)} onEdit={() => setEditing(trip)} editing={editing} closeEdit={close} reload={trips.reload} />
+
+  return (
+    <div className="stack">
+      <button className="button primary" onClick={() => setEditing('new')}>
+        ✈️ {t('Plan a new trip')}
+      </button>
+      {trips.data && list.length === 0 && (
+        <section className="card empty-state">
+          <span className="empty-emoji" aria-hidden>
+            🧳
+          </span>
+          <p className="muted">{t('No trips yet. Where are we going next?')}</p>
+        </section>
+      )}
+      {list.map((x) => {
+        const p = tripPhase(x.data, today)
+        return (
+          <button key={x.id} className={`card trip-card ${p.phase}`} onClick={() => setOpen(x.id)}>
+            <span className="trip-emoji" aria-hidden>
+              {x.data.emoji}
+            </span>
+            <span className="trip-info">
+              <strong>{x.data.name}</strong>
+              <span className="muted small">
+                {x.data.destination && `${x.data.destination} · `}
+                {formatDate(x.data.start)} – {formatDate(x.data.end)}
+              </span>
+            </span>
+            <span className={p.phase === 'now' ? 'trip-when now' : 'trip-when'}>{phaseLabel(x.data, today)}</span>
+          </button>
+        )
+      })}
+      {editing && <TripSheet item={editing === 'new' ? null : editing} onClose={close} onSaved={trips.reload} onCreated={(id) => setOpen(id)} />}
+    </div>
+  )
+}
+
+function TripDetail(props: { space: Space; trip: Item<TripData>; onBack: () => void; onEdit: () => void; editing: Item<TripData> | 'new' | null; closeEdit: () => void; reload: () => void }) {
+  const { space, trip } = props
+  const [view, setView] = useState<'plan' | 'pack' | 'money'>('plan')
+  const today = todayISO()
+  return (
+    <div className="stack">
+      <button className="back-link" onClick={props.onBack}>
+        ‹ {t('All trips')}
+      </button>
+      <section className="card hero trip-hero">
+        <span className="hero-emoji" aria-hidden>
+          {trip.data.emoji}
+        </span>
+        <h2>{trip.data.name}</h2>
+        <p className="muted">
+          {trip.data.destination && `${trip.data.destination} · `}
+          {formatDate(trip.data.start)} – {formatDate(trip.data.end)}
+        </p>
+        <p className="trip-countdown">{phaseLabel(trip.data, today)}</p>
+        <button className="button small" onClick={props.onEdit}>
+          {t('Edit trip')}
+        </button>
+      </section>
+      <Segmented
+        label={t('Trip')}
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'plan', label: `🗓️ ${t('Plan')}` },
+          { value: 'pack', label: `🧳 ${t('Packing')}` },
+          { value: 'money', label: `💸 ${t('Budget')}` },
+        ]}
+      />
+      {view === 'plan' && <TripPlan trip={trip} />}
+      {view === 'pack' && <Packing space={space} trip={trip} />}
+      {view === 'money' && <TripMoney space={space} trip={trip} onEditBudget={props.onEdit} />}
+      {props.editing && props.editing !== 'new' && <TripSheet item={props.editing} onClose={props.closeEdit} onSaved={props.reload} onDeleted={props.onBack} />}
+    </div>
+  )
+}
+
+function TripPlan({ trip }: { trip: Item<TripData> }) {
+  const plans = useItems<TripPlanData>('trip_plan')
+  const [adding, setAdding] = useState<string | null>(null)
+  const [time, setTime] = useState('')
+  const [text, setText] = useState('')
+  const { busy, error, run } = useSubmit()
+  const mine = (plans.data ?? []).filter((p) => p.data.tripId === trip.id)
+
+  async function add(e: FormEvent, day: string) {
+    e.preventDefault()
+    if (!text.trim()) return
+    if (await run(() => api.addItem<TripPlanData>('trip_plan', { tripId: trip.id, day, time, text: text.trim() }))) {
+      setText('')
+      setTime('')
+      setAdding(null)
+      plans.reload()
+    }
+  }
+
+  return (
+    <>
+      {tripDays(trip.data).map((day, i) => {
+        const items = mine.filter((p) => p.data.day === day).sort((a, b) => (a.data.time || '99').localeCompare(b.data.time || '99'))
+        return (
+          <section key={day} className="card trip-day">
+            <div className="card-head">
+              <h2>
+                {t('Day {n}', { n: i + 1 })} <span className="muted small">{formatDate(day)}</span>
+              </h2>
+              <button className="button small" onClick={() => setAdding(adding === day ? null : day)}>
+                +
+              </button>
+            </div>
+            {items.length === 0 && adding !== day && <p className="muted small">{t('Nothing planned yet.')}</p>}
+            <ul className="list">
+              {items.map((p) => (
+                <li key={p.id}>
+                  <div>
+                    <p>
+                      {p.data.time && <strong className="trip-time">{p.data.time} </strong>}
+                      {p.data.text}
+                    </p>
+                  </div>
+                  <button className="icon-button" onClick={() => run(() => api.removeItem(p.id)).then(plans.reload)} aria-label={t('Delete')}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {adding === day && (
+              <form className="trip-add" onSubmit={(e) => add(e, day)}>
+                <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t('Time (optional)')} />
+                <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Snorkelling, dinner by the beach…')} aria-label={t('What')} autoFocus maxLength={80} />
+                <button className="button primary small" disabled={busy || !text.trim()}>
+                  {t('Add')}
+                </button>
+              </form>
+            )}
+            {error && <p className="error">{error}</p>}
+          </section>
+        )
+      })}
+    </>
+  )
+}
+
+function Packing({ space, trip }: { space: Space; trip: Item<TripData> }) {
+  const packs = useItems<PackData>('trip_pack')
+  const [text, setText] = useState('')
+  const { busy, run } = useSubmit()
+  const mine = (packs.data ?? []).filter((p) => p.data.tripId === trip.id)
+  const done = mine.filter((p) => p.data.done).length
+  const have = new Set(mine.map((p) => p.data.text.toLowerCase()))
+  const nameOf = (who: string) => (who === 'both' ? t('Both of us') : who === space.me ? t('Me') : (space.members.find((m) => m.id === who)?.displayName ?? ''))
+
+  const add = (value: string) =>
+    value.trim() && run(() => api.addItem<PackData>('trip_pack', { tripId: trip.id, text: value.trim(), done: false, who: 'both' })).then(() => {
+      setText('')
+      packs.reload()
+    })
+
+  async function toggle(p: Item<PackData>, el: Element) {
+    if (await run(() => api.updateItem(p.id, { ...p.data, done: !p.data.done }))) {
+      if (!p.data.done && done + 1 === mine.length) celebrate(['🧳', '✈️', '🎉'], null, 26)
+      else if (!p.data.done) celebrate(['✅'], el, 6)
+      packs.reload()
+    }
+  }
+
+  const cycleWho = (p: Item<PackData>) => {
+    const order = ['both', ...space.members.map((m) => m.id)]
+    const next = order[(order.indexOf(p.data.who) + 1) % order.length]
+    run(() => api.updateItem(p.id, { ...p.data, who: next })).then(packs.reload)
+  }
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>🧳 {t('Packing list')}</h2>
+        <span className="muted small">{t('{a} / {b} packed', { a: done, b: mine.length })}</span>
+      </div>
+      {mine.length > 0 && (
+        <div className="progress pack-progress">
+          <span style={{ width: `${(done / mine.length) * 100}%` }} />
+        </div>
+      )}
+      <form
+        className="shop-add"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add(text)
+        }}
+      >
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Add something to pack')} aria-label={t('Add something to pack')} maxLength={60} />
+        <button className="button primary" disabled={busy || !text.trim()}>
+          {t('Add')}
+        </button>
+      </form>
+      <div className="chips pack-ideas">
+        {PACKING_IDEAS.filter((i) => !have.has(t(i).toLowerCase())).map((i) => (
+          <button key={i} type="button" className="chip" onClick={() => add(t(i))} disabled={busy}>
+            + {t(i)}
+          </button>
+        ))}
+      </div>
+      <ul className="list shop-list">
+        {mine.map((p) => (
+          <li key={p.id}>
+            <button className={p.data.done ? 'shop-item done' : 'shop-item'} onClick={(e) => toggle(p, e.currentTarget)} disabled={busy}>
+              <span className="shop-box" aria-hidden>
+                {p.data.done ? '✓' : ''}
+              </span>
+              <span className="shop-text">{p.data.text}</span>
+            </button>
+            <button className="chip who-chip" onClick={() => cycleWho(p)} title={t('Who packs it (tap to change)')}>
+              {nameOf(p.data.who)}
+            </button>
+            <button className="icon-button" onClick={() => run(() => api.removeItem(p.id)).then(packs.reload)} aria-label={t('Delete')}>
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function TripMoney({ space, trip, onEditBudget }: { space: Space; trip: Item<TripData>; onEditBudget: () => void }) {
+  const expenses = useItems<TripExpense>('expense')
+  const currency = useCurrency()
+  const [adding, setAdding] = useState(false)
+  const mine = (expenses.data ?? []).filter((e) => e.data.tripId === trip.id).sort((a, b) => b.data.date.localeCompare(a.data.date))
+  const spent = mine.reduce((s, e) => s + e.data.amount, 0)
+  const budget = trip.data.budget
+  const used = budget > 0 ? spent / budget : 0
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>💸 {t('Trip budget')}</h2>
+        <button className="button small" onClick={() => setAdding(true)}>
+          + {t('Expense')}
+        </button>
+      </div>
+      <p className="trip-spent">
+        <strong>{formatMoney(spent, currency)}</strong>{' '}
+        <span className="muted">{budget > 0 ? t('of {budget}', { budget: formatMoney(budget, currency) }) : t('spent')}</span>
+      </p>
+      {budget > 0 ? (
+        <div className="bar big">
+          <span className={used >= 1 ? 'over' : used >= 0.8 ? 'warn' : ''} style={{ width: `${Math.min(100, used * 100)}%` }} />
+        </div>
+      ) : (
+        <button className="link-button" onClick={onEditBudget}>
+          {t('Set a trip budget')}
+        </button>
+      )}
+      <p className="muted small">{t('Trip expenses also show in Money, so the balance between us stays right.')}</p>
+      <ul className="list">
+        {mine.map((e) => (
+          <li key={e.id}>
+            <div>
+              <p>{e.data.note || t(e.data.category)}</p>
+              <p className="muted small">{formatDate(e.data.date)}</p>
+            </div>
+            <span className="num">{formatMoney(e.data.amount, currency)}</span>
+          </li>
+        ))}
+      </ul>
+      {adding && <TripExpenseSheet space={space} trip={trip} currency={currency} onClose={() => setAdding(false)} onSaved={expenses.reload} />}
+    </section>
+  )
+}
+
+function TripExpenseSheet(props: { space: Space; trip: Item<TripData>; currency: string; onClose: () => void; onSaved: () => void }) {
+  const { space } = props
+  const partner = space.members.find((m) => m.id !== space.me)
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+  const [paidBy, setPaidBy] = useState(space.me)
+  const [split, setSplit] = useState<Split>(partner ? 'equal' : 'personal')
+  const { busy, error, run, setError } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const cents = parseAmount(amount)
+    if (!cents) return setError(t('Enter an amount above zero.'))
+    const data: TripExpense = { amount: cents, note: note.trim() || props.trip.data.name, category: 'Travel', paidBy: split === 'personal' ? space.me : paidBy, split, date: todayISO(), tripId: props.trip.id }
+    if (await run(() => api.addItem('expense', data))) {
+      props.onSaved()
+      props.onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`${props.trip.data.emoji} ${t('Trip expense')}`} onClose={props.onClose}>
+      <form className="form" onSubmit={save}>
+        <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoFocus />
+        <Field label={t('What for')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('Hotel, flights, dinner…')} />
+        {partner && (
+          <>
+            <Segmented label={t('Who paid')} value={paidBy} onChange={setPaidBy} options={[{ value: space.me, label: t('Me') }, { value: partner.id, label: partner.displayName }]} />
+            <Segmented
+              label={t('Split')}
+              value={split}
+              onChange={setSplit}
+              options={[
+                { value: 'equal', label: t('Half each') },
+                { value: 'other', label: t('For them') },
+                { value: 'personal', label: t('Just mine') },
+              ]}
+            />
+          </>
+        )}
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" disabled={busy}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+      </form>
+    </Sheet>
+  )
+}
+
+function TripSheet(props: { item: Item<TripData> | null; onClose: () => void; onSaved: () => void; onCreated?: (id: string) => void; onDeleted?: () => void }) {
+  const d = props.item?.data
+  const currency = useCurrency()
+  const [name, setName] = useState(d?.name ?? '')
+  const [emoji, setEmoji] = useState(d?.emoji ?? '✈️')
+  const [destination, setDestination] = useState(d?.destination ?? '')
+  const [start, setStart] = useState(d?.start ?? todayISO())
+  const [end, setEnd] = useState(d?.end ?? todayISO())
+  const [budget, setBudget] = useState(d?.budget ? String(d.budget / 100) : '')
+  const { busy, error, run, setError } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return setError(t('Give the trip a name.'))
+    if (end < start) return setError(t('The trip ends before it starts.'))
+    const data: TripData = { name: name.trim(), emoji: emoji.trim() || '✈️', destination: destination.trim(), start, end, budget: budget.trim() ? (parseAmount(budget) ?? 0) : 0 }
+    let id = props.item?.id
+    if (
+      await run(async () => {
+        if (props.item) await api.updateItem(props.item.id, data)
+        else id = (await api.addItem('trip', data)).id
+      })
+    ) {
+      if (!props.item) celebrate(['✈️', '🧳', '🌴'], null, 24)
+      props.onSaved()
+      props.onClose()
+      if (!props.item && id) props.onCreated?.(id)
+    }
+  }
+
+  async function remove() {
+    const id = props.item?.id
+    if (
+      id &&
+      window.confirm(t('Delete this trip? Its plan and packing list go too; expenses stay in Money.')) &&
+      (await run(async () => {
+        const [plans, packs] = await Promise.all([api.listItems<TripPlanData>('trip_plan'), api.listItems<PackData>('trip_pack')])
+        for (const x of [...plans, ...packs]) if (x.data.tripId === id) await api.removeItem(x.id)
+        await api.removeItem(id)
+      }))
+    ) {
+      props.onSaved()
+      props.onClose()
+      props.onDeleted?.()
+    }
+  }
+
+  return (
+    <Sheet title={props.item ? t('Edit trip') : t('Plan a new trip')} onClose={props.onClose}>
+      <form className="form" onSubmit={save}>
+        <div className="row habit-title-row">
+          <Field label={t('Emoji')} value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={4} className="emoji-input" />
+          <Field label={t('Trip name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t('Bali getaway')} />
+        </div>
+        <Field label={t('Where')} value={destination} onChange={(e) => setDestination(e.target.value)} maxLength={60} placeholder={t('Bali, Indonesia')} />
+        <div className="due-fields">
+          <Field label={t('From')} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <Field label={t('To')} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+        </div>
+        <Field label={t('Budget ({currency}, optional)', { currency })} value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" />
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" disabled={busy}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+        {props.item && (
+          <button type="button" className="button danger" onClick={remove} disabled={busy}>
+            {t('Delete')}
+          </button>
+        )}
+      </form>
+    </Sheet>
+  )
+}

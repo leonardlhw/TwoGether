@@ -4,7 +4,13 @@
  * which styles.css reads.
  */
 
-export type Mode = 'system' | 'light' | 'dark'
+/** 'night': light by day, dark from 10 pm to 7 am (switches by itself). */
+export type Mode = 'system' | 'light' | 'dark' | 'night'
+
+export function isNightTime(now = new Date()): boolean {
+  const h = now.getHours()
+  return h >= 22 || h < 7
+}
 export type Accent = 'coral' | 'ocean' | 'mint' | 'lavender' | 'sunset' | 'graphite'
 export type Background = 'none' | 'gradient' | 'hearts' | 'dots' | 'stars' | 'image'
 
@@ -47,7 +53,7 @@ export function loadBackgroundImage(): string | null {
 
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
-  root.dataset.mode = theme.mode
+  root.dataset.mode = theme.mode === 'night' ? (isNightTime() ? 'dark' : 'light') : theme.mode
   root.dataset.accent = theme.accent
   const image = theme.background === 'image' ? loadBackgroundImage() : null
   root.dataset.bg = theme.background === 'image' && !image ? 'none' : theme.background

@@ -11,6 +11,8 @@ export function PhotoViewer(props: {
   start: number
   onClose: () => void
   actions?: (photoId: string, close: () => void) => ReactNode
+  /** View-once photos: no save button. */
+  noSave?: boolean
 }) {
   const { photoIds, onClose } = props
   const [index, setIndex] = useState(Math.min(props.start, photoIds.length - 1))
@@ -103,9 +105,11 @@ export function PhotoViewer(props: {
       )}
 
       <div className="viewer-actions">
-        <button className="viewer-action" onClick={save}>
-          ⬇️ {t('Save')}
-        </button>
+        {!props.noSave && (
+          <button className="viewer-action" onClick={save}>
+            ⬇️ {t('Save')}
+          </button>
+        )}
         {props.actions?.(id, onClose)}
       </div>
       {note && <p className="viewer-note">{note}</p>}

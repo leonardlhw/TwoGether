@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { playSound } from './sound'
 
 /** The phone's "Reduce Motion" setting. Every effect here stays still when it is on. */
 export function reducedMotion(): boolean {
@@ -40,6 +41,7 @@ function layer(): HTMLDivElement {
 /** A burst of emoji that fly out and fall, from an element (or the middle of the screen). */
 export function celebrate(emojis: string[], from?: From, count = 18) {
   haptic(30)
+  playSound(count >= 18 ? 'celebrate' : 'tap')
   if (reducedMotion() || !emojis.length) return
   const { x, y } = originOf(from)
   const fx = layer()

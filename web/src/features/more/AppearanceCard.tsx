@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Segmented } from '../../components/Segmented'
+import { playSound, setSoundsOn, soundsOn } from '../../lib/sound'
 import { t } from '../../lib/i18n'
 import { shrinkImage } from '../../lib/photos'
 import { ACCENTS, BACKGROUNDS, loadBackgroundImage, loadTheme, saveBackgroundImage, saveTheme, type Background, type Theme } from '../../lib/theme'
@@ -15,6 +16,7 @@ export const BG_LABELS: Record<Background, string> = {
 
 /** Light/dark, colour theme and background for this phone. Changes apply straight away. */
 export function AppearanceCard() {
+  const [sounds, setSounds] = useState(soundsOn)
   const [theme, setTheme] = useState<Theme>(loadTheme)
   const [hasImage, setHasImage] = useState(() => !!loadBackgroundImage())
   const [error, setError] = useState<string | null>(null)
@@ -55,8 +57,10 @@ export function AppearanceCard() {
             { value: 'system', label: t('Auto') },
             { value: 'light', label: t('Light') },
             { value: 'dark', label: t('Dark') },
+            { value: 'night', label: `🌙 ${t('Night')}` },
           ]}
         />
+        {theme.mode === 'night' && <span className="field-hint">{t('Light by day, dark from 10 pm to 7 am.')}</span>}
       </div>
 
       <div className="field">
@@ -104,6 +108,23 @@ export function AppearanceCard() {
         )}
         {error && <p className="error">{error}</p>}
         <p className="field-hint">{t('Only changes this phone. Your partner can pick their own look.')}</p>
+      </div>
+      <div className="field">
+        <span className="field-label">🔔 {t('Sounds')}</span>
+        <Segmented
+          label={t('Sounds')}
+          value={sounds ? 'on' : 'off'}
+          onChange={(v) => {
+            setSoundsOn(v === 'on')
+            setSounds(v === 'on')
+            if (v === 'on') playSound('receive')
+          }}
+          options={[
+            { value: 'on', label: t('On') },
+            { value: 'off', label: t('Off') },
+          ]}
+        />
+        <span className="field-hint">{t('Soft sounds for messages, love taps and celebrations.')}</span>
       </div>
     </section>
   )

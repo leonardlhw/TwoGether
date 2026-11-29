@@ -5,6 +5,7 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { celebrate, CountUp, floatText, haptic } from '../../lib/motion'
 import type { Space } from '../../lib/types'
+import { playSound } from '../../lib/sound'
 import { affirmationFor, AFFIRMATIONS, loveState, type LoveTapData } from './loveLogic'
 
 /**
@@ -30,7 +31,8 @@ export function LoveCheckIn({ space }: { space: Space }) {
     setBusy(true)
     try {
       await api.addItem<LoveTapData>('love_tap', { day: today })
-      celebrate(['❤️', '💕', '💖', '🥰'], el, 26)
+      celebrate(['❤️', '💕', '💖', '🥰'], el, 17)
+      playSound('love')
       setJustTapped(true)
       taps.reload()
     } catch {

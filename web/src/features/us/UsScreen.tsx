@@ -23,6 +23,9 @@ import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
 import { RecapCard } from './RecapCard'
+import { TodayCard } from './TodayCard'
+import { MilestoneCelebration, NextMilestone } from './MilestoneCelebration'
+import { QuickAdd } from './QuickAdd'
 import { LoveCheckIn } from './LoveCheckIn'
 import { MomentsBar } from '../moments/MomentsBar'
 import { CheckInCard } from './CheckInCard'
@@ -42,6 +45,9 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
     <>
       <MomentsBar space={space} goTo={goTo} />
       <TogetherCard space={space} today={today} goTo={goTo} />
+      <TodayCard space={space} goTo={goTo} />
+      <MilestoneCelebration space={space} />
+      <QuickAdd space={space} goTo={goTo} />
       <RecapCard space={space} />
       {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
       <Shortcuts space={space} today={today} goTo={goTo} />
@@ -101,6 +107,7 @@ function TogetherCard({ space, today, goTo }: { space: Space; today: string; goT
         <p className="hero-label">{days === 0 ? t('Day one together') : t('Our story starts soon')}</p>
       )}
       <p className="muted small">{t('since {date}', { date: formatLongDate(space.startDate) })}</p>
+      <NextMilestone startDate={space.startDate} />
       <LoveCheckIn space={space} />
     </section>
   )
@@ -506,6 +513,20 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
             {occasion ? (occasion.daysLeft === 0 ? `${occasion.title} · ${t('Today!')}` : t('{title} in {n} days', { title: occasion.title, n: occasion.daysLeft })) : t('Wishes & gift ideas')}
           </span>
           {occasion && occasion.daysLeft <= 7 && <span className="badge corner">!</span>}
+        </button>
+        <button className="card shortcut" onClick={() => goTo('album')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🖼️
+          </span>
+          <span className="shortcut-label">{t('Our album')}</span>
+          <span className="muted small">{t('All our photos')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('trips')}>
+          <span className="shortcut-emoji" aria-hidden>
+            ✈️
+          </span>
+          <span className="shortcut-label">{t('Trips')}</span>
+          <span className="muted small">{t('Plan, pack, budget')}</span>
         </button>
         <button className="card shortcut" onClick={() => goTo('bucket')}>
           <span className="shortcut-emoji" aria-hidden>

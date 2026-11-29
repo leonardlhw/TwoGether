@@ -373,3 +373,35 @@ describe('to-dos with a date and time', () => {
     expect(sortTodos(list).map((x) => x.id)).toEqual(['soon-earlier', 'soon', 'later', 'nodate', 'done'])
   })
 })
+
+import { isMilestoneDay, milestonesToday, nextMilestone } from '../features/us/milestoneLogic'
+
+describe('milestones', () => {
+  it('celebrates every 100 days, 520 and 1314', () => {
+    expect([100, 520, 1000, 1314, 99, 521].map(isMilestoneDay)).toEqual([true, true, true, true, false, false])
+  })
+
+  it('finds today’s milestones: day counts, anniversary and birthdays', () => {
+    const m = milestonesToday('2027-02-14', '2024-02-14', [{ name: 'Sam', date: '1999-02-14', me: false }, { name: 'Alex', date: '1998-12-20', me: true }])
+    expect(m.map((x) => x.key)).toEqual(['anniversary-3', 'birthday-Sam-2027'])
+    expect(milestonesToday('2026-11-10', '2024-02-14', []).map((x) => x.key)).toEqual(['days-1000'])
+  })
+
+  it('knows the next one coming', () => {
+    expect(nextMilestone('2026-11-29', '2024-02-14')).toEqual({ days: 1100, inDays: 81 })
+  })
+})
+
+import { tripDays, tripPhase } from '../features/trips/tripLogic'
+
+describe('trips', () => {
+  const trip = { name: 'Bali', emoji: '🏝️', destination: 'Bali', start: '2026-12-20', end: '2026-12-23', budget: 0 }
+  it('counts down, then shows which day we are on', () => {
+    expect(tripPhase(trip, '2026-11-29')).toMatchObject({ phase: 'upcoming', inDays: 21, days: 4 })
+    expect(tripPhase(trip, '2026-12-21')).toMatchObject({ phase: 'now', dayOf: 2 })
+    expect(tripPhase(trip, '2026-12-24').phase).toBe('past')
+  })
+  it('lists every day', () => {
+    expect(tripDays(trip)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'])
+  })
+})

@@ -5,6 +5,11 @@ import { api } from '../../lib/api'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { Item, Space } from '../../lib/types'
+import { Field } from '../../components/Field'
+import { Segmented } from '../../components/Segmented'
+import { Sheet } from '../../components/Sheet'
+import { todayISO } from '../../lib/dates'
+import { DEFAULT_BUDGET, parseAmount, type BudgetData, type ExpenseData, type Split } from '../../lib/money'
 
 /** One thing to buy. Either of us can add, tick or remove it, and both phones update live. */
 export interface ShoppingData {
@@ -57,11 +62,16 @@ export function ShoppingScreen({ space }: { space: Space }) {
     }
   }
   const remove = (i: Item<ShoppingData>) => run(() => api.removeItem(i.id)).then(list.reload)
-  const clearBasket = () => {
+  const [costFor, setCostFor] = useState<string[] | null>(null)
+  const clearBasket = async () => {
     if (!confirm(t('Remove everything in the basket?'))) return
-    run(async () => {
+    const names = basket.map((i) => i.data.text)
+    if (await run(async () => {
       for (const i of basket) await api.removeItem(i.id)
-    }).then(list.reload)
+    })) {
+      list.reload()
+      setCostFor(names) // then: how much was it? (logged in Money)
+    }
   }
 
   return (
@@ -138,6 +148,60 @@ export function ShoppingScreen({ space }: { space: Space }) {
           </ul>
         </section>
       )}
+      {costFor && <CostSheet space={space} items={costFor} onClose={() => setCostFor(null)} />}
     </div>
+  )
+}
+
+/** After shopping: how much did it cost? Saved as a Groceries expense in Money (or skip). */
+function CostSheet({ space, items, onClose }: { space: Space; items: string[]; onClose: () => void }) {
+  const partner = space.members.find((m) => m.id !== space.me)
+  const budgets = useItems<BudgetData>('budget')
+  const currency = budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency
+  const [amount, setAmount] = useState('')
+  const [paidBy, setPaidBy] = useState(space.me)
+  const [split, setSplit] = useState<Split>(partner ? 'equal' : 'personal')
+  const { busy, error, run, setError } = useSubmit()
+  const note = `${t('Groceries')}: ${items.slice(0, 5).join(', ')}${items.length > 5 ? '…' : ''}`
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const cents = parseAmount(amount)
+    if (!cents) return setError(t('Enter an amount above zero.'))
+    const data: ExpenseData = { amount: cents, note: note.slice(0, 60), category: 'Groceries', paidBy: split === 'personal' ? space.me : paidBy, split, date: todayISO() }
+    if (await run(() => api.addItem('expense', data))) {
+      celebrate(['🧾', '✨'], null, 10)
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`🧾 ${t('How much did it cost?')}`} onClose={onClose}>
+      <form className="form" onSubmit={save}>
+        <p className="muted small">{t('Save this shop as a Groceries expense in Money.')}</p>
+        <Field label={t('Amount ({currency})', { currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="85.00" autoFocus />
+        {partner && (
+          <>
+            <Segmented label={t('Who paid')} value={paidBy} onChange={setPaidBy} options={[{ value: space.me, label: t('Me') }, { value: partner.id, label: partner.displayName }]} />
+            <Segmented
+              label={t('Split')}
+              value={split}
+              onChange={setSplit}
+              options={[
+                { value: 'equal', label: t('Half each') },
+                { value: 'personal', label: t('Just mine') },
+              ]}
+            />
+          </>
+        )}
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" disabled={busy}>
+          {busy ? t('Saving…') : t('Save to Money')}
+        </button>
+        <button type="button" className="button" onClick={onClose}>
+          {t('Skip')}
+        </button>
+      </form>
+    </Sheet>
   )
 }

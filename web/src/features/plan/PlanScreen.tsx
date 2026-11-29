@@ -9,6 +9,7 @@ import { t } from '../../lib/i18n'
 import type { Item, Space } from '../../lib/types'
 import { Sheet } from '../../components/Sheet'
 import { todayISO } from '../../lib/dates'
+import { takeIntent } from '../../lib/intent'
 import { dueLabel, sortTodos, type TodoData } from './todoLogic'
 import { Goals } from './Goals'
 import { Timetable } from './Timetable'
@@ -18,6 +19,8 @@ type Section = 'goals' | 'todos' | 'timetable'
 
 export function PlanScreen({ space }: { space: Space }) {
   const [section, setSection] = useState<Section>('todos')
+  // Opened from Quick add: jump into the new to-do box.
+  const [quickTodo] = useState(() => takeIntent('add-todo'))
   return (
     <>
       <Segmented
@@ -31,7 +34,7 @@ export function PlanScreen({ space }: { space: Space }) {
         ]}
       />
       {section === 'goals' && <Goals space={space} />}
-      {section === 'todos' && <Todos space={space} />}
+      {section === 'todos' && <Todos space={space} focus={quickTodo} />}
       {section === 'timetable' && <Timetable space={space} />}
     </>
   )
@@ -54,7 +57,7 @@ function whoOptions(space: Space) {
 }
 
 
-function Todos({ space }: { space: Space }) {
+function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   const todos = useItems<TodoData>('todo')
   const [text, setText] = useState('')
   const [assignee, setAssignee] = useState('both')
@@ -88,7 +91,7 @@ function Todos({ space }: { space: Space }) {
   return (
     <section className="card">
       <form className="form inline-form" onSubmit={add}>
-        <Field label={t('New to-do')} value={text} onChange={(e) => setText(e.target.value)} required maxLength={80} placeholder={t('Book the cinema tickets')} />
+        <Field label={t('New to-do')} value={text} onChange={(e) => setText(e.target.value)} required maxLength={80} placeholder={t('Book the cinema tickets')} autoFocus={focus} />
         <Segmented label={t('Who')} value={assignee} onChange={setAssignee} options={whoOptions(space)} />
         {withDate ? (
           <div className="due-fields">
