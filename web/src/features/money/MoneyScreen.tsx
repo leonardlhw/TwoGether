@@ -36,7 +36,8 @@ export function MoneyScreen({ space }: { space: Space }) {
   const expenses = useItems<ExpenseData>('expense')
   const budgets = useItems<BudgetData>('budget')
   const budgetItem = budgets.data?.[0] ?? null
-  const budget = budgetItem?.data ?? DEFAULT_BUDGET
+  // Fill in anything missing, so an incomplete budget never shows "undefined".
+  const budget: BudgetData = { ...DEFAULT_BUDGET, ...budgetItem?.data, currency: budgetItem?.data.currency || DEFAULT_BUDGET.currency }
   const incomes = useItems<IncomeData>('income')
   const list = expenses.data ?? []
   const incomeList = incomes.data ?? []

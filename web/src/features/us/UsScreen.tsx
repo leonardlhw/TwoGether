@@ -435,7 +435,13 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           </span>
           <span className="shortcut-label">{t('Habit jar')}</span>
           <span className={fullJars ? 'small danger-text' : 'muted small'}>
-            {fullJars ? t('{n} jar full!', { n: fullJars }) : t('{n} habits', { n: habits.data?.length ?? 0 })}
+            {fullJars === 1
+              ? t('1 jar is full!')
+              : fullJars
+                ? t('{n} jars are full!', { n: fullJars })
+                : (habits.data?.length ?? 0) === 1
+                  ? t('1 habit')
+                  : t('{n} habits', { n: habits.data?.length ?? 0 })}
           </span>
         </button>
         <button className="card shortcut" onClick={() => goTo('body')}>
@@ -443,7 +449,7 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
             💧
           </span>
           <span className="shortcut-label">{t('Water & poop')}</span>
-          <span className="muted small">{t('{n} / {total} ml today', { n: waterOn(water.data ?? [], space.me, today), total: goalOf(goals.data, space.me).waterMl })}</span>
+          <span className="muted small">💧 {(waterOn(water.data ?? [], space.me, today) / 1000).toFixed(1)} / {(goalOf(goals.data, space.me).waterMl / 1000).toFixed(1)} L</span>
         </button>
       </div>
     </>

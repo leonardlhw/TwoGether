@@ -12,7 +12,7 @@ import { LettersScreen } from './letters/LettersScreen'
 import { MemoriesScreen } from './memories/MemoriesScreen'
 import { MoneyScreen } from './money/MoneyScreen'
 import { MoreScreen } from './more/MoreScreen'
-import { FloatingPet } from './pets/FloatingPet'
+import { FloatingPets } from './pets/FloatingPet'
 import { PetsScreen } from './pets/PetsScreen'
 import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
@@ -118,7 +118,7 @@ export function Shell({ space }: { space: Space }) {
       </main>
 
       <MoodBurst space={space} />
-      <FloatingPet space={space} />
+      <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>
         {TABS.map((x) => (

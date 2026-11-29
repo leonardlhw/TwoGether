@@ -17,9 +17,10 @@ export function Sticker({ code, size }: { code: string; size: 'big' | 'small' })
   const value = code.slice(2)
   if (kind === 'p:') return <PhotoSticker photoId={value} size={size} />
   if (kind === 'w:') return <span className={`word-sticker ${size}`}>{t(value)}</span>
+  // 'e:' emoji; anything without a known prefix is shown as it is rather than as an empty bubble.
   return (
     <span className={`emoji-sticker ${size}`} aria-hidden={size === 'small'}>
-      {value}
+      {kind === 'e:' ? value : code}
     </span>
   )
 }

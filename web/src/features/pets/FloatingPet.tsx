@@ -5,26 +5,68 @@ import { usePhotoUrl } from '../../lib/photos'
 import type { Item, Space } from '../../lib/types'
 import { SPECIES, type PetData } from './pets'
 
-/** My floating pet settings: one private "floating_pet" item each, so it follows me to all my devices. */
+/**
+ * My floating pet settings: one private "floating_pet" item each, so they follow me to all my devices.
+ * Every pet floats; each can be hidden, given my own picture, or my own recorded sound.
+ */
 export interface FloatingPetData {
   show: boolean
-  /** Which of our pets to show (its photo and sound). */
-  petId: string | null
-  /** My own uploaded picture instead of a pet photo. */
+  /** Pet ids I chose not to show. */
+  hidden?: string[]
+  /** Pet id (or OWN) -> my uploaded picture for it. */
+  images?: Record<string, string>
+  /** Pet id (or OWN) -> my recorded sound for it. */
+  voices?: Record<string, string>
+  /** Older single-pet settings, carried over to the pet they were for. */
+  petId?: string | null
+  imageId?: string | null
+  voiceId?: string | null
+}
+
+/** A floater that is just my own picture, for when we have no pets. */
+export const OWN = '_own'
+
+export interface Floater {
+  id: string
+  name: string
+  species: string
+  petPhotoId: string | null
   imageId: string | null
-  /** My own recorded sound instead of the made-up one. */
   voiceId: string | null
 }
 
-export const DEFAULT_FLOATING: FloatingPetData = { show: true, petId: null, imageId: null, voiceId: null }
-
-export function floatingSettings(items: Item<FloatingPetData>[] | null, me: string): { item: Item<FloatingPetData> | null; data: FloatingPetData } {
+export function floatingSettings(items: Item<FloatingPetData>[] | null, me: string, pets: Item<PetData>[] | null = null) {
   const item = items?.find((i) => i.owner === me) ?? null
-  return { item, data: { ...DEFAULT_FLOATING, ...item?.data } }
+  const raw = item?.data ?? { show: true }
+  const legacyFor = raw.petId ?? pets?.[0]?.id ?? OWN
+  const data: Required<Pick<FloatingPetData, 'show' | 'hidden' | 'images' | 'voices'>> = {
+    show: raw.show ?? true,
+    hidden: raw.hidden ?? [],
+    images: raw.images ?? (raw.imageId ? { [legacyFor]: raw.imageId } : {}),
+    voices: raw.voices ?? (raw.voiceId ? { [legacyFor]: raw.voiceId } : {}),
+  }
+  return { item, data }
 }
 
-const SIZE = 68
-const POS_KEY = 'twogether.petPos'
+export type FloatingSettings = ReturnType<typeof floatingSettings>['data']
+
+/** Everything that floats: each pet I haven't hidden, plus my own picture if we have no pets. */
+export function floaters(data: FloatingSettings, pets: Item<PetData>[]): Floater[] {
+  const list: Floater[] = pets.map((p) => ({
+    id: p.id,
+    name: p.data.name,
+    species: p.data.species,
+    petPhotoId: p.data.photoId,
+    imageId: data.images[p.id] ?? null,
+    voiceId: data.voices[p.id] ?? null,
+  }))
+  if (!pets.length && data.images[OWN]) {
+    list.push({ id: OWN, name: '', species: 'Other', petPhotoId: null, imageId: data.images[OWN], voiceId: data.voices[OWN] ?? null })
+  }
+  return list.filter((f) => !data.hidden.includes(f.id))
+}
+
+const SIZE = 58
 
 const LINES = [
   'Pat pat! 🥰',
@@ -42,18 +84,32 @@ const LINES = [
 ]
 export const PET_LINES = LINES
 
-function savedPos(): { x: number; y: number } {
+const posKey = (id: string) => `twogether.petPos.${id}`
+
+/** Where this pet was left on this phone; new pets line up down the right edge. */
+function savedPos(id: string, index: number): { x: number; y: number } {
   try {
-    const p = JSON.parse(localStorage.getItem(POS_KEY) ?? 'null')
-    if (p && typeof p.x === 'number') return { x: p.x * innerWidth, y: p.y * innerHeight }
+    const p = JSON.parse(localStorage.getItem(posKey(id)) ?? 'null')
+    if (p && typeof p.x === 'number') return clamp({ x: p.x * innerWidth, y: p.y * innerHeight })
   } catch {
     // fall back to the default spot
   }
-  return { x: innerWidth - SIZE - 14, y: innerHeight - SIZE - 150 }
+  return clamp({ x: innerWidth, y: innerHeight - SIZE - 96 - index * (SIZE + 12) })
 }
 
+export function resetPetPositions() {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith('twogether.petPos')).forEach((k) => localStorage.removeItem(k))
+  } catch {
+    // nothing saved
+  }
+}
+
+/** Parked pets tuck partly past the screen edge, so they cover less of the page but stay easy to grab. */
+const TUCK = SIZE * 0.4
+
 function clamp(p: { x: number; y: number }) {
-  return { x: Math.min(Math.max(4, p.x), innerWidth - SIZE - 4), y: Math.min(Math.max(50, p.y), innerHeight - SIZE - 70) }
+  return { x: Math.min(Math.max(-TUCK, p.x), innerWidth - SIZE + TUCK), y: Math.min(Math.max(50, p.y), innerHeight - SIZE - 70) }
 }
 
 let audio: AudioContext | null = null
@@ -112,19 +168,47 @@ export function playSpeciesSound(species: string) {
   }
 }
 
-/** Our pet floats over every screen. Drag it anywhere; tap it and it says something. */
-export function FloatingPet({ space }: { space: Space }) {
+/** Our pets float over every screen. Drag them anywhere; tap one and it says something. */
+export function FloatingPets({ space }: { space: Space }) {
   const settings = useItems<FloatingPetData>('floating_pet')
   const pets = useItems<PetData>('pet')
-  const { data } = floatingSettings(settings.data, space.me)
-  const pet = pets.data?.find((p) => p.id === data.petId) ?? pets.data?.[0] ?? null
-  const customImage = usePhotoUrl(data.imageId)
-  const petPhoto = usePhotoUrl(data.imageId ? null : pet?.data.photoId)
-  const voice = usePhotoUrl(data.voiceId)
+  const [faded, setFaded] = useState(false)
 
-  const [pos, setPos] = useState(savedPos)
+  // Fade while scrolling so they never hide what you're reading for long.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onScroll = () => {
+      setFaded(true)
+      clearTimeout(timer)
+      timer = setTimeout(() => setFaded(false), 700)
+    }
+    addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      removeEventListener('scroll', onScroll)
+      clearTimeout(timer)
+    }
+  }, [])
+
+  if (!settings.data || !pets.data) return null
+  const { data } = floatingSettings(settings.data, space.me, pets.data)
+  if (!data.show) return null
+  return (
+    <>
+      {floaters(data, pets.data).map((f, i) => (
+        <FloatingPet key={f.id} floater={f} index={i} faded={faded} />
+      ))}
+    </>
+  )
+}
+
+function FloatingPet({ floater, index, faded }: { floater: Floater; index: number; faded: boolean }) {
+  const customImage = usePhotoUrl(floater.imageId)
+  const petPhoto = usePhotoUrl(floater.imageId ? null : floater.petPhotoId)
+  const voice = usePhotoUrl(floater.voiceId)
+  const [pos, setPos] = useState(() => savedPos(floater.id, index))
   const [bubble, setBubble] = useState<string | null>(null)
   const [bounce, setBounce] = useState(0)
+  const [settling, setSettling] = useState(false)
   const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
   const bubbleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -135,23 +219,19 @@ export function FloatingPet({ space }: { space: Space }) {
   }, [])
   useEffect(() => () => clearTimeout(bubbleTimer.current), [])
 
-  // Nothing to show until there is a pet or my own picture (and I haven't hidden it).
-  if (!settings.data || !pets.data || !data.show || (!pet && !data.imageId)) return null
-
-  const species = pet?.data.species ?? 'Other'
-  const emoji = SPECIES.find((s) => s.value === species)?.emoji ?? '🐾'
+  const emoji = SPECIES.find((s) => s.value === floater.species)?.emoji ?? '🐾'
 
   function speak() {
     setBounce((b) => b + 1)
     const line = t(LINES[Math.floor(Math.random() * LINES.length)])
-    setBubble(pet ? `${pet.data.name}: ${line}` : line)
+    setBubble(floater.name ? `${floater.name}: ${line}` : line)
     clearTimeout(bubbleTimer.current)
     bubbleTimer.current = setTimeout(() => setBubble(null), 2600)
     navigator.vibrate?.(30)
     if (voice) {
-      new Audio(voice).play().catch(() => playSpeciesSound(species))
+      new Audio(voice).play().catch(() => playSpeciesSound(floater.species))
     } else {
-      playSpeciesSound(species)
+      playSpeciesSound(floater.species)
     }
   }
 
@@ -171,8 +251,13 @@ export function FloatingPet({ space }: { space: Space }) {
     drag.current = null
     if (!d) return
     if (!d.moved) return speak()
+    // Snap to the nearest side, like chat bubbles on a phone, so it stays out of the middle.
+    const snapped = clamp({ x: pos.x + SIZE / 2 < innerWidth / 2 ? 0 : innerWidth, y: pos.y })
+    setSettling(true)
+    setPos(snapped)
+    setTimeout(() => setSettling(false), 320)
     try {
-      localStorage.setItem(POS_KEY, JSON.stringify({ x: pos.x / innerWidth, y: pos.y / innerHeight }))
+      localStorage.setItem(posKey(floater.id), JSON.stringify({ x: snapped.x / innerWidth, y: snapped.y / innerHeight }))
     } catch {
       // position just won't be remembered
     }
@@ -180,7 +265,7 @@ export function FloatingPet({ space }: { space: Space }) {
 
   const leftSide = pos.x < innerWidth / 2
   return (
-    <div className="floating-pet" style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}>
+    <div className={`floating-pet${faded ? ' faded' : ''}${settling ? ' settling' : ''}`} style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}>
       {bubble && (
         <div className={leftSide ? 'pet-bubble left' : 'pet-bubble'} role="status">
           {bubble}
@@ -193,7 +278,7 @@ export function FloatingPet({ space }: { space: Space }) {
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={() => (drag.current = null)}
-        aria-label={t('Tap {name}', { name: pet?.data.name ?? t('pet') })}
+        aria-label={t('Tap {name}', { name: floater.name || t('pet') })}
       >
         {customImage ? <img src={customImage} alt="" draggable={false} /> : petPhoto ? <img src={petPhoto} alt="" draggable={false} /> : <span>{emoji}</span>}
       </button>

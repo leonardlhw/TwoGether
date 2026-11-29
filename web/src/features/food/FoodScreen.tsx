@@ -186,7 +186,7 @@ function PlacesCard({ places, meals, onChange }: { places: Item<PlaceData>[]; me
                       {p.data.name} <span className="muted small">{PRICE[p.data.price]}</span>
                     </p>
                     <p className="muted small">
-                      {[p.data.cuisine, days === null ? t('not tried yet') : days === 0 ? t('eaten today') : t('eaten {n} days ago', { n: days })]
+                      {[p.data.cuisine, days === null ? t('not tried yet') : days === 0 ? t('eaten today') : days === 1 ? t('eaten yesterday') : t('eaten {n} days ago', { n: days })]
                         .filter(Boolean)
                         .join(' · ')}
                     </p>

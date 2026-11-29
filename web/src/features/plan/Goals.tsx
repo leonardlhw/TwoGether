@@ -14,7 +14,7 @@ import { EMOJIS, IDEAS, isDone, pace, percent, type GoalData, type GoalIdea, typ
 export function Goals({ space }: { space: Space }) {
   const goals = useItems<GoalData>('goal')
   const budgets = useItems<BudgetData>('budget')
-  const currency = budgets.data?.[0]?.data.currency ?? DEFAULT_BUDGET.currency
+  const currency = budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency
   const [editing, setEditing] = useState<Item<GoalData> | GoalIdea | 'blank' | null>(null)
   const [showDone, setShowDone] = useState(false)
   const close = useCallback(() => setEditing(null), [])

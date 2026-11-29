@@ -59,7 +59,8 @@ export function Wheel({ labels, pick, onDone }: { labels: string[]; pick: { inde
             key={i}
             x={r}
             y={r}
-            transform={`rotate(${(i + 0.5) * seg - 90} ${r} ${r}) translate(${r * 0.56} 0)`}
+            // Labels on the left half would read upside down, so turn those round.
+            transform={`rotate(${(i + 0.5) * seg - 90} ${r} ${r}) translate(${r * 0.56} 0)${(i + 0.5) * seg > 180 ? ` rotate(180 ${r} ${r})` : ''}`}
             textAnchor="middle"
             dominantBaseline="middle"
             fontSize={n > 8 ? 7 : 9}
