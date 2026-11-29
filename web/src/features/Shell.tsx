@@ -158,7 +158,7 @@ export function Shell({ space }: { space: Space }) {
             🔍
           </button>
         )}
-        {tab !== 'more' && (
+        {tab === 'us' && (
           <button className="icon-button gear" onClick={() => setTab('more')} aria-label={t('Settings')}>
             <GearIcon />
           </button>
