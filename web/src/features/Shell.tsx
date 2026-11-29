@@ -172,8 +172,9 @@ export function Shell({ space }: { space: Space }) {
             🔍
           </button>
         )}
-        {tab === 'us' && (
-          <button className="icon-button gear" onClick={() => setTab('more')} aria-label={t('Settings')}>
+        {/* On a phone only on Us (less clutter); on a wide screen like an iPad, everywhere. */}
+        {tab !== 'more' && (
+          <button className={tab === 'us' ? 'icon-button gear' : 'icon-button gear wide-only'} onClick={() => setTab('more')} aria-label={t('Settings')}>
             <GearIcon />
           </button>
         )}

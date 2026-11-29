@@ -5199,3 +5199,5 @@ body { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .avatar-scene *, .scene-person { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+/* Settings ⚙️: on phones only on Us; on wider screens (iPad) on every screen. */
+@media (max-width: 699px) { .gear.wide-only { display: none; } }
