@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { UpdateBanner } from './components/UpdateBanner'
 import { AuthScreen } from './features/auth/AuthScreen'
 import { Shell } from './features/Shell'
 import { useLang, useSpace, useToken } from './lib/hooks'
@@ -9,7 +10,12 @@ export function App() {
   const token = useToken()
   const lang = useLang()
   // Keyed by token so signing in as someone else starts fresh, and by language so every text redraws.
-  return token ? <SignedIn key={token + lang} /> : <AuthScreen key={lang} />
+  return (
+    <>
+      <UpdateBanner />
+      {token ? <SignedIn key={token + lang} /> : <AuthScreen key={lang} />}
+    </>
+  )
 }
 
 function SignedIn() {

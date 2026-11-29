@@ -10,10 +10,13 @@ const proxy = {
 }
 
 export default defineConfig({
+  // Shown in Settings, so you can see which version a phone is running.
+  define: { __APP_VERSION__: JSON.stringify(new Date().toISOString().slice(0, 19).replace('T', ' ')) },
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': a new version waits until you tap Update in the app's banner (UpdateBanner.tsx).
+      registerType: 'prompt',
       // Never answer API calls or the live socket from the offline cache.
       workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/ws/], importScripts: ['push-sw.js'] },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],

@@ -403,4 +403,7 @@ export const zh: Record<string, string> = {
   "Dots": "圆点",
   "Stars": "星星",
   "My photo": "我的照片",
+  "A new version of TwoGether is ready": "TwoGether 有新版本啦",
+  "Later": "稍后",
+  "Version": "版本",
 }

@@ -129,6 +129,7 @@ function DataAndAccount({ partnerName }: { partnerName?: string }) {
         {t('Leave our space')}
       </button>
       {error && <p className="error">{error}</p>}
+      <p className="muted small version">{t('Version')} {__APP_VERSION__}</p>
     </section>
   )
 }
