@@ -109,3 +109,31 @@ describe('income and spending stats', () => {
     expect(shiftMonth('2026-12', 1)).toBe('2027-01')
   })
 })
+
+import { eventsOn, occursOn } from './freeTime'
+
+describe('repeating events', () => {
+  const classes = { title: 'Class', date: '2026-11-02', start: '09:00', end: '12:00', who: 'a', repeat: 'weekly' as const, until: '2026-12-31' }
+
+  it('happens every week on the same weekday, from its first day until its end', () => {
+    expect(occursOn(classes, '2026-11-02')).toBe(true)
+    expect(occursOn(classes, '2026-11-30')).toBe(true)
+    expect(occursOn(classes, '2026-11-03')).toBe(false)
+    expect(occursOn(classes, '2026-10-26')).toBe(false) // before it starts
+    expect(occursOn(classes, '2027-01-04')).toBe(false) // after it ends
+    expect(occursOn({ ...classes, repeat: undefined }, '2026-11-09')).toBe(false) // one-off
+  })
+
+  it('counts weekly events when finding free time, and lists a day in order', () => {
+    const items = [
+      { id: '2', data: { title: 'Gym', date: '2026-11-30', start: '19:00', end: '20:00', who: 'b' } },
+      { id: '1', data: classes },
+    ]
+    expect(eventsOn(items, '2026-11-30').map((i) => i.id)).toEqual(['1', '2'])
+    expect(freeTogether(items.map((i) => i.data), '2026-11-30')).toEqual([
+      { start: '08:00', end: '09:00' },
+      { start: '12:00', end: '19:00' },
+      { start: '20:00', end: '23:00' },
+    ])
+  })
+})

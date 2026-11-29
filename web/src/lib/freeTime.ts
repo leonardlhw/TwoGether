@@ -1,13 +1,30 @@
+import { daysBetween } from './dates'
 import type { ISODate } from './types'
 
 export interface EventData {
   title: string
+  /** The first (or only) day. */
   date: ISODate
   /** 'HH:MM' */
   start: string
   end: string
   /** A member id, or 'both'. */
   who: string
+  /** 'weekly' repeats on the same weekday from `date` on (until `until`, if set). Older events have none. */
+  repeat?: 'none' | 'weekly'
+  until?: ISODate | null
+}
+
+/** Does this event happen on `day`? One-off events on their date; weekly ones on the same weekday. */
+export function occursOn(e: EventData, day: ISODate): boolean {
+  if (e.repeat !== 'weekly') return e.date === day
+  const diff = daysBetween(e.date, day)
+  return diff >= 0 && diff % 7 === 0 && (!e.until || day <= e.until)
+}
+
+/** The events of one day, earliest first. */
+export function eventsOn<T extends { data: EventData }>(items: T[], day: ISODate): T[] {
+  return items.filter((i) => occursOn(i.data, day)).sort((a, b) => a.data.start.localeCompare(b.data.start))
 }
 
 export const DAY_START = '08:00'
@@ -28,7 +45,7 @@ export function toHHMM(minutes: number): string {
  */
 export function freeTogether(events: EventData[], date: ISODate, minLength = 30): { start: string; end: string }[] {
   const busy = events
-    .filter((e) => e.date === date)
+    .filter((e) => occursOn(e, date))
     .map((e) => [toMinutes(e.start), toMinutes(e.end)] as const)
     .filter(([s, e]) => e > s)
     .sort((a, b) => a[0] - b[0])

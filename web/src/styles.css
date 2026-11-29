@@ -2489,3 +2489,331 @@ button:not(:disabled):active {
 .update-banner .icon-button {
   color: var(--bg);
 }
+
+/* Timetable */
+
+:root {
+  --who-me: var(--accent);
+  --who-partner: #2a78d6;
+  --who-both: #8a63d2;
+}
+
+.week {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.week-nav > span:first-of-type {
+  flex: 1;
+  text-align: center;
+  font-weight: 600;
+}
+
+.week-nav .icon-button {
+  font-size: 1.5rem;
+}
+
+.week-spacer {
+  width: 0;
+}
+
+.week-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.week-day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 0 5px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: none;
+}
+
+.week-name {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.week-num {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.week-day.today .week-num {
+  color: var(--accent);
+}
+
+.week-day.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.week-day.selected .week-name,
+.week-day.selected .week-num {
+  color: var(--accent-ink);
+}
+
+.week-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.week-day.selected .week-dot {
+  background: var(--accent-ink);
+}
+
+.week-dot.empty {
+  visibility: hidden;
+}
+
+.tt-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 12px 12px;
+}
+
+.tt-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tt-day {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.tt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.tt-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.tt-dot.me {
+  background: var(--who-me);
+}
+
+.tt-dot.partner {
+  background: var(--who-partner);
+}
+
+.tt-dot.both {
+  background: var(--who-both);
+}
+
+.tt-dot.free {
+  background: color-mix(in srgb, var(--good) 35%, transparent);
+}
+
+.tt-scroll {
+  max-height: 58dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  -webkit-overflow-scrolling: touch;
+}
+
+.tt-columns-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.tt-col-name {
+  padding: 6px 4px;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-col-name.me {
+  color: var(--who-me);
+}
+
+.tt-col-name.partner {
+  color: var(--who-partner);
+}
+
+.tt-grid {
+  position: relative;
+  display: grid;
+}
+
+.tt-hours {
+  position: relative;
+}
+
+.tt-hours span {
+  position: absolute;
+  right: 6px;
+  transform: translateY(-50%);
+  font-size: 0.66rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-hours span:first-child {
+  transform: none;
+}
+
+.tt-area {
+  position: relative;
+  border-left: 1px solid var(--border);
+}
+
+.tt-hour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.tt-free {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--good) 13%, transparent);
+  border-top: 1px dashed color-mix(in srgb, var(--good) 45%, transparent);
+  border-bottom: 1px dashed color-mix(in srgb, var(--good) 45%, transparent);
+  pointer-events: none;
+}
+
+.tt-free span {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--good);
+}
+
+.tt-cols {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+
+.tt-col {
+  position: relative;
+  cursor: copy;
+}
+
+.tt-col + .tt-col {
+  border-left: 1px dashed var(--border);
+}
+
+.tt-event {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  padding: 3px 6px;
+  overflow: hidden;
+  border: 0;
+  border-left: 3px solid;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--surface);
+}
+
+.tt-event strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-event span {
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-event.me {
+  border-color: var(--who-me);
+  background: color-mix(in srgb, var(--who-me) 22%, var(--surface));
+}
+
+.tt-event.partner {
+  border-color: var(--who-partner);
+  background: color-mix(in srgb, var(--who-partner) 22%, var(--surface));
+}
+
+.tt-event.both {
+  z-index: 2;
+  border-color: var(--who-both);
+  background: color-mix(in srgb, var(--who-both) 24%, var(--surface));
+}
+
+.tt-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  border-top: 2px solid #e5484d;
+  pointer-events: none;
+}
+
+.tt-now span {
+  position: absolute;
+  left: -5px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+
+.tt-hint {
+  text-align: center;
+}
+
+.tt-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tt-head > .button {
+  flex: none;
+  white-space: nowrap;
+}

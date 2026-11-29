@@ -3,12 +3,11 @@ import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { daysBetween, formatDate, todayISO } from '../../lib/dates'
-import { freeTogether, type EventData } from '../../lib/freeTime'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { Item, Space } from '../../lib/types'
 import { Goals } from './Goals'
+import { Timetable } from './Timetable'
 
 
 interface TodoData {
@@ -112,107 +111,5 @@ function Todos({ space }: { space: Space }) {
       )}
       {error && <p className="error">{error}</p>}
     </section>
-  )
-}
-
-function shiftDate(date: string, days: number): string {
-  const [y, m, d] = date.split('-').map(Number)
-  const next = new Date(Date.UTC(y, m - 1, d + days))
-  return next.toISOString().slice(0, 10)
-}
-
-function Timetable({ space }: { space: Space }) {
-  const today = todayISO()
-  const events = useItems<EventData>('event')
-  const [date, setDate] = useState(today)
-  const [title, setTitle] = useState('')
-  const [start, setStart] = useState('09:00')
-  const [end, setEnd] = useState('10:00')
-  const [who, setWho] = useState(space.me)
-  const { busy, error, run, setError } = useSubmit()
-
-  const all = (events.data ?? []).map((e) => e.data)
-  const day = (events.data ?? []).filter((e) => e.data.date === date).sort((a, b) => a.data.start.localeCompare(b.data.start))
-  const free = freeTogether(all, date)
-  const offset = daysBetween(today, date)
-
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    if (end <= start) {
-      setError(t('The end time must be after the start time.'))
-      return
-    }
-    if (await run(() => api.addItem<EventData>('event', { title: title.trim(), date, start, end, who }))) {
-      setTitle('')
-      events.reload()
-    }
-  }
-
-  async function remove(item: Item<EventData>) {
-    if (await run(() => api.removeItem(item.id))) events.reload()
-  }
-
-  return (
-    <>
-      <section className="card">
-        <div className="day-nav">
-          <button className="button small" onClick={() => setDate(shiftDate(date, -1))} aria-label={t('Previous day')}>
-            ‹
-          </button>
-          <p>
-            <strong>{offset === 0 ? t('Today') : offset === 1 ? t('Tomorrow') : offset === -1 ? t('Yesterday') : formatDate(date)}</strong>
-            {Math.abs(offset) <= 1 && <span className="muted small"> · {formatDate(date)}</span>}
-          </p>
-          <button className="button small" onClick={() => setDate(shiftDate(date, 1))} aria-label={t('Next day')}>
-            ›
-          </button>
-        </div>
-
-        <h2 className="free-title">{t('Free together')}</h2>
-        {free.length === 0 ? (
-          <p className="muted small">{t('No free time together between 08:00 and 23:00.')}</p>
-        ) : (
-          <div className="chips">
-            {free.map((f) => (
-              <span key={f.start} className="chip free">
-                {f.start}–{f.end}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <ul className="list schedule">
-          {day.length === 0 && <li className="muted small">{t('Nothing planned this day.')}</li>}
-          {day.map((item) => (
-            <li key={item.id}>
-              <span className="num time">
-                {item.data.start}–{item.data.end}
-              </span>
-              <div>
-                <p>{item.data.title}</p>
-                <p className="muted small">{whoName(space, item.data.who)}</p>
-              </div>
-              <button className="icon-button" onClick={() => remove(item)} aria-label={t('Delete')}>
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <form className="card form" onSubmit={add}>
-        <h2>{t('Add to {day}', { day: formatDate(date) })}</h2>
-        <Field label={t('What')} value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={50} placeholder={t('Class, work shift, gym…')} />
-        <div className="two-col">
-          <Field label={t('From')} type="time" value={start} onChange={(e) => setStart(e.target.value)} required />
-          <Field label={t('To')} type="time" value={end} onChange={(e) => setEnd(e.target.value)} required />
-        </div>
-        <Segmented label={t('Who')} value={who} onChange={setWho} options={whoOptions(space)} />
-        {error && <p className="error">{error}</p>}
-        <button className="button primary" disabled={busy}>
-          {t('Add')}
-        </button>
-      </form>
-    </>
   )
 }
