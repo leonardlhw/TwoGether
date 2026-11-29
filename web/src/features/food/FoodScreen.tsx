@@ -8,7 +8,8 @@ import { api } from '../../lib/api'
 import { daysBetween, formatDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
-import type { Item, ISODate } from '../../lib/types'
+import type { Item, ISODate, Space } from '../../lib/types'
+import { MealsDiary } from '../meals/MealsDiary'
 import { Wheel } from './Wheel'
 
 export interface PlaceData {
@@ -26,7 +27,42 @@ export interface MealData {
 
 const PRICE = ['', '$', '$$', '$$$']
 
-export function FoodScreen() {
+const VIEW_KEY = 'twogether.foodView'
+
+/** Food: our meal diary (what we ate) and the wheel (what to eat). */
+export function FoodScreen({ space }: { space: Space }) {
+  const [view, setViewNow] = useState<'diary' | 'wheel'>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'wheel' ? 'wheel' : 'diary'
+    } catch {
+      return 'diary'
+    }
+  })
+  const setView = (v: 'diary' | 'wheel') => {
+    setViewNow(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      // not important
+    }
+  }
+  return (
+    <div className="stack">
+      <Segmented
+        label={t('Food')}
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'diary', label: `🍽️ ${t('Meal diary')}` },
+          { value: 'wheel', label: `🎡 ${t('What to eat')}` },
+        ]}
+      />
+      {view === 'diary' ? <MealsDiary space={space} /> : <FoodWheel />}
+    </div>
+  )
+}
+
+function FoodWheel() {
   const places = useItems<PlaceData>('place')
   const meals = useItems<MealData>('meal', 50)
   const list = places.data ?? []

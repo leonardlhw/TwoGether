@@ -31,6 +31,7 @@ const SOURCES: Source[] = [
   { kind: 'todo', icon: '✅', label: 'To-dos', tab: 'plan', text: (d) => [s(d.text)] },
   { kind: 'goal', icon: '🎯', label: 'Goals', tab: 'plan', text: (d) => [s(d.title)] },
   { kind: 'event', icon: '🗓️', label: 'Timetable', tab: 'plan', text: (d) => [s(d.title)] },
+  { kind: 'meal_log', icon: '🍽️', label: 'Meal diary', tab: 'food', text: (d) => [s(d.text), s(d.place)] },
   { kind: 'place', icon: '🍜', label: 'Food', tab: 'food', text: (d) => [s(d.name), s(d.cuisine)] },
   { kind: 'wish', icon: '🎁', label: 'Wishlist', tab: 'wishes', text: (d) => [s(d.title), s(d.note)] },
   { kind: 'gift_idea', icon: '🤫', label: 'Gift ideas', tab: 'wishes', text: (d) => [s(d.title), s(d.note)] },

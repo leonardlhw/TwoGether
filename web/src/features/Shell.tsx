@@ -173,7 +173,7 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'chat' && <ChatScreen space={space} messages={chat.data} onSent={chat.reload} />}
         {tab === 'plan' && <PlanScreen space={space} />}
         {tab === 'money' && <MoneyScreen space={space} />}
-        {tab === 'food' && <FoodScreen />}
+        {tab === 'food' && <FoodScreen space={space} />}
         {tab === 'pets' && <PetsScreen space={space} />}
         {tab === 'more' && <MoreScreen space={space} />}
         {tab === 'memories' && <MemoriesScreen />}

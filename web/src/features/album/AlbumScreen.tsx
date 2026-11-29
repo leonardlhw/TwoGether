@@ -8,7 +8,7 @@ import { usePhotoUrl } from '../../lib/photos'
 import type { Item } from '../../lib/types'
 import { monthLabel } from '../money/charts'
 
-type Source = 'all' | 'chat' | 'moments' | 'memories' | 'pets'
+type Source = 'all' | 'chat' | 'moments' | 'memories' | 'meals' | 'pets'
 
 interface Photo {
   id: string
@@ -24,6 +24,7 @@ export function AlbumScreen() {
   const moments = useItems<Any>('moment')
   const memories = useItems<Any>('memory')
   const pets = useItems<Any>('pet_photo')
+  const meals = useItems<Any>('meal_log')
   const [source, setSource] = useState<Source>('all')
   const [viewing, setViewing] = useState<number | null>(null)
 
@@ -34,6 +35,7 @@ export function AlbumScreen() {
   add(chat.data, 'chat', (d) => (d.viewOnce ? [] : [s(d.photoId)].filter(Boolean) as string[]))
   add(moments.data, 'moments', (d) => [s(d.photoId)].filter(Boolean) as string[])
   add(memories.data, 'memories', (d) => (Array.isArray(d.photoIds) ? (d.photoIds as string[]) : []), (i) => (s(i.data.date) ? `${i.data.date}T12:00:00` : i.createdAt))
+  add(meals.data, 'meals', (d) => [s(d.photoId)].filter(Boolean) as string[], (i) => (s(i.data.date) ? `${i.data.date}T12:00:00` : i.createdAt))
   add(pets.data, 'pets', (d) => [s(d.photoId)].filter(Boolean) as string[])
 
   const shown = photos.filter((p) => source === 'all' || p.source === source).sort((a, b) => b.at.localeCompare(a.at))
@@ -42,7 +44,7 @@ export function AlbumScreen() {
     const m = todayISO(new Date(p.at)).slice(0, 7)
     months.set(m, [...(months.get(m) ?? []), p])
   }
-  const loading = !chat.data || !moments.data || !memories.data || !pets.data
+  const loading = !chat.data || !moments.data || !memories.data || !pets.data || !meals.data
 
   return (
     <div className="stack">
@@ -55,6 +57,7 @@ export function AlbumScreen() {
           { value: 'chat', label: '💬' },
           { value: 'moments', label: '📸' },
           { value: 'memories', label: '💞' },
+          { value: 'meals', label: '🍽️' },
           { value: 'pets', label: '🐾' },
         ]}
       />
@@ -63,7 +66,7 @@ export function AlbumScreen() {
           <span className="empty-emoji" aria-hidden>
             🖼️
           </span>
-          <p className="muted">{t('No photos here yet. Photos from chat, moments, memories and pets all show up here.')}</p>
+          <p className="muted">{t('No photos here yet. Photos from chat, moments, memories, meals and pets all show up here.')}</p>
         </section>
       )}
       {[...months.entries()].map(([month, list]) => (
@@ -83,7 +86,7 @@ export function AlbumScreen() {
   )
 }
 
-const BADGE: Record<Photo['source'], string> = { chat: '💬', moments: '📸', memories: '💞', pets: '🐾' }
+const BADGE: Record<Photo['source'], string> = { chat: '💬', moments: '📸', memories: '💞', meals: '🍽️', pets: '🐾' }
 
 function Thumb({ id, source, onOpen }: { id: string; source: Photo['source']; onOpen: () => void }) {
   const url = usePhotoUrl(id)

@@ -8,6 +8,7 @@ import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
+import { playSound } from '../../lib/sound'
 import type { Item, Member, Space } from '../../lib/types'
 import {
   formatDuration, goalOf, poopSeconds, poopsOn, runningPoop, waterOn, week,
@@ -43,6 +44,7 @@ export function BodyScreen({ space }: { space: Space }) {
   const running = runningPoop(all.poops, space.me, now)
   const myWaterToday = all.water.filter((w) => w.owner === space.me && todayISO(new Date(w.createdAt)) === today)
   const myPoopsToday = poopsOn(all.poops, space.me, today)
+  const partner = space.members.find((m) => m.id !== space.me)
   // Me first, then my partner.
   const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1))
 
@@ -99,6 +101,7 @@ export function BodyScreen({ space }: { space: Space }) {
         {myWaterToday.length > 0 && (
           <button className="button small" onClick={undoDrink} disabled={busy}>↶ {t('Undo last drink')}</button>
         )}
+        {partner && <RemindPartner partner={partner} ml={waterOn(all.water, partner.id, today)} goalMl={goalOf(goals.data, partner.id).waterMl} />}
       </section>
 
       <section className={running ? 'card poop-card running' : 'card poop-card'}>
@@ -135,6 +138,66 @@ export function BodyScreen({ space }: { space: Space }) {
       <WeekCard water={all.water} poops={all.poops} people={people} goals={goals.data} me={space.me} />
 
       {editingGoal && <GoalSheet item={goals.data?.find((g) => g.owner === space.me) ?? null} onClose={closeGoal} onSaved={goals.reload} />}
+    </div>
+  )
+}
+
+const REMIND_KEY = 'twogether.waterRemindAt'
+const REMIND_GAP = 10 * 60_000
+
+/** Nudge my partner to drink: a message in our chat, which also pings their phone. */
+function RemindPartner({ partner, ml, goalMl }: { partner: Member; ml: number; goalMl: number }) {
+  const [sentAt, setSentAt] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem(REMIND_KEY)) || 0
+    } catch {
+      return 0
+    }
+  })
+  const [now, setNow] = useState(Date.now())
+  const { busy, error, run } = useSubmit()
+  const first = partner.displayName.trim().split(/\s+/)[0]
+  const waiting = now - sentAt < REMIND_GAP
+  const reached = ml >= goalMl
+
+  useEffect(() => {
+    if (!waiting) return
+    const id = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(id)
+  }, [waiting])
+
+  async function remind(el: Element) {
+    const text = t('💧 {name}, time to drink some water! You’re at {a} / {b} L today. Stay hydrated for me 💕', {
+      name: first,
+      a: (ml / 1000).toFixed(1),
+      b: (goalMl / 1000).toFixed(1),
+    })
+    if (await run(() => api.addItem('chat', { text }))) {
+      const at = Date.now()
+      setSentAt(at)
+      setNow(at)
+      try {
+        localStorage.setItem(REMIND_KEY, String(at))
+      } catch {
+        // the button just won't wait
+      }
+      celebrate(['💧', '🔔', '💕'], el, 12)
+      playSound('send')
+    }
+  }
+
+  return (
+    <div className="water-remind">
+      <p className="muted small">
+        {reached
+          ? t('{name} has hit today’s target ({a} L) 🎉', { name: first, a: (ml / 1000).toFixed(1) })
+          : t('{name} is at {a} / {b} L today', { name: first, a: (ml / 1000).toFixed(1), b: (goalMl / 1000).toFixed(1) })}
+      </p>
+      <button className="button" onClick={(e) => remind(e.currentTarget)} disabled={busy || waiting}>
+        {waiting ? `✓ ${t('Reminder sent')}` : `🔔 ${t('Remind {name} to drink', { name: first })}`}
+      </button>
+      {waiting && <p className="muted small">{t('Sent to your chat and their phone. You can remind again in a few minutes.')}</p>}
+      {error && <p className="error">{error}</p>}
     </div>
   )
 }

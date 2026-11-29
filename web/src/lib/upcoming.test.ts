@@ -405,3 +405,28 @@ describe('trips', () => {
     expect(tripDays(trip)).toEqual(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'])
   })
 })
+
+import { favourites, slotForTime, weekSummary, type MealLogData } from '../features/meals/mealLogic'
+
+describe('meal diary', () => {
+  const m = (id: string, date: string, slot: MealLogData['slot'], text: string, who = 'both') => ({
+    id, kind: 'meal_log', owner: 'a', visibility: 'shared' as const, createdAt: `${date}T08:00:00Z`, updatedAt: '',
+    data: { date, slot, text, who, place: '', photoId: null, rating: 0 as const },
+  })
+
+  it('guesses the meal from the time of day', () => {
+    const at = (h: number, min = 0) => slotForTime(new Date(2026, 10, 29, h, min))
+    expect([at(2), at(8), at(10, 29), at(12), at(16), at(19), at(23)]).toEqual(['supper', 'breakfast', 'breakfast', 'lunch', 'snack', 'dinner', 'supper'])
+  })
+
+  it('counts this week’s meals, the ones together, and days logged (snacks aside)', () => {
+    const list = [m('1', '2026-11-23', 'lunch', 'Laksa'), m('2', '2026-11-23', 'dinner', 'Rice', 'a'), m('3', '2026-11-24', 'snack', 'Boba'), m('4', '2026-11-20', 'lunch', 'Old')]
+    const week = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29']
+    expect(weekSummary(list, week)).toEqual({ meals: 2, together: 1, days: 1 })
+  })
+
+  it('finds our go-to food, ignoring case, only things eaten more than once', () => {
+    const list = [m('1', '2026-11-23', 'lunch', 'Laksa'), m('2', '2026-11-24', 'lunch', 'laksa '), m('3', '2026-11-25', 'lunch', 'Pho')]
+    expect(favourites(list)).toEqual([{ text: 'Laksa', count: 2 }])
+  })
+})

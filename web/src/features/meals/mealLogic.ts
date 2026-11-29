@@ -1,0 +1,73 @@
+import type { Item, ISODate } from '../../lib/types'
+
+export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'supper' | 'snack'
+
+/** One thing we ate: what, which meal, who ate it, and optionally where and a photo. */
+export interface MealLogData {
+  date: ISODate
+  slot: Slot
+  text: string
+  /** 'both' or a member id. */
+  who: string
+  place: string
+  photoId: string | null
+  /** 3 = loved it, 2 = fine, 1 = meh, 0 = not rated. */
+  rating: 0 | 1 | 2 | 3
+}
+
+export const SLOTS: { id: Slot; emoji: string; label: string }[] = [
+  { id: 'breakfast', emoji: '🍳', label: 'Breakfast' },
+  { id: 'lunch', emoji: '🍱', label: 'Lunch' },
+  { id: 'dinner', emoji: '🍲', label: 'Dinner' },
+  { id: 'supper', emoji: '🌙', label: 'Supper' },
+  { id: 'snack', emoji: '🧋', label: 'Snacks & drinks' },
+]
+
+export const RATINGS = ['', '😕', '🙂', '😋'] as const
+export const RATING_LABELS = ['', 'Meh', 'Fine', 'Loved it'] as const
+
+/** The meal you're most likely logging right now, from the time of day. */
+export function slotForTime(date = new Date()): Slot {
+  const m = date.getHours() * 60 + date.getMinutes()
+  if (m < 4 * 60) return 'supper'
+  if (m < 10 * 60 + 30) return 'breakfast'
+  if (m < 15 * 60) return 'lunch'
+  if (m < 17 * 60) return 'snack'
+  if (m < 21 * 60 + 30) return 'dinner'
+  return 'supper'
+}
+
+export function mealsOn(list: Item<MealLogData>[], day: ISODate): Item<MealLogData>[] {
+  return list.filter((m) => m.data.date === day).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
+/** Did this person eat it? ('both' counts for each of us.) */
+export function ateIt(meal: MealLogData, member: string) {
+  return meal.who === 'both' || meal.who === member
+}
+
+/** This week's totals for the summary line: meals logged, meals together, days with something logged. */
+export function weekSummary(list: Item<MealLogData>[], days: ISODate[]) {
+  const inWeek = list.filter((m) => days.includes(m.data.date) && m.data.slot !== 'snack')
+  return {
+    meals: inWeek.length,
+    together: inWeek.filter((m) => m.data.who === 'both').length,
+    days: new Set(inWeek.map((m) => m.data.date)).size,
+  }
+}
+
+/** Food we eat again and again: the most-logged dishes (by name, ignoring case), most first. */
+export function favourites(list: Item<MealLogData>[], limit = 5): { text: string; count: number }[] {
+  const counts = new Map<string, { text: string; count: number }>()
+  for (const m of list) {
+    const key = m.data.text.trim().toLowerCase()
+    if (!key) continue
+    const hit = counts.get(key)
+    if (hit) hit.count++
+    else counts.set(key, { text: m.data.text.trim(), count: 1 })
+  }
+  return [...counts.values()]
+    .filter((x) => x.count > 1)
+    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text))
+    .slice(0, limit)
+}

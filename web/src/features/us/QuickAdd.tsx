@@ -59,6 +59,7 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const actions: { icon: string; label: string; go: (el: HTMLElement) => void }[] = [
     { icon: '💸', label: t('Expense'), go: () => { setIntent('add-expense'); close(); goTo('money') } },
     { icon: '✅', label: t('To-do'), go: () => { setIntent('add-todo'); close(); goTo('plan') } },
+    { icon: '🍽️', label: t('Meal'), go: () => { setIntent('add-meal'); close(); goTo('food') } },
     { icon: '💧', label: `+${glass} ml`, go: (el) => water(el) },
     { icon: '📸', label: t('Moment'), go: () => setMode('moment') },
     { icon: '🛒', label: t('To buy'), go: () => setMode('shopping') },

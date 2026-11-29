@@ -8,6 +8,7 @@ import { goalOf, waterOn, type BodyGoalData, type WaterData } from '../body/body
 import { choreStatus, type ChoreData, type ChoreDoneData } from '../chores/choresLogic'
 import { dueLabel, type TodoData } from '../plan/todoLogic'
 import type { Tab } from '../Shell'
+import { SLOTS, slotForTime, type MealLogData } from '../meals/mealLogic'
 import { tripPhase, type TripData } from '../trips/tripLogic'
 
 function addDays(day: string, n: number) {
@@ -29,6 +30,7 @@ export function TodayCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => v
   const goals = useItems<BodyGoalData>('body_goal')
   const trips = useItems<TripData>('trip')
   const budgets = useItems<BudgetData>('budget')
+  const meals = useItems<MealLogData>('meal_log')
   const currency = budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency
 
   const dueTodos = (todos.data ?? []).filter((x) => !x.data.done && x.data.dueDate && x.data.dueDate <= today)
@@ -65,6 +67,14 @@ export function TodayCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => v
   if (choresDue.length) {
     rows.push({ icon: '🧽', text: t('{n} chores due: {list}', { n: choresDue.length, list: choresDue.slice(0, 2).map((c) => c.data.title).join(', ') }), tab: 'chores' })
   }
+  const ateToday = (meals.data ?? []).filter((m) => m.data.date === today)
+  if (ateToday.length) {
+    const names = SLOTS.filter((sl) => ateToday.some((m) => m.data.slot === sl.id)).map((sl) => t(sl.label))
+    rows.push({ icon: '🍽️', text: t('Ate today: {list}', { list: names.join(', ') }), tab: 'food' })
+  } else {
+    const now = SLOTS.find((sl) => sl.id === slotForTime())!
+    rows.push({ icon: now.emoji, text: t('What did you have for {meal}?', { meal: t(now.label).toLowerCase() }), tab: 'food' })
+  }
   rows.push({ icon: '💧', text: t('{a} / {b} L water', { a: (ml / 1000).toFixed(1), b: (goal / 1000).toFixed(1) }), tab: 'body' })
 
   const day = new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
@@ -89,7 +99,7 @@ export function TodayCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => v
           </li>
         ))}
       </ul>
-      {rows.length === 1 && <p className="muted small">{t('Nothing else planned today. Enjoy it 🌿')}</p>}
+      {rows.length === 2 && <p className="muted small">{t('Nothing else planned today. Enjoy it 🌿')}</p>}
     </section>
   )
 }

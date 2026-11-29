@@ -1,7 +1,7 @@
 /** "Open this screen ready to add something": the Quick-add button leaves a note, the screen picks it up. */
 const KEY = 'twogether.intent'
 
-export type Intent = 'add-expense' | 'add-todo'
+export type Intent = 'add-expense' | 'add-todo' | 'add-meal'
 
 export function setIntent(intent: Intent) {
   try {
