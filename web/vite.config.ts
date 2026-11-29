@@ -33,6 +33,7 @@ export default defineConfig({
   ],
   // In development the Java server runs on :8080; Vite forwards API calls and the live socket to it.
   // host: true lets a phone on the same Wi-Fi open the dev server.
-  server: { host: true, proxy },
+  // allowedHosts lets a Cloudflare quick tunnel (https://...trycloudflare.com) reach the dev server.
+  server: { host: true, proxy, allowedHosts: ['.trycloudflare.com'] },
   preview: { host: true, proxy },
 })
