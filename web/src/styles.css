@@ -5671,3 +5671,9 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
 }
+.chat-older { text-align: center; padding: 8px 0 4px; }
+
+/* Chat scrolling: no blur behind the little event notes (costly on every scroll frame), and the
+   wallpaper on its own layer so it isn't repainted as messages move over it. */
+.chat-event { backdrop-filter: none; -webkit-backdrop-filter: none; background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.chat-wallpaper { transform: translateZ(0); }

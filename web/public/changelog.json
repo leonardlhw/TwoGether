@@ -4,6 +4,17 @@
     "new": [],
     "fixed": [
       {
+        "en": "Chat is faster: smoother typing and scrolling; older messages load as you scroll up",
+        "zh": "聊天更快：打字和滑动更顺，往上滑会加载更早的消息"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-11-30",
+    "new": [],
+    "fixed": [
+      {
         "en": "Sending a chat message is smooth: no blink or jump",
         "zh": "发送消息更顺滑：不再闪一下或跳动"
       }

@@ -1806,4 +1806,5 @@ export const zh: Record<string, string> = {
   'more than last week': '比上周多',
   'same as last week': '和上周一样',
   'Slips per week, last 8 weeks: {list}': '最近 8 周每周破戒次数：{list}',
+  'Earlier messages': '更早的消息',
 }

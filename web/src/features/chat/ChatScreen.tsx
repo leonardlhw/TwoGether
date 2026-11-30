@@ -1,10 +1,10 @@
 import { actionOf, avatarOf, type AvatarData } from '../avatar/avatarLogic'
 import { AvatarScene } from '../avatar/AvatarScene'
 import { describeEvent, logChatEvent, type ChatEventData } from './chatEvents'
-import { nearBottom, scrollToBottom } from '../../lib/scroll'
+import { nearBottom, scroller, scrollToBottom } from '../../lib/scroll'
 import { currentStatus, type StatusData } from '../status/statusLogic'
 import { StatusLine, useNowTick } from '../status/StatusCard'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { popReaction } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
 import { PHOTO_CACHE } from '../../lib/cache'
@@ -405,10 +405,63 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }
 
   function jumpTo(id: string) {
+    if (!document.getElementById(`msg-${id}`)) {
+      // Further back than what's drawn: draw everything, then go there.
+      setShown(Number.MAX_SAFE_INTEGER)
+      requestAnimationFrame(() => requestAnimationFrame(() => jumpTo(id)))
+      return
+    }
     document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     setFlash(id)
     setTimeout(() => setFlash(null), 1400)
   }
+
+  const [viewingMoment, setViewingMoment] = useState<string | null>(null)
+  // Only the newest messages are drawn at first (fast to open, light to type in); older ones appear
+  // as you scroll up. Each row redraws only when its own message changes.
+  const timeline = mergeTimeline(list, shownEvents)
+  const [shown, setShown] = useState(PAGE)
+  const older = Math.max(0, timeline.length - shown)
+  const visible = timeline.slice(older).map((entry, i, arr) => {
+    const day = entry.item.createdAt.slice(0, 10)
+    const before = i > 0 ? arr[i - 1].item.createdAt.slice(0, 10) : older > 0 ? timeline[older - 1].item.createdAt.slice(0, 10) : ''
+    return { entry, showDay: day !== before }
+  })
+  const topSentinel = useRef<HTMLDivElement>(null)
+  const keepAnchor = useRef<number | null>(null)
+  const showOlder = useCallback(() => {
+    keepAnchor.current = scroller().scrollHeight - scroller().scrollTop
+    setShown((n) => n + PAGE)
+  }, [])
+  // Keep the same message under the finger after older ones are added above.
+  useLayoutEffect(() => {
+    if (keepAnchor.current === null) return
+    const el = scroller()
+    el.scrollTop = el.scrollHeight - keepAnchor.current
+    keepAnchor.current = null
+  }, [shown])
+  useEffect(() => {
+    const el = topSentinel.current
+    if (!el) return
+    const io = new IntersectionObserver((entries) => entries.some((x) => x.isIntersecting) && showOlder(), { rootMargin: '400px 0px 0px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [older > 0, showOlder])
+
+  // Handlers for the rows, stable across renders so unchanged rows can skip redrawing.
+  const live = useRef({ startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen })
+  live.current = { startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen }
+  const rowActions = useMemo<RowActions>(
+    () => ({
+      reply: (m) => live.current.startReply(m),
+      tap: (m) => live.current.setActing(m),
+      openPhoto: (id) => live.current.setViewing(live.current.photoIds.indexOf(id)),
+      jump: (id) => live.current.jumpTo(id),
+      openMoment: (id) => live.current.setViewingMoment(id),
+      openOnce: (m) => live.current.setOnceOpen(m),
+    }),
+    [],
+  )
 
   // While I'm typing, the tab bar steps aside so the message box sits at the bottom (like WhatsApp).
   const [typing, setTyping] = useState(false)
@@ -423,13 +476,14 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       requestAnimationFrame(() => scrollToEnd(true))
     }
   }, [partnerTyping])
-  const [viewingMoment, setViewingMoment] = useState<string | null>(null)
   const momentItems = useItems<MomentData>('moment', 200)
   const momentSeen = useItems<MomentSeenData>('moment_seen')
   const openMoment = momentItems.data?.find((x) => x.id === viewingMoment) ?? null
-  const genderOf = (owner: string) => space.members.find((x) => x.id === owner)?.gender
-  const nameOf = (owner: string) => (owner === 'bot' ? 'TwoGether AI' : owner === space.me ? t('Me') : (partner?.displayName ?? ''))
-  let lastDay = ''
+  const genderOf = useCallback((owner: string) => space.members.find((x) => x.id === owner)?.gender, [space])
+  const nameOf = useCallback(
+    (owner: string) => (owner === 'bot' ? 'TwoGether AI' : owner === space.me ? t('Me') : (space.members.find((x) => x.id !== space.me)?.displayName ?? '')),
+    [space],
+  )
 
   return (
     <div className="chat" style={{ ['--bubble' as string]: bubbleColor(theme) }}>
@@ -474,16 +528,20 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             <p className="muted">{partner ? t('Say hi to {name}!', { name: partner.displayName }) : t('Your partner has not joined yet.')}</p>
           </div>
         )}
-        {[...mergeTimeline(list, shownEvents).map((entry) => {
+        {older > 0 && (
+          <div ref={topSentinel} className="chat-older">
+            <button type="button" className="link-button" onClick={showOlder}>
+              ↑ {t('Earlier messages')}
+            </button>
+          </div>
+        )}
+        {[...visible.map(({ entry, showDay }) => {
           if (entry.kind === 'event') {
             const e = entry.item
             const look = describeEvent(e, nameOf(e.owner), e.owner === space.me)
-            const eDay = e.createdAt.slice(0, 10)
-            const eShowDay = eDay !== lastDay
-            lastDay = eDay
             return (
               <div key={e.id}>
-                {eShowDay && <p className="chat-day">{dayLabel(e.createdAt)}</p>}
+                {showDay && <p className="chat-day">{dayLabel(e.createdAt)}</p>}
                 <p className="chat-event">
                   <span aria-hidden>{look.icon}</span> {look.text}
                   <span className="chat-event-time">{eventTime(e.createdAt)}</span>
@@ -492,31 +550,20 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             )
           }
           const m = entry.item
-          const day = m.createdAt.slice(0, 10)
-          const showDay = day !== lastDay
-          lastDay = day
           const mine = m.owner === space.me && !m.data.bot
           return (
-            <div key={keyFor(m.id)} id={`msg-${m.id}`}>
-              {showDay && <p className="chat-day">{dayLabel(m.createdAt)}</p>}
-              <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash === m.id && 'flash'].filter(Boolean).join(' ')}>
-                <SwipeToReply onReply={() => startReply(m)}>
-                  <Message
-                    m={m}
-                    pop={m.id === newest?.id && !wasSentFromHere(m.id)}
-                    tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
-                    nameOf={nameOf}
-                    genderOf={genderOf}
-                    onTap={() => setActing(m)}
-                    onOpenPhoto={() => setViewing(photoIds.indexOf(m.data.photoId!))}
-                    onJump={jumpTo}
-                    onOpenMoment={setViewingMoment}
-                    onOpenOnce={() => setOnceOpen(m)}
-                    mine={mine}
-                  />
-                </SwipeToReply>
-              </div>
-            </div>
+            <ChatRow
+              key={keyFor(m.id)}
+              m={m}
+              showDay={showDay}
+              mine={mine}
+              flash={flash === m.id}
+              pop={m.id === newest?.id && !wasSentFromHere(m.id)}
+              tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
+              nameOf={nameOf}
+              genderOf={genderOf}
+              actions={rowActions}
+            />
           )
         }),
         // Still on its way: the same row it will keep once sent (same key), so it doesn't jump.
@@ -805,6 +852,69 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     </div>
   )
 }
+
+const PAGE = 40
+
+interface RowActions {
+  reply: (m: Item<ChatData>) => void
+  tap: (m: Item<ChatData>) => void
+  openPhoto: (photoId: string) => void
+  jump: (id: string) => void
+  openMoment: (id: string) => void
+  openOnce: (m: Item<ChatData>) => void
+}
+
+interface ChatRowProps {
+  m: Item<ChatData>
+  showDay: boolean
+  mine: boolean
+  flash: boolean
+  pop: boolean
+  tick: Tick | null
+  nameOf: (owner: string) => string
+  genderOf: (owner: string) => string | null | undefined
+  actions: RowActions
+}
+
+/** One message row. Redraws only when that message (or its tick, flash…) changes, not on every keystroke. */
+const ChatRow = memo(
+  function ChatRow({ m, showDay, mine, flash, pop, tick, nameOf, genderOf, actions }: ChatRowProps) {
+    return (
+      <div id={`msg-${m.id}`}>
+        {showDay && <p className="chat-day">{dayLabel(m.createdAt)}</p>}
+        <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash && 'flash'].filter(Boolean).join(' ')}>
+          <SwipeToReply onReply={() => actions.reply(m)}>
+            <Message
+              m={m}
+              pop={pop}
+              tick={tick}
+              nameOf={nameOf}
+              genderOf={genderOf}
+              onTap={() => actions.tap(m)}
+              onOpenPhoto={() => actions.openPhoto(m.data.photoId!)}
+              onJump={actions.jump}
+              onOpenMoment={actions.openMoment}
+              onOpenOnce={() => actions.openOnce(m)}
+              mine={mine}
+            />
+          </SwipeToReply>
+        </div>
+      </div>
+    )
+  },
+  // Lists come back as fresh objects after each reload: compare what's shown, not object identity.
+  (a, b) =>
+    a.m.id === b.m.id &&
+    a.m.updatedAt === b.m.updatedAt &&
+    a.showDay === b.showDay &&
+    a.mine === b.mine &&
+    a.flash === b.flash &&
+    a.pop === b.pop &&
+    a.tick === b.tick &&
+    a.nameOf === b.nameOf &&
+    a.genderOf === b.genderOf &&
+    a.actions === b.actions,
+)
 
 function Message(props: {
   m: Item<ChatData>
