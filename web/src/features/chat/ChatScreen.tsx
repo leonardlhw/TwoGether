@@ -381,6 +381,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const momentItems = useItems<MomentData>('moment', 200)
   const momentSeen = useItems<MomentSeenData>('moment_seen')
   const openMoment = momentItems.data?.find((x) => x.id === viewingMoment) ?? null
+  const genderOf = (owner: string) => space.members.find((x) => x.id === owner)?.gender
   const nameOf = (owner: string) => (owner === 'bot' ? 'TwoGether AI' : owner === space.me ? t('Me') : (partner?.displayName ?? ''))
   let lastDay = ''
 
@@ -456,6 +457,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
                     pop={m.id === newest?.id}
                     tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
                     nameOf={nameOf}
+                    genderOf={genderOf}
                     onTap={() => setActing(m)}
                     onOpenPhoto={() => setViewing(photoIds.indexOf(m.data.photoId!))}
                     onJump={jumpTo}
@@ -715,6 +717,7 @@ function Message(props: {
   pop: boolean
   tick: Tick | null
   nameOf: (owner: string) => string
+  genderOf: (owner: string) => string | null | undefined
   onTap: () => void
   onOpenPhoto: () => void
   onJump: (id: string) => void
@@ -793,7 +796,7 @@ function Message(props: {
   if (d.avatar) {
     return (
       <div className={reactions ? 'avatar-msg has-reactions' : 'avatar-msg'} onClick={props.onTap}>
-        <AvatarMessage action={d.avatar.action} from={props.m.owner} mine={props.mine} name={props.nameOf(props.m.owner)} />
+        <AvatarMessage action={d.avatar.action} from={props.m.owner} mine={props.mine} name={props.nameOf(props.m.owner)} genderOf={props.genderOf} />
         {meta}
         {reactions}
       </div>
@@ -976,7 +979,7 @@ function eventTime(iso: string) {
 }
 
 /** "🤗 Sam sent you a hug", with our two avatars doing it. Tap to play it again. */
-function AvatarMessage({ action, from, mine, name }: { action: string; from: string; mine: boolean; name: string }) {
+function AvatarMessage({ action, from, mine, name, genderOf }: { action: string; from: string; mine: boolean; name: string; genderOf: (id: string) => string | null | undefined }) {
   const avatars = useItems<AvatarData>('avatar')
   const [play, setPlay] = useState(0)
   const a = actionOf(action)
@@ -990,7 +993,7 @@ function AvatarMessage({ action, from, mine, name }: { action: string; from: str
         setPlay((p) => p + 1)
       }}
     >
-      <AvatarScene left={avatarOf(avatars.data, from, mine ? 0 : 1)} right={avatarOf(avatars.data, other, mine ? 1 : 0)} action={action} play={play} small />
+      <AvatarScene left={avatarOf(avatars.data, from, mine ? 0 : 1, genderOf(from))} right={avatarOf(avatars.data, other, mine ? 1 : 0, genderOf(other))} action={action} play={play} small />
       <p className="avatar-caption">
         {a.emoji} {mine ? t('You: {what}', { what: t(a.label) }) : `${name} ${t(a.sent)}`}
       </p>

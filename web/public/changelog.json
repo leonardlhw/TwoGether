@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-30",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Food summary and avatar hugs follow the gender set in Settings",
+        "zh": "饮食总结和头像互动会按设置里的性别显示"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-11-30",
     "new": [
       {
         "en": "Change your password, and sign out on your other devices, in Settings",

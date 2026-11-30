@@ -1,7 +1,7 @@
 import { Skeleton } from '../../components/Skeleton'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Avatar } from '../avatar/Avatar'
-import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
+import { avatarOf, personEmoji, type AvatarData } from '../avatar/avatarLogic'
 import { Field } from '../../components/Field'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -97,10 +97,10 @@ export function MealsDiary({ space }: { space: Space }) {
         </div>
         {list.length > 0 ? (
           <div className="meal-glance">
-            <span>🧑 {t('You')} <strong>{ateBy(space.me)}</strong></span>
+            <span>{personEmoji(space.members.find((m) => m.id === space.me)?.gender)} {t('You')} <strong>{ateBy(space.me)}</strong></span>
             {partner && (
               <span>
-                👩 {first} <strong>{ateBy(partner.id)}</strong>
+                {personEmoji(partner.gender)} {first} <strong>{ateBy(partner.id)}</strong>
               </span>
             )}
             {together > 0 && <span>💕 {t('{n} together', { n: together })}</span>}

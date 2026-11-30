@@ -40,6 +40,11 @@ export function avatarOf(items: Item<AvatarData>[] | null | undefined, member: s
   return DEFAULT_AVATARS[fallback % DEFAULT_AVATARS.length]
 }
 
+/** A person emoji to match their gender in Settings: 👨, 👩, or 🧑 if not set. */
+export function personEmoji(gender?: string | null) {
+  return gender === 'male' ? '👨' : gender === 'female' ? '👩' : '🧑'
+}
+
 export function hasAvatar(items: Item<AvatarData>[] | null | undefined, member: string) {
   return (items ?? []).some((a) => a.owner === member)
 }
