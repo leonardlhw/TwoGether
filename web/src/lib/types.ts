@@ -55,6 +55,8 @@ export type MoodLevel = 1 | 2 | 3 | 4 | 5
 export interface MoodData {
   level: MoodLevel
   note?: string
+  /** Why: keys from MOOD_REASONS ('work', 'tired'…). */
+  reasons?: string[]
 }
 
 /** A quick reply sent to the partner, like "Sending a hug". */

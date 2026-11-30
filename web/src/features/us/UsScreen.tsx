@@ -28,6 +28,7 @@ import { MemoryCard, onThisDay, yearsAgo, type MemoryData } from '../memories/Me
 import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
+import { OnThisDayPhotos } from './OnThisDay'
 import { RecapCard } from './RecapCard'
 import { StatusCard } from '../status/StatusCard'
 import { TimelineCard } from '../timeline/TimelineCard'
@@ -44,7 +45,7 @@ import { QuickAdd } from './QuickAdd'
 import { LoveCheckIn } from './LoveCheckIn'
 import { MomentsBar } from '../moments/MomentsBar'
 import { CheckInCard } from './CheckInCard'
-import { latestMood, moodFor, MOODS, quickReplies } from './moods'
+import { latestMood, moodDays, moodFor, MOOD_REASONS, MOODS, quickReplies, reasonOf, topReasons } from './moods'
 import { t } from '../../lib/i18n'
 
 export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => void }) {
@@ -96,7 +97,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
       </section>
     ),
     checkin: partner && <CheckInCard space={space} />,
-    upcoming: <UpcomingCard space={space} today={today} />,
+    upcoming: <UpcomingCard space={space} today={today} goTo={goTo} />,
     recap: <RecapCard space={space} />,
   }
 
@@ -293,6 +294,7 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
   const [editing, setEditing] = useState(false)
   const [level, setLevel] = useState<MoodLevel | null>(null)
   const [note, setNote] = useState('')
+  const [reasons, setReasons] = useState<string[]>([])
   const [isPrivate, setIsPrivate] = useState(false)
   const { busy, error, run } = useSubmit()
   const today = todayISO()
@@ -302,7 +304,7 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!level) return
-    const data: MoodData = note.trim() ? { level, note: note.trim() } : { level }
+    const data: MoodData = { level, ...(note.trim() ? { note: note.trim() } : {}), ...(reasons.length ? { reasons } : {}) }
     let saved: Item<MoodData> | null = null
     const ok = await run(async () => {
       saved = await api.addItem<MoodData>('mood', data, isPrivate ? 'private' : 'shared')
@@ -312,6 +314,7 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
       setEditing(false)
       setLevel(null)
       setNote('')
+      setReasons([])
       setIsPrivate(false)
       onSaved()
     }
@@ -347,6 +350,23 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
           </div>
           {level && (
             <>
+              <p className="muted small mood-reasons-label">{t('Because of… (optional)')}</p>
+              <div className="chips mood-reasons">
+                {MOOD_REASONS.map((r) => {
+                  const on = reasons.includes(r.key)
+                  return (
+                    <button
+                      type="button"
+                      key={r.key}
+                      className={on ? 'chip selected' : 'chip'}
+                      aria-pressed={on}
+                      onClick={() => setReasons((list) => (on ? list.filter((x) => x !== r.key) : [...list, r.key]))}
+                    >
+                      {r.emoji} {t(r.label)}
+                    </button>
+                  )
+                })}
+              </div>
               <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder={t('Long day at work')} />
               <label className="check">
                 <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
@@ -411,6 +431,7 @@ function MoodView({ mood }: { mood: Item<MoodData> }) {
           {t(m.label)}
           {mood.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
         </p>
+        <MoodReasons reasons={mood.data.reasons} />
         {mood.data.note && <p className="mood-note">{mood.data.note}</p>}
         <p className="muted small">{timeAgo(mood.createdAt)}</p>
       </div>
@@ -418,7 +439,7 @@ function MoodView({ mood }: { mood: Item<MoodData> }) {
   )
 }
 
-function UpcomingCard({ space, today }: { space: Space; today: string }) {
+function UpcomingCard({ space, today, goTo }: { space: Space; today: string; goTo: (tab: Tab) => void }) {
   const countdowns = useItems<CountdownData>('countdown')
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
@@ -472,6 +493,11 @@ function UpcomingCard({ space, today }: { space: Space; today: string }) {
                 <p className="muted small">{formatDate(u.date, today)}</p>
               </div>
               <span className={u.daysLeft <= 7 ? 'days soon' : 'days'}>{daysLeftLabel(u.daysLeft)}</span>
+              {u.daysLeft <= 30 && (u.key === 'anniversary' || (u.key.startsWith('birthday-') && u.key !== `birthday-${space.me}`)) && (
+                <button className="button small gift-link" onClick={() => goTo('wishes')}>
+                  🎁 {t('Gift ideas')}
+                </button>
+              )}
               {u.itemId && (
                 <button className="icon-button" onClick={() => remove(u.itemId!)} aria-label={t('Remove {name}', { name: u.title })}>
                   ×
@@ -512,6 +538,7 @@ function MoodHistory({ space, moods }: { space: Space; moods: Item<MoodData>[] |
         </button>
       </div>
       <MoodTimeline moods={moods} space={space} />
+      <MoodMonth space={space} />
       <ul className="list mood-history">
         {list.map((mood) => {
           const m = moodFor(mood.data.level)
@@ -525,6 +552,7 @@ function MoodHistory({ space, moods }: { space: Space; moods: Item<MoodData>[] |
                   <strong>{name(mood.owner)}</strong> · {t(m.label)}
                   {mood.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
                 </p>
+                <MoodReasons reasons={mood.data.reasons} />
                 {mood.data.note && <p className="mood-note">{mood.data.note}</p>}
               </div>
               <span className="muted small nowrap">{timeAgo(mood.createdAt)}</span>
@@ -570,6 +598,7 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
 
   return (
     <>
+      <OnThisDayPhotos today={today} />
       {past.map((m) => (
         <MemoryCard
           key={m.id}
@@ -723,5 +752,56 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
         </button>
       </div>
     </>
+  )
+}
+
+function MoodReasons({ reasons }: { reasons?: string[] }) {
+  const list = (reasons ?? []).map(reasonOf).filter(Boolean)
+  if (!list.length) return null
+  return <p className="mood-reason-line">{list.map((r) => `${r!.emoji} ${t(r!.label)}`).join(' · ')}</p>
+}
+
+/** The last 30 days for each of us: one face per day (the day's average), and what our moods were most about. */
+function MoodMonth({ space }: { space: Space }) {
+  const all = useItems<MoodData>('mood')
+  const today = todayISO()
+  if (!all.data) return null
+  const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1))
+  const from = moodDays([], '', today)[0].day
+  return (
+    <div className="mood-month">
+      <p className="recap-sub">{t('Last 30 days')}</p>
+      {people.map((p) => {
+        const days = moodDays(all.data!, p.id, today)
+        const logged = days.filter((d) => d.level !== null)
+        const avg = logged.length ? logged.reduce((s, d) => s + d.level!, 0) / logged.length : null
+        const reasons = topReasons(all.data!, p.id, from)
+        return (
+          <div key={p.id} className="mood-month-person">
+            <p className="small">
+              <strong>{p.id === space.me ? t('Me') : p.displayName}</strong>
+              {avg !== null && (
+                <span className="muted">
+                  {' '}
+                  · {t('Mostly {mood}', { mood: `${moodFor(Math.round(avg) as MoodLevel).face} ${t(moodFor(Math.round(avg) as MoodLevel).label)}` })}
+                </span>
+              )}
+            </p>
+            <div className="mood-month-strip" role="img" aria-label={t('{n} check-in days', { n: logged.length })}>
+              {days.map((d) => (
+                <span key={d.day} title={d.day} className={d.level === null ? 'empty' : `lv${Math.round(d.level)}`}>
+                  {d.level === null ? '' : moodFor(Math.round(d.level) as MoodLevel).face}
+                </span>
+              ))}
+            </div>
+            {reasons.length > 0 && (
+              <p className="muted small">
+                {t('Mostly about: {list}', { list: reasons.map((r) => `${reasonOf(r.key)?.emoji ?? ''} ${t(reasonOf(r.key)?.label ?? r.key)} ×${r.count}`).join(', ') })}
+              </p>
+            )}
+          </div>
+        )
+      })}
+    </div>
   )
 }

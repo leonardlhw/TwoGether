@@ -90,3 +90,10 @@ export function timeAgo(timestamp: string, now: Date = new Date()): string {
   const days = daysBetween(todayISO(new Date(timestamp)), todayISO(now))
   return days <= 1 ? t('yesterday') : t('{n} days ago', { n: days })
 }
+
+/** The day `n` days after (or before, if negative) `day`. */
+export function addDays(day: ISODate, n: number): ISODate {
+  const d = new Date(`${day}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return todayISO(d)
+}
