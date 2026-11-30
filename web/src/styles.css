@@ -5619,3 +5619,29 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
 .period-list li { display: flex; justify-content: space-between; align-items: center; }
 .sleep-goal-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .sleep-goal-row p { margin: 0; }
+
+/* Make-up follow-up and learnings. */
+.makeup-followup { display: grid; gap: 8px; }
+.makeup-followup h2, .makeup-followup p { margin: 0; }
+.makeup-followup .row { flex-wrap: wrap; gap: 8px; }
+.learned-list li { display: grid; gap: 2px; }
+.learned-list p { margin: 0; }
+
+/* Letters: photos, voice, open when. */
+.letter-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
+.letter-photo { aspect-ratio: 1; border: 0; padding: 0; border-radius: 10px; background: rgb(0 0 0 / 0.06) center / cover no-repeat; cursor: pointer; }
+.letter-paper .voice-wrap { margin-top: 12px; }
+.letter-voice { display: flex; align-items: center; gap: 8px; }
+.letter-voice .voice-wrap { flex: 1; min-width: 0; }
+.field > .input { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
+.button.recording { background: var(--danger, #e74c3c); color: #fff; }
+
+/* Trips: maps and album. */
+.map-link { color: var(--accent); text-decoration: none; }
+.trip-day .map-link { display: inline-block; margin-top: 2px; }
+.trip-add .trip-place { grid-column: 1 / -1; }
+.trip-album { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0 12px; }
+.trip-album-photo { aspect-ratio: 1; border: 0; padding: 0; border-radius: 8px; background: var(--surface-2) center / cover no-repeat; cursor: pointer; }
+.trip-photos { display: grid; gap: 10px; }
+.trip-photos h2, .trip-photos p { margin: 0; }
+.trip-photos .trip-album { margin: 0; }

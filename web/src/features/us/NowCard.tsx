@@ -9,7 +9,7 @@ import { cycleInfo, type PeriodData } from '../body/periodLogic'
 import type { Item, MoodData, Space } from '../../lib/types'
 import { forgottenPoop, formatDuration, poopSeconds, runningPoop, type PoopData } from '../body/bodyLogic'
 import { FAR_KM, WINDOWS, windowNow, type DailyCheckData } from '../closer/closerLogic'
-import { openTalk, type MakeupData } from '../makeup/makeupLogic'
+import { openTalk, followUpDue, type MakeupData } from '../makeup/makeupLogic'
 import type { AnswerData } from '../question/questionLogic'
 import type { Tab } from '../Shell'
 import { asleepNow, formatHours, type SleepData } from '../sleep/sleepLogic'
@@ -91,6 +91,7 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
   }
   const talk = openTalk(talks.data)
   if (talk) live.push({ key: 'talk', icon: '🕊️', text: t('Make-up talk open: {topic}', { topic: talk.data.topic }), tab: 'makeup' })
+  else if (followUpDue(talks.data, space.me, now.getTime())) live.push({ key: 'talk-followup', icon: '🕊️', text: t('A day after making up: are we okay now?'), tab: 'makeup' })
 
   // Today's must-dos.
   const todo = mustDos({

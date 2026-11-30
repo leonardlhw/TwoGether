@@ -10,7 +10,10 @@ import { t } from '../../lib/i18n'
 import { DEFAULT_BUDGET, formatMoney, parseAmount, type BudgetData, type ExpenseData, type Split } from '../../lib/money'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
-import { PACKING_IDEAS, tripDays, tripPhase, type PackData, type TripData, type TripPlanData } from './tripLogic'
+import { mapsLink, PACKING_IDEAS, tripDays, tripPhase, tripPhotos, type PackData, type TripData, type TripPlanData } from './tripLogic'
+import { PhotoViewer } from '../../components/PhotoViewer'
+import { usePhotoUrl } from '../../lib/photos'
+import type { MemoryData } from '../memories/MemoriesScreen'
 
 type TripExpense = ExpenseData & { tripId?: string | null }
 
@@ -80,8 +83,8 @@ export function TripsScreen({ space }: { space: Space }) {
 
 function TripDetail(props: { space: Space; trip: Item<TripData>; onBack: () => void; onEdit: () => void; editing: Item<TripData> | 'new' | null; closeEdit: () => void; reload: () => void }) {
   const { space, trip } = props
-  const [view, setView] = useState<'plan' | 'pack' | 'money'>('plan')
   const today = todayISO()
+  const [view, setView] = useState<'plan' | 'pack' | 'money' | 'photos'>(() => (tripPhase(trip.data, today).phase === 'past' ? 'photos' : 'plan'))
   return (
     <div className="stack">
       <button className="back-link" onClick={props.onBack}>
@@ -93,7 +96,14 @@ function TripDetail(props: { space: Space; trip: Item<TripData>; onBack: () => v
         </span>
         <h2>{trip.data.name}</h2>
         <p className="muted">
-          {trip.data.destination && `${trip.data.destination} · `}
+          {trip.data.destination && (
+            <>
+              <a className="map-link" href={mapsLink(trip.data.destination)} target="_blank" rel="noreferrer noopener">
+                📍 {trip.data.destination}
+              </a>
+              {' · '}
+            </>
+          )}
           {formatDate(trip.data.start)} – {formatDate(trip.data.end)}
         </p>
         <p className="trip-countdown">{phaseLabel(trip.data, today)}</p>
@@ -106,12 +116,14 @@ function TripDetail(props: { space: Space; trip: Item<TripData>; onBack: () => v
         value={view}
         onChange={setView}
         options={[
-          { value: 'plan', label: `🗓️ ${t('Plan')}` },
-          { value: 'pack', label: `🧳 ${t('Packing')}` },
-          { value: 'money', label: `💸 ${t('Budget')}` },
+          { value: 'plan', label: t('Plan') },
+          { value: 'pack', label: t('Packing') },
+          { value: 'money', label: t('Budget') },
+          { value: 'photos', label: t('Photos') },
         ]}
       />
       {view === 'plan' && <TripPlan trip={trip} />}
+      {view === 'photos' && <TripAlbum trip={trip} />}
       {view === 'pack' && <Packing space={space} trip={trip} />}
       {view === 'money' && <TripMoney space={space} trip={trip} onEditBudget={props.onEdit} />}
       {props.editing && props.editing !== 'new' && <TripSheet item={props.editing} onClose={props.closeEdit} onSaved={props.reload} onDeleted={props.onBack} />}
@@ -124,15 +136,17 @@ function TripPlan({ trip }: { trip: Item<TripData> }) {
   const [adding, setAdding] = useState<string | null>(null)
   const [time, setTime] = useState('')
   const [text, setText] = useState('')
+  const [place, setPlace] = useState('')
   const { busy, error, run } = useSubmit()
   const mine = (plans.data ?? []).filter((p) => p.data.tripId === trip.id)
 
   async function add(e: FormEvent, day: string) {
     e.preventDefault()
     if (!text.trim()) return
-    if (await run(() => api.addItem<TripPlanData>('trip_plan', { tripId: trip.id, day, time, text: text.trim() }))) {
+    if (await run(() => api.addItem<TripPlanData>('trip_plan', { tripId: trip.id, day, time, text: text.trim(), ...(place.trim() ? { place: place.trim() } : {}) }))) {
       setText('')
       setTime('')
+      setPlace('')
       setAdding(null)
       plans.reload()
     }
@@ -161,6 +175,9 @@ function TripPlan({ trip }: { trip: Item<TripData> }) {
                       {p.data.time && <strong className="trip-time">{p.data.time} </strong>}
                       {p.data.text}
                     </p>
+                    <a className="map-link small" href={mapsLink(p.data.place || p.data.text, trip.data.destination)} target="_blank" rel="noreferrer noopener">
+                      📍 {p.data.place || t('Map')}
+                    </a>
                   </div>
                   <button className="icon-button" onClick={() => run(() => api.removeItem(p.id)).then(plans.reload)} aria-label={t('Delete')}>
                     ×
@@ -172,6 +189,7 @@ function TripPlan({ trip }: { trip: Item<TripData> }) {
               <form className="trip-add" onSubmit={(e) => add(e, day)}>
                 <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t('Time (optional)')} />
                 <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Snorkelling, dinner by the beach…')} aria-label={t('What')} autoFocus maxLength={80} />
+                <input className="trip-place" value={place} onChange={(e) => setPlace(e.target.value)} placeholder={t('Where (optional, for Maps)')} aria-label={t('Where')} maxLength={80} />
                 <button className="button primary small" disabled={busy || !text.trim()}>
                   {t('Add')}
                 </button>
@@ -434,4 +452,73 @@ function TripSheet(props: { item: Item<TripData> | null; onClose: () => void; on
       </form>
     </Sheet>
   )
+}
+
+/** Every photo from the trip's days (chat, moments, meals, memories), and a button to keep it all as a memory. */
+function TripAlbum({ trip }: { trip: Item<TripData> }) {
+  const chat = useItems<Record<string, unknown>>('chat')
+  const moments = useItems<Record<string, unknown>>('moment')
+  const meals = useItems<Record<string, unknown>>('meal_log')
+  const memories = useItems<MemoryData>('memory')
+  const plans = useItems<TripPlanData>('trip_plan')
+  const [viewing, setViewing] = useState<number | null>(null)
+  const { busy, error, run } = useSubmit()
+  const byDate = (i: { data: Record<string, unknown>; createdAt: string }) => (typeof i.data.date === 'string' ? i.data.date : i.createdAt.slice(0, 10))
+  const ids = tripPhotos(
+    [
+      { items: chat.data },
+      { items: moments.data },
+      { items: meals.data, day: byDate },
+      { items: (memories.data ?? []).filter((m) => m.data.tripId !== trip.id) as unknown as { data: Record<string, unknown>; createdAt: string }[], day: byDate, many: true },
+    ],
+    trip.data.start,
+    trip.data.end,
+  )
+  const saved = (memories.data ?? []).find((m) => m.data.tripId === trip.id)
+  const phase = tripPhase(trip.data, todayISO())
+
+  async function keep() {
+    const done = (plans.data ?? []).filter((p) => p.data.tripId === trip.id).map((p) => p.data.text)
+    const data: MemoryData = {
+      title: `${trip.data.emoji} ${trip.data.name}`,
+      date: trip.data.start,
+      place: trip.data.destination,
+      note: done.length ? done.slice(0, 12).join(' · ') : '',
+      photoIds: ids.slice(0, 10),
+      tripId: trip.id,
+    }
+    if (await run(() => (saved ? api.updateItem(saved.id, data) : api.addItem('memory', data)))) {
+      celebrate(['📸', '✈️', '💕'], null, 20)
+      memories.reload()
+    }
+  }
+
+  return (
+    <section className="card trip-photos">
+      <h2>📷 {t('Trip photos')}</h2>
+      {!chat.data || !moments.data || !meals.data || !memories.data ? (
+        <p className="muted small">{t('Loading…')}</p>
+      ) : ids.length === 0 ? (
+        <p className="muted small">{phase.phase === 'upcoming' ? t('Photos you share during the trip will collect here.') : t('No photos from these days yet.')}</p>
+      ) : (
+        <div className="trip-album">
+          {ids.map((id, i) => (
+            <AlbumThumb key={id} id={id} onOpen={() => setViewing(i)} />
+          ))}
+        </div>
+      )}
+      {phase.phase !== 'upcoming' && (
+        <button className="button primary" onClick={keep} disabled={busy}>
+          {saved ? `✓ ${t('Update the memory')}` : `💾 ${t('Save the trip as a memory')}`}
+        </button>
+      )}
+      {error && <p className="error">{error}</p>}
+      {viewing !== null && <PhotoViewer photoIds={ids} start={viewing} onClose={() => setViewing(null)} />}
+    </section>
+  )
+}
+
+function AlbumThumb({ id, onOpen }: { id: string; onOpen: () => void }) {
+  const url = usePhotoUrl(id)
+  return <button className="trip-album-photo" onClick={onOpen} aria-label={t('Open photo')} style={url ? { backgroundImage: `url(${url})` } : undefined} />
 }

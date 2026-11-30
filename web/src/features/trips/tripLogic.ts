@@ -25,6 +25,40 @@ export interface TripPlanData {
   /** 'HH:MM' or ''. */
   time: string
   text: string
+  /** Where, for Maps (optional; the plan's words are used if empty). */
+  place?: string
+}
+
+/** A Maps link (Apple Maps on iPhone, Google Maps elsewhere) for a place, near the trip's destination. */
+export function mapsLink(place: string, destination = ''): string {
+  const q = [place.trim(), destination.trim()].filter(Boolean).join(', ')
+  const apple = typeof navigator !== 'undefined' && /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+  return apple ? `https://maps.apple.com/?q=${encodeURIComponent(q)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
+}
+
+type Any = Record<string, unknown>
+/** Photos we shared during the trip (start to end, on this phone's days): chat, moments, meals, memories. */
+export function tripPhotos(
+  sources: { items: { data: Any; createdAt: string }[] | null; day?: (i: { data: Any; createdAt: string }) => string; many?: boolean }[],
+  start: ISODate,
+  end: ISODate,
+): string[] {
+  const out: { id: string; at: string }[] = []
+  const local = (iso: string) => {
+    const d = new Date(iso)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  for (const { items, day, many } of sources) {
+    for (const i of items ?? []) {
+      const d = i.data
+      if (d.viewOnce) continue
+      const when = day?.(i) ?? local(i.createdAt)
+      if (when < start || when > end) continue
+      const ids = many ? (Array.isArray(d.photoIds) ? (d.photoIds as string[]) : []) : typeof d.photoId === 'string' ? [d.photoId] : []
+      for (const id of ids) out.push({ id, at: `${when}${i.createdAt}` })
+    }
+  }
+  return [...new Set(out.sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.id))]
 }
 
 export const PACKING_IDEAS = ['Passport', 'Phone charger', 'Toothbrush', 'Clothes', 'Sunscreen', 'Medicine', 'Power bank', 'Swimsuit', 'Snacks', 'Umbrella']

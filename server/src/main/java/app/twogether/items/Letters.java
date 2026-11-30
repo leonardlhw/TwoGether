@@ -30,6 +30,8 @@ public final class Letters {
             return item;
         }
         data.putNull("body");
+        data.remove("photoIds"); // photos and a voice note inside stay hidden too
+        data.remove("audioId");
         data.put("sealed", true);
         return new Item(item.id(), item.kind(), item.ownerId(), item.visibility(), data.toString(), item.createdAt(),
                 item.updatedAt(), item.spaceId());

@@ -15,6 +15,26 @@ export interface MakeupData {
   /** What we agreed, written when we make up. */
   agreement: string
   resolvedAt: string | null
+  /** A day later, each of us: are we okay now? member id -> answer. */
+  checkIn?: Record<string, 'good' | 'still'>
+}
+
+const HOUR = 3_600_000
+
+/** The talk we made up in 20 hours to 7 days ago that I haven't checked in on yet. */
+export function followUpDue(talks: Item<MakeupData>[] | null, me: string, now = Date.now()): Item<MakeupData> | null {
+  const done = [...(talks ?? [])].filter((x) => x.data.status === 'resolved' && x.data.resolvedAt).sort((a, b) => b.data.resolvedAt!.localeCompare(a.data.resolvedAt!))[0]
+  if (!done || done.data.checkIn?.[me]) return null
+  const age = now - new Date(done.data.resolvedAt!).getTime()
+  return age >= 20 * HOUR && age <= 7 * 24 * HOUR ? done : null
+}
+
+/** What we agreed after each talk, newest first: the things we've learned together. */
+export function learnings(talks: Item<MakeupData>[] | null): { text: string; at: string; topic: string }[] {
+  return [...(talks ?? [])]
+    .filter((x) => x.data.status === 'resolved' && x.data.agreement.trim())
+    .map((x) => ({ text: x.data.agreement.trim(), at: x.data.resolvedAt ?? x.createdAt, topic: x.data.topic }))
+    .sort((a, b) => b.at.localeCompare(a.at))
 }
 
 /** A message inside a make-up talk (kept apart from the everyday chat). */

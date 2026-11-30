@@ -108,11 +108,12 @@ public class Notifier {
             case "letter" -> {
                 String openOn = data.path("openOn").asString("");
                 boolean sealed = Letters.isSealedPublic(data.path("openAt").asString(""));
+                String when = data.path("openWhen").asString("");
                 var message = new PushService.Message(
                         "💌 " + name + " wrote you a letter",
-                        sealed ? "It opens on " + openOn : "Open it now",
+                        !when.isBlank() ? "Open when " + when : sealed ? "It opens on " + openOn : "Open it now",
                         "💌 " + name + " 给你写了一封信",
-                        sealed ? openOn + " 才能打开" : "现在就可以打开",
+                        !when.isBlank() ? "等到「" + when + "」时打开" : sealed ? openOn + " 才能打开" : "现在就可以打开",
                         "letter");
                 partners(from).forEach(id -> push.notify(id, message));
             }

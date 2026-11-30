@@ -86,6 +86,37 @@ public class Reminders {
                 bedtime(m, prefs.get(m.id()), now);
             }
             periodHeadsUp(space, all, prefs, now);
+            makeupFollowUp(space, all, prefs, now);
+        }
+    }
+
+    /** About a day after we made up (20 to 30 hours, between 9 am and 9 pm): "are we okay now?", once each. */
+    private void makeupFollowUp(UUID space, List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
+        for (Item talk : items.allOfKind(space, "makeup")) {
+            JsonNode d = json.readTree(talk.data());
+            String resolved = d.path("resolvedAt").asString("");
+            if (!"resolved".equals(d.path("status").asString("")) || resolved.isBlank()) {
+                continue;
+            }
+            Instant at;
+            try {
+                at = Instant.parse(resolved);
+            } catch (RuntimeException e) {
+                continue;
+            }
+            Duration since = Duration.between(at, now);
+            if (since.toHours() < 20 || since.toHours() >= 30) {
+                continue;
+            }
+            for (Member m : all) {
+                int hour = now.atZone(zoneOf(prefs.get(m.id()))).getHour();
+                if (hour < 9 || hour >= 21 || d.path("checkIn").has(m.id().toString())
+                        || !once.claim("mkup:" + talk.id() + ":" + m.id().toString().substring(0, 8))) {
+                    continue;
+                }
+                push.notify(m.id(), new PushService.Message("🕊️ Are you two okay now?", "A day after making up. Tap to check in 💕",
+                        "🕊️ 你们现在还好吗？", "和好一天了，点进来说说感受 💕", "makeup"));
+            }
         }
     }
 

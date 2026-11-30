@@ -9,7 +9,7 @@ import { t } from '../../lib/i18n'
 import { celebrate, haptic } from '../../lib/motion'
 import { fullNameOf, type Item, type NudgeData, type Space } from '../../lib/types'
 import {
-  BREATHER_MS, bothReady, FEELINGS, NEEDS, openTalk, PEACE, PROMPTS, RULES, toneHint,
+  BREATHER_MS, bothReady, FEELINGS, followUpDue, learnings, NEEDS, openTalk, PEACE, PROMPTS, RULES, toneHint,
   type MakeupData, type MakeupMsgData,
 } from './makeupLogic'
 
@@ -39,14 +39,14 @@ export function MakeupScreen({ space }: { space: Space }) {
   if (!talks.data || !msgs.data) return null
   if (open) return <TalkRoom space={space} talk={open} msgs={msgs.data} onChanged={reload} />
   if (reading) return <TalkRoom space={space} talk={reading} msgs={msgs.data} onChanged={reload} onBack={() => setReading(null)} />
-  return <MakeupHome space={space} past={[...talks.data].reverse().filter((x) => x.data.status === 'resolved')} onChanged={reload} onRead={setReading} />
+  return <MakeupHome space={space} talks={talks.data} past={[...talks.data].reverse().filter((x) => x.data.status === 'resolved')} onChanged={reload} onRead={setReading} />
 }
 
 function nameOf(space: Space, id: string) {
   return id === space.me ? t('Me') : (fullNameOf(space.members.find((m) => m.id === id)))
 }
 
-function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: () => void; onRead: (t: Item<MakeupData>) => void }) {
+function MakeupHome(props: { space: Space; talks: Item<MakeupData>[]; past: Item<MakeupData>[]; onChanged: () => void; onRead: (t: Item<MakeupData>) => void }) {
   const { space } = props
   const partner = space.members.find((m) => m.id !== space.me)
   const [starting, setStarting] = useState(false)
@@ -63,8 +63,51 @@ function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: 
     }
   }
 
+  const due = followUpDue(props.talks, space.me)
+  const lastDone = props.past[0]
+  // My partner said they're still hurt (within a week of making up): a nudge to reach out.
+  const partnerStill =
+    !!partner && lastDone?.data.checkIn?.[partner.id] === 'still' && Date.now() - new Date(lastDone.data.resolvedAt ?? lastDone.createdAt).getTime() < 7 * 24 * 3_600_000
+  const learned = learnings(props.talks)
+
+  async function checkIn(answer: 'good' | 'still', el: Element) {
+    if (!due) return
+    if (await run(() => api.updateItem<MakeupData>(due.id, { ...due.data, checkIn: { ...due.data.checkIn, [space.me]: answer } }))) {
+      if (answer === 'good') celebrate(['💕', '🫶', '✨'], el, 16)
+      props.onChanged()
+    }
+  }
+
   return (
     <div className="stack makeup">
+      {due && (
+        <section className="card makeup-followup">
+          <p className="eyebrow">🕊️ {t('A day later')}</p>
+          <h2>{t('Are we okay now?')}</h2>
+          <p className="muted small">{due.data.topic ? t('After “{topic}”', { topic: due.data.topic }) : t('After our last talk')}</p>
+          <div className="row">
+            <button className="button primary" onClick={(e) => checkIn('good', e.currentTarget)} disabled={busy}>
+              💕 {t('We’re good')}
+            </button>
+            <button className="button" onClick={(e) => checkIn('still', e.currentTarget)} disabled={busy}>
+              🌧️ {t('Still a bit hurt')}
+            </button>
+          </div>
+        </section>
+      )}
+      {partnerStill && partner && (
+        <section className="card makeup-followup">
+          <p>{t('{name} is still a bit hurt. Maybe a hug and a gentle talk? 🤗', { name: fullNameOf(partner) })}</p>
+          <div className="row">
+            <button className="button primary" onClick={(e) => offer('🤗 I’m sorry', e.currentTarget)} disabled={busy}>
+              🤗 {t('Send a hug')}
+            </button>
+            <button className="button" onClick={() => setStarting(true)} disabled={busy}>
+              💬 {t('Talk again')}
+            </button>
+          </div>
+        </section>
+      )}
       <section className="card hero makeup-hero">
         <span className="sos-banner">🚨 {t('Emergency use only')}</span>
         <span className="makeup-lips" aria-hidden>
@@ -93,6 +136,20 @@ function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: 
         </section>
       )}
 
+      {learned.length > 0 && (
+        <section className="card">
+          <h2>💡 {t('What we’ve learned')}</h2>
+          <ul className="list learned-list">
+            {learned.map((l) => (
+              <li key={l.at}>
+                <p>🤝 {l.text}</p>
+                <span className="muted small">{formatLongDate(todayISO(new Date(l.at)))}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {props.past.length > 0 && (
         <section className="card">
           <h2>{t('Our past talks')}</h2>
@@ -105,6 +162,13 @@ function MakeupHome(props: { space: Space; past: Item<MakeupData>[]; onChanged: 
                       💕 {x.data.topic || t('A talk')} <span className="muted small">· {formatLongDate(todayISO(new Date(x.data.resolvedAt ?? x.createdAt)))}</span>
                     </p>
                     {x.data.agreement && <p className="muted small">🤝 {x.data.agreement}</p>}
+                    {x.data.checkIn && (
+                      <p className="muted small">
+                        {Object.entries(x.data.checkIn)
+                          .map(([id, a]) => `${nameOf(space, id)} ${a === 'good' ? '💕' : '🌧️'}`)
+                          .join(' · ')}
+                      </p>
+                    )}
                   </div>
                   <span className="chevron" aria-hidden>
                     ›

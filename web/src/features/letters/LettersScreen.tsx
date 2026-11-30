@@ -7,6 +7,12 @@ import { daysBetween, daysLeftLabel, formatLongDate, todayISO } from '../../lib/
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { ISODate, Item, Space } from '../../lib/types'
+import { Segmented } from '../../components/Segmented'
+import { usePhotoPicker } from '../../components/PhotoPicker'
+import { PhotoViewer } from '../../components/PhotoViewer'
+import { usePhotoUrl } from '../../lib/photos'
+import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
+import { VoiceNote } from '../chat/VoiceNote'
 
 export interface LetterData {
   to: string
@@ -17,7 +23,15 @@ export interface LetterData {
   openAt: string
   openOn: ISODate
   sealed?: boolean
+  /** "Open when you're sad": no date; the reader opens it when the moment comes. */
+  openWhen?: string
+  /** Photos and a voice note inside the letter (hidden too while it's sealed). */
+  photoIds?: string[]
+  audioId?: string | null
+  seconds?: number
 }
+
+export const OPEN_WHEN = ['you’re sad', 'you miss me', 'you can’t sleep', 'we just had a fight', 'you need a laugh', 'you’re stressed', 'it’s our anniversary']
 
 /** Letters for me that are still sealed, or that I have not opened yet. */
 export function unopenedLetters(letters: Item<LetterData>[] | null, me: string): number {
@@ -56,6 +70,8 @@ export function LettersScreen({ space }: { space: Space }) {
 
   function open(letter: Item<LetterData>) {
     if (letter.data.sealed) return
+    // "Open when…": only when the moment is right (asked once).
+    if (letter.data.openWhen && !openedIds().includes(letter.id) && !window.confirm(t('Open when {when}. Open it now?', { when: t(letter.data.openWhen) }))) return
     markOpened(letter.id)
     setReading(letter)
   }
@@ -68,9 +84,11 @@ export function LettersScreen({ space }: { space: Space }) {
           ‹ {t('All letters')}
         </button>
         <article className="letter-paper">
-          <p className="letter-date">{formatLongDate(reading.data.openOn)}</p>
+          <p className="letter-date">{reading.data.openWhen ? t('Open when {when}', { when: t(reading.data.openWhen) }) : formatLongDate(reading.data.openOn)}</p>
           <h2>{reading.data.title}</h2>
           <p className="letter-body">{reading.data.body}</p>
+          {reading.data.audioId && <VoiceNote audioId={reading.data.audioId} seconds={reading.data.seconds} />}
+          {!!reading.data.photoIds?.length && <LetterPhotos ids={reading.data.photoIds} />}
           <p className="letter-sign">— {from} ♥</p>
         </article>
       </>
@@ -97,12 +115,14 @@ export function LettersScreen({ space }: { space: Space }) {
                 <li key={l.id}>
                   <button className={l.data.sealed ? 'letter-row sealed' : 'letter-row'} onClick={() => open(l)} disabled={l.data.sealed}>
                     <span className="envelope" aria-hidden>
-                      {l.data.sealed ? '🔒' : unread ? '💌' : '📖'}
+                      {l.data.sealed ? '🔒' : unread ? (l.data.openWhen ? '💗' : '💌') : '📖'}
                     </span>
                     <span className="letter-row-text">
                       <strong>{l.data.title}</strong>
                       <span className="muted small">
-                        {l.data.sealed
+                        {l.data.openWhen
+                          ? t('Open when {when}', { when: t(l.data.openWhen) })
+                          : l.data.sealed
                           ? t('Opens {when} · {date}', { when: daysLeftLabel(Math.max(days, 0)).toLowerCase(), date: formatLongDate(l.data.openOn) })
                           : unread
                             ? t('Ready to open!')
@@ -134,7 +154,9 @@ export function LettersScreen({ space }: { space: Space }) {
                     <span className="letter-row-text">
                       <strong>{l.data.title}</strong>
                       <span className="muted small">
-                        {days > 0
+                        {l.data.openWhen
+                          ? t('Open when {when}', { when: t(l.data.openWhen) })
+                          : days > 0
                           ? t('{name} can open it {when}', { name: partner?.displayName ?? '', when: daysLeftLabel(days).toLowerCase() })
                           : t('{name} can read it now', { name: partner?.displayName ?? '' })}
                       </span>
@@ -172,12 +194,31 @@ function LetterForm({ to, onSaved }: { to: string; onSaved: () => void }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [openOn, setOpenOn] = useState(todayISO())
+  const [mode, setMode] = useState<'date' | 'when'>('date')
+  const [when, setWhen] = useState(OPEN_WHEN[0])
+  const [photoIds, setPhotoIds] = useState<string[]>([])
+  const [voice, setVoice] = useState<{ id: string; seconds: number } | null>(null)
+  const recorder = useRecorder()
+  const upload = usePhotoPicker((ids) => setPhotoIds((current) => [...current, ...ids].slice(0, 6)), { limit: 6 - photoIds.length })
   const { busy, error, run } = useSubmit()
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const data: LetterData = { to, title: title.trim(), body: body.trim(), openOn, openAt: startOfDay(openOn) }
+    const extras = { ...(photoIds.length ? { photoIds } : {}), ...(voice ? { audioId: voice.id, seconds: voice.seconds } : {}) }
+    const data: LetterData =
+      mode === 'when'
+        ? { to, title: title.trim(), body: body.trim(), openOn: todayISO(), openAt: '', openWhen: when.trim().slice(0, 60), ...extras }
+        : { to, title: title.trim(), body: body.trim(), openOn, openAt: startOfDay(openOn), ...extras }
     if (await run(() => api.addItem('letter', data))) onSaved()
+  }
+
+  async function toggleVoice() {
+    if (!recorder.recording) {
+      await recorder.start()
+      return
+    }
+    const clip = await recorder.stop()
+    if (clip) await run(async () => setVoice({ id: await api.uploadPhoto(clip.blob), seconds: clip.seconds }))
   }
 
   return (
@@ -187,19 +228,104 @@ function LetterForm({ to, onSaved }: { to: string; onSaved: () => void }) {
         <span className="field-label">{t('Your letter')}</span>
         <textarea className="textarea letter-input" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={8000} rows={8} placeholder={t('Dear…')} />
       </label>
-      <Field
-        label={t('Can be opened on')}
-        type="date"
-        value={openOn}
-        onChange={(e) => setOpenOn(e.target.value)}
-        required
-        min={todayISO()}
-        hint={t('Pick today to let it be read straight away. Until then, only the title shows.')}
+      <div className="field">
+        <span className="field-label">{t('Photos and voice (optional)')}</span>
+        <div className="gallery">
+          {photoIds.map((id) => (
+            <LetterThumb key={id} id={id} onRemove={() => setPhotoIds((ids) => ids.filter((x) => x !== id))} />
+          ))}
+          {photoIds.length < 6 && (
+            <button type="button" className="gallery-add" onClick={upload.pick} disabled={upload.busy} aria-label={t('Add photos')}>
+              {upload.busy ? '…' : '+'}
+            </button>
+          )}
+        </div>
+        {upload.element}
+        {upload.error && <p className="error">{upload.error}</p>}
+        {voice ? (
+          <div className="letter-voice">
+            <VoiceNote audioId={voice.id} seconds={voice.seconds} />
+            <button type="button" className="icon-button" onClick={() => setVoice(null)} aria-label={t('Remove')}>
+              ×
+            </button>
+          </div>
+        ) : (
+          canRecord() && (
+            <button type="button" className={recorder.recording ? 'button small recording' : 'button small'} onClick={toggleVoice} disabled={busy}>
+              {recorder.recording ? `⏹ ${t('Stop')} · ${formatSeconds(recorder.seconds)}` : `🎤 ${t('Record a voice note')}`}
+            </button>
+          )
+        )}
+      </div>
+      <Segmented
+        label={t('When can it be opened?')}
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'date', label: `📅 ${t('On a day')}` },
+          { value: 'when', label: `💗 ${t('Open when…')}` },
+        ]}
       />
+      {mode === 'date' ? (
+        <Field
+          label={t('Can be opened on')}
+          type="date"
+          value={openOn}
+          onChange={(e) => setOpenOn(e.target.value)}
+          required
+          min={todayISO()}
+          hint={t('Pick today to let it be read straight away. Until then, only the title shows.')}
+        />
+      ) : (
+        <div className="field">
+          <span className="field-label">{t('Open when…')}</span>
+          <div className="chips">
+            {OPEN_WHEN.map((w) => (
+              <button type="button" key={w} className={when === w ? 'chip selected' : 'chip'} aria-pressed={when === w} onClick={() => setWhen(w)}>
+                {t(w)}
+              </button>
+            ))}
+          </div>
+          <input className="input" value={OPEN_WHEN.includes(when) ? '' : when} onChange={(e) => setWhen(e.target.value)} placeholder={t('Or write your own…')} maxLength={60} aria-label={t('Open when…')} />
+          <p className="field-hint">{t('They can open it any time, when that moment comes.')}</p>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       <button className="button primary" disabled={busy}>
         {busy ? t('Sending…') : t('Seal and send 💌')}
       </button>
     </form>
   )
+}
+
+function LetterThumb({ id, onRemove }: { id: string; onRemove: () => void }) {
+  const url = usePhotoUrl(id)
+  return (
+    <div className="gallery-item thumb">
+      {url ? <img src={url} alt="" /> : <span className="gallery-loading" />}
+      <button type="button" className="thumb-remove" onClick={onRemove} aria-label={t('Remove photo')}>
+        ×
+      </button>
+    </div>
+  )
+}
+
+/** The photos inside a letter: tap one to see it big. */
+function LetterPhotos({ ids }: { ids: string[] }) {
+  const [viewing, setViewing] = useState<number | null>(null)
+  return (
+    <>
+      <div className="letter-photos">
+        {ids.map((id, i) => (
+          <LetterPhoto key={id} id={id} onOpen={() => setViewing(i)} />
+        ))}
+      </div>
+      {viewing !== null && <PhotoViewer photoIds={ids} start={viewing} onClose={() => setViewing(null)} />}
+    </>
+  )
+}
+
+function LetterPhoto({ id, onOpen }: { id: string; onOpen: () => void }) {
+  const url = usePhotoUrl(id)
+  return <button className="letter-photo" onClick={onOpen} aria-label={t('Open photo')} style={url ? { backgroundImage: `url(${url})` } : undefined} />
 }

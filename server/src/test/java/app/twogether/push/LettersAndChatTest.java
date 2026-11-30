@@ -63,11 +63,12 @@ class LettersAndChatTest {
             // A letter for next week: Sam sees that it exists and its title, but not what it says.
             String later = Instant.now().plus(7, ChronoUnit.DAYS).toString();
             call("POST", "/api/items", alex, "{\"kind\":\"letter\",\"data\":{\"to\":\"" + samId
-                    + "\",\"title\":\"For our anniversary\",\"body\":\"I love you more every day.\",\"openAt\":\"" + later + "\",\"openOn\":\"2026-12-06\"}}");
+                    + "\",\"title\":\"For our anniversary\",\"body\":\"I love you more every day.\",\"photoIds\":[\"p1\"],\"audioId\":\"a1\",\"openAt\":\"" + later + "\",\"openOn\":\"2026-12-06\"}}");
             JsonNode samsView = call("GET", "/api/items?kind=letter", sam, null).get(0).get("data");
             assertThat(samsView.get("title").asString()).isEqualTo("For our anniversary");
             assertThat(samsView.get("body").isNull()).isTrue();
             assertThat(samsView.get("sealed").asBoolean()).isTrue();
+            assertThat(samsView.has("photoIds") || samsView.has("audioId")).as("photos and voice stay sealed too").isFalse();
             assertThat(call("GET", "/api/items?kind=letter&latest=5", sam, null).get(0).get("data").get("body").isNull()).isTrue();
             assertThat(call("GET", "/api/export", sam, null).toString()).doesNotContain("I love you more every day.");
             // The writer can always read it, and only the writer can change it.
