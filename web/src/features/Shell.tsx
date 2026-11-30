@@ -18,6 +18,7 @@ import { MemoriesScreen } from './memories/MemoriesScreen'
 import { MoneyScreen } from './money/MoneyScreen'
 import { LeaveBanner } from './more/LeaveBanner'
 import { InAppBanner } from '../components/InAppBanner'
+import { PermissionBanner } from '../components/PermissionBanner'
 import { MoreScreen } from './more/MoreScreen'
 import { FloatingPets } from './pets/FloatingPet'
 import { PetsScreen } from './pets/PetsScreen'
@@ -218,6 +219,7 @@ export function Shell({ space }: { space: Space }) {
       <MoodBurst space={space} />
       <TouchOverlay space={space} />
       <InAppBanner space={space} tab={tab} goTo={setTab} />
+      <PermissionBanner />
       <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>

@@ -14,6 +14,38 @@ function pickType(): { recorder: string; file: string } | null {
   return options.find((o) => MediaRecorder.isTypeSupported(o.recorder)) ?? null
 }
 
+/**
+ * The microphone, kept for a little while after a voice note. On iPhone a home-screen app
+ * can't keep microphone permission between launches, and asks each time it opens the
+ * mic: keeping it open briefly means several voice notes in a row only ask once.
+ * Let go after 2 minutes unused, or as soon as the app goes to the background.
+ */
+const KEEP_MS = 2 * 60_000
+let warm: MediaStream | null = null
+let release: ReturnType<typeof setTimeout> | undefined
+
+function letGo() {
+  clearTimeout(release)
+  warm?.getTracks().forEach((t) => t.stop())
+  warm = null
+}
+
+async function microphone(): Promise<MediaStream> {
+  clearTimeout(release)
+  if (warm && warm.getAudioTracks().some((t) => t.readyState === 'live')) return warm
+  warm = await navigator.mediaDevices.getUserMedia({ audio: true })
+  return warm
+}
+
+function keepWarm() {
+  clearTimeout(release)
+  release = setTimeout(letGo, KEEP_MS)
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && letGo())
+}
+
 export function canRecord(): boolean {
   return !!navigator.mediaDevices?.getUserMedia && pickType() !== null
 }
@@ -35,9 +67,10 @@ export function useRecorder() {
 
   useEffect(() => () => stopTracks(), [])
 
+  /** Done with this clip: the microphone stays ready a little longer (see keepWarm). */
   function stopTracks() {
     clearInterval(timer.current)
-    recorder.current?.stream.getTracks().forEach((t) => t.stop())
+    if (recorder.current) keepWarm()
   }
 
   async function start(): Promise<boolean> {
@@ -48,7 +81,7 @@ export function useRecorder() {
       return false
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await microphone()
       const rec = new MediaRecorder(stream, { mimeType: type.recorder })
       chunks.current = []
       cancelled.current = false

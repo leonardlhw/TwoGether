@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { useItems } from '../../lib/hooks'
-import { getLang, t } from '../../lib/i18n'
+import { t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { Segmented } from '../../components/Segmented'
+import { enablePush, setPushWanted } from '../../lib/pushSync'
 
 type State = 'loading' | 'ios-home-screen' | 'unsupported' | 'no-worker' | 'blocked' | 'off' | 'on'
 
@@ -16,13 +17,6 @@ function isInstalled() {
   return window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 }
 
-function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
-  const b64 = base64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (base64url.length % 4)) % 4)
-  const raw = atob(b64)
-  const out = new Uint8Array(new ArrayBuffer(raw.length))
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
-  return out
-}
 
 /** Turns phone notifications on or off for this device: partner's moods and quick replies. */
 export function NotificationsCard({ me }: { me: string }) {
@@ -55,17 +49,10 @@ export function NotificationsCard({ me }: { me: string }) {
     setMessage(null)
     await run(async () => {
       // Must follow a tap: iPhones only show the permission question in response to one.
-      const permission = await Notification.requestPermission()
-      if (permission !== 'granted') {
+      if (!(await enablePush())) {
         await refresh()
         return
       }
-      const reg = await navigator.serviceWorker.ready
-      const { publicKey } = await api.pushKey()
-      const sub =
-        (await reg.pushManager.getSubscription()) ??
-        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }))
-      await api.pushSubscribe(sub.toJSON(), getLang())
       await refresh()
       setMessage(t("You'll be notified when your partner shares a mood or sends a quick reply."))
     })
@@ -75,6 +62,7 @@ export function NotificationsCard({ me }: { me: string }) {
     setMessage(null)
     await run(async () => {
       const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription()
+      setPushWanted(false)
       if (sub) {
         await api.pushUnsubscribe(sub.endpoint).catch(() => {})
         await sub.unsubscribe()

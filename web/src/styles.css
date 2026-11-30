@@ -5441,3 +5441,14 @@ body { background: transparent; }
 .now-go { flex: none; color: var(--accent); font-weight: 700; font-size: 0.85rem; }
 .now-left { font-size: 0.8rem; font-weight: 700; color: var(--accent); }
 .now-left.all { color: var(--muted); }
+
+/* "Turn notifications back on" (after an update made the phone forget). */
+.permission-banner {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 840;
+  bottom: calc(env(safe-area-inset-bottom) + 84px);
+  width: min(520px, calc(100% - 20px)); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px;
+  border-radius: 18px; background: var(--surface); color: var(--text);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18), 0 0 0 1px var(--border);
+}
+.permission-banner p { flex: 1; min-width: 0; font-size: 0.88rem; margin: 0; }
+.permission-banner > .button { flex: none; }
