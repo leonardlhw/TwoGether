@@ -5603,3 +5603,19 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
 .tt-import { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
 .tt-import p { margin: 0; }
 .field .todo-steps input[type='checkbox'] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; accent-color: var(--accent); -webkit-appearance: auto; appearance: auto; border-radius: 4px; background: none; display: inline-block; }
+
+/* Body: poop details, water streak, cycle. */
+.water-streak { color: var(--accent); font-weight: 600; }
+.poop-chips { display: grid; gap: 8px; }
+.poop-chips .chip { font-size: 0.85rem; padding: 6px 10px; }
+.poop-how { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--surface-2); text-align: left; }
+.poop-how p { margin: 0; }
+.period-card h2 { margin-bottom: 6px; }
+.period-me { display: grid; gap: 8px; }
+.period-big { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.period-me .muted { margin: 0; }
+.period-links { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.period-partner { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 105 135 / 0.12); }
+.period-list li { display: flex; justify-content: space-between; align-items: center; }
+.sleep-goal-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.sleep-goal-row p { margin: 0; }

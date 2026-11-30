@@ -82,6 +82,85 @@ public class Reminders {
             for (Member m : all) {
                 closerCheckIn(m, all, prefs.get(m.id()), now);
             }
+            for (Member m : all) {
+                bedtime(m, prefs.get(m.id()), now);
+            }
+            periodHeadsUp(space, all, prefs, now);
+        }
+    }
+
+    /**
+     * My bedtime reminder (body_goal.bedtime, 'HH:MM'): within the hour after it, if I haven't said
+     * good night yet, once a night.
+     */
+    private void bedtime(Member m, JsonNode prefs, Instant now) {
+        JsonNode goal = items.allOfKind(m.spaceId(), "body_goal").stream()
+                .filter(g -> g.ownerId().equals(m.id())).findFirst().map(g -> json.readTree(g.data())).orElse(null);
+        String at = goal == null ? "" : goal.path("bedtime").asString("");
+        if (!at.matches("\\d{2}:\\d{2}")) {
+            return;
+        }
+        ZonedDateTime local = now.atZone(zoneOf(prefs));
+        java.time.LocalTime bed = java.time.LocalTime.parse(at);
+        // The night it belongs to: a bedtime after midnight still counts for the evening before.
+        LocalDate night = local.getHour() < 12 ? local.toLocalDate().minusDays(1) : local.toLocalDate();
+        ZonedDateTime due = (bed.getHour() < 12 ? night.plusDays(1) : night).atTime(bed).atZone(local.getZone());
+        if (local.isBefore(due) || !local.isBefore(due.plusHours(1))) {
+            return;
+        }
+        boolean asleep = items.allOfKind(m.spaceId(), "sleep").stream()
+                .filter(s -> s.ownerId().equals(m.id()))
+                .anyMatch(s -> s.createdAt().toInstant().isAfter(now.minus(Duration.ofHours(6))));
+        if (asleep || !once.claim("bedtime:" + m.id() + ":" + night)) {
+            return;
+        }
+        push.notify(m.id(), new PushService.Message("🌙 Time for bed", "It's " + at + ". Tap Good night when you sleep 😴",
+                "🌙 该睡觉啦", "已经 " + at + " 了，睡前点一下「晚安」😴", "sleep"));
+    }
+
+    /**
+     * Period tracking: the day before the next one is likely (from the average of past cycles),
+     * a gentle note to the partner (only for periods shared with them) and to the person themself.
+     * Sent from 9 am their time, once per predicted day.
+     */
+    private void periodHeadsUp(UUID space, List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
+        List<Item> periods = items.allOfKind(space, "period");
+        for (Member m : all) {
+            List<LocalDate> starts = periods.stream().filter(p -> p.ownerId().equals(m.id()))
+                    .map(p -> json.readTree(p.data()).path("start").asString(""))
+                    .filter(d -> d.matches("\\d{4}-\\d{2}-\\d{2}")).map(LocalDate::parse).sorted().toList();
+            if (starts.isEmpty()) {
+                continue;
+            }
+            boolean shared = periods.stream().filter(p -> p.ownerId().equals(m.id())).max(java.util.Comparator.comparing(Item::createdAt))
+                    .map(Item::isShared).orElse(false);
+            List<Long> gaps = new java.util.ArrayList<>();
+            for (int i = 1; i < starts.size(); i++) {
+                long gap = java.time.temporal.ChronoUnit.DAYS.between(starts.get(i - 1), starts.get(i));
+                if (gap >= 15 && gap <= 60) {
+                    gaps.add(gap);
+                }
+            }
+            List<Long> recent = gaps.subList(Math.max(0, gaps.size() - 6), gaps.size());
+            long cycle = recent.isEmpty() ? 28 : Math.round(recent.stream().mapToLong(Long::longValue).average().orElse(28));
+            LocalDate next = starts.get(starts.size() - 1).plusDays(cycle);
+            for (Member to : all) {
+                if (!to.id().equals(m.id()) && !shared) {
+                    continue;
+                }
+                ZonedDateTime local = now.atZone(zoneOf(prefs.get(to.id())));
+                if (local.getHour() < 9 || !local.toLocalDate().plusDays(1).equals(next)
+                        || !once.claim("period:" + m.id() + ":" + next + (to.id().equals(m.id()) ? ":me" : ":pa"))) {
+                    continue;
+                }
+                if (to.id().equals(m.id())) {
+                    push.notify(to.id(), new PushService.Message("🌸 Your period may start tomorrow", "Pads ready? Take it easy 💗",
+                            "🌸 你的经期可能明天来", "准备好卫生用品，照顾好自己 💗", "period"));
+                } else {
+                    push.notify(to.id(), new PushService.Message("🌸 " + m.shortName() + "'s period may start tomorrow", "Be extra gentle and sweet 💗",
+                            "🌸 " + m.shortName() + " 的经期可能明天来", "多一点温柔和体贴 💗", "period"));
+                }
+            }
         }
     }
 

@@ -262,6 +262,15 @@ public class Notifier {
                         "💸 " + name + " added " + amount, (note.isBlank() ? category : note + " · " + category),
                         "💸 " + name + " 记了一笔 " + amount, (note.isBlank() ? category : note + " · " + category), "money"));
             }
+            case "period" -> {
+                // Only when it starts today and is shared: a gentle heads-up to the partner.
+                if (item.isShared() && data.path("end").isNull()
+                        && java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).minusDays(1).toString().compareTo(data.path("start").asString("")) <= 0) {
+                    partners(from).forEach(to -> push.notify(to, new PushService.Message(
+                            "🌸 " + name + "'s period started", "Be extra gentle and sweet these days 💗",
+                            "🌸 " + name + " 的经期来了", "这几天多一点温柔和体贴 💗", "period")));
+                }
+            }
             case "memory" -> {
                 String title = data.path("title").asString("");
                 if (!data.path("recap").asString("").isBlank()) {

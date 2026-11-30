@@ -10,11 +10,12 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { playSound } from '../../lib/sound'
+import { PeriodCard } from './PeriodCard'
 import { WaterBottle } from './WaterBottle'
 import type { Item, Member, Space } from '../../lib/types'
 import {
-  fillWaterMessage, forgottenPoop, formatDuration, goalOf, poopAt, WATER_MESSAGES, poopSeconds, poopsOn, runningPoop, waterOn, week,
-  type BodyGoalData, type PoopData, type WaterData,
+  fillWaterMessage, forgottenPoop, formatDuration, goalOf, poopAt, WATER_MESSAGES, poopSeconds, poopsOn, runningPoop, waterOn, waterStreak, week,
+  POOP_FEELS, POOP_TYPES, type BodyGoalData, type PoopData, type WaterData,
 } from './bodyLogic'
 
 /** Ticks every second while `on`, so running timers count up. */
@@ -40,6 +41,8 @@ export function BodyScreen({ space }: { space: Space }) {
   const [fixing, setFixing] = useState<Item<PoopData> | 'new' | null>(null)
   const closeFix = useCallback(() => setFixing(null), [])
   const closeGoal = useCallback(() => setEditingGoal(false), [])
+  /** The visit I just finished: asks how it was. */
+  const [justDone, setJustDone] = useState<string | null>(null)
   const { busy, error, run } = useSubmit()
   const today = todayISO()
   const all = { water: water.data ?? [], poops: [...(poops.data ?? [])].reverse() }
@@ -71,6 +74,7 @@ export function BodyScreen({ space }: { space: Space }) {
     if (!running) return
     if (await run(() => api.updateItem<PoopData>(running.id, { ...running.data, endAt: new Date().toISOString() }))) {
       celebrate(['💩', '✨', '🧻'], el, 12)
+      setJustDone(running.id)
       poops.reload()
     }
   }
@@ -94,6 +98,9 @@ export function BodyScreen({ space }: { space: Space }) {
         <h2>💧 {t('Drink water')}</h2>
         <p className="muted small">
           {t('{n} / {total} ml today', { n: waterOn(all.water, space.me, today), total: goal.waterMl })}
+          {waterStreak(all.water, space.me, goal.waterMl, today) >= 2 && (
+            <span className="water-streak"> · 🔥 {t('{n} days in a row', { n: waterStreak(all.water, space.me, goal.waterMl, today) })}</span>
+          )}
         </p>
         <WaterBottle ml={waterOn(all.water, space.me, today)} goal={goal.waterMl} />
         <div className="water-buttons">
@@ -125,6 +132,7 @@ export function BodyScreen({ space }: { space: Space }) {
             <button className="button primary big" onClick={startPoop} disabled={busy}>▶︎ {t('Start')}</button>
           </>
         )}
+        {justDone && !running && <PoopHowWasIt item={all.poops.find((p) => p.id === justDone) ?? null} onDone={() => { setJustDone(null); poops.reload() }} />}
         {forgotten && (
           <button className="poop-forgotten" onClick={() => setFixing(forgotten)}>
             <span aria-hidden>⏱️</span>
@@ -140,7 +148,10 @@ export function BodyScreen({ space }: { space: Space }) {
               <li key={p.id}>
                 <button className="poop-row" onClick={() => setFixing(p)} aria-label={t('Edit')}>
                   <span>
-                    <span className="poop-row-time">{clock(p.data.startAt)}</span>
+                    <span className="poop-row-time">
+                      {clock(p.data.startAt)} {POOP_TYPES.find((x) => x.value === p.data.type)?.emoji ?? ''}
+                      {POOP_FEELS.find((x) => x.value === p.data.feel)?.emoji ?? ''}
+                    </span>
                     <span className="muted small">{t('{time} long', { time: formatDuration(poopSeconds(p.data)) })}{p.data.late ? ` · ${t('added later')}` : ''}</span>
                   </span>
                   <span className="muted small">✏️</span>
@@ -158,6 +169,8 @@ export function BodyScreen({ space }: { space: Space }) {
       </section>
 
       <WeekCard water={all.water} poops={all.poops} people={people} goals={goals.data} me={space.me} />
+
+      <PeriodCard space={space} />
 
       {fixing && <PoopSheet item={fixing === 'new' ? null : fixing} onClose={closeFix} onSaved={poops.reload} />}
       {editingGoal && <GoalSheet item={goals.data?.find((g) => g.owner === space.me) ?? null} onClose={closeGoal} onSaved={goals.reload} />}
@@ -382,6 +395,8 @@ function PoopSheet(props: { item: Item<PoopData> | null; onClose: () => void; on
   const [day, setDay] = useState(todayISO(start))
   const [time, setTime] = useState(hhmm(start))
   const [minutes, setMinutes] = useState(() => (props.item?.data.endAt ? Math.max(1, Math.round(poopSeconds(props.item.data) / 60)) : 5))
+  const [type, setType] = useState(props.item?.data.type)
+  const [feel, setFeel] = useState(props.item?.data.feel)
   const { busy, error, run } = useSubmit()
   const when = new Date(`${day}T${time || '00:00'}:00`)
   const future = when.getTime() > Date.now()
@@ -389,7 +404,7 @@ function PoopSheet(props: { item: Item<PoopData> | null; onClose: () => void; on
   async function save(e: FormEvent) {
     e.preventDefault()
     if (future || !time) return
-    const data = poopAt(day, time, minutes || 1)
+    const data: PoopData = { ...poopAt(day, time, minutes || 1), ...(type ? { type } : {}), ...(feel ? { feel } : {}) }
     if (await run(() => (props.item ? api.updateItem<PoopData>(props.item.id, data) : api.addItem<PoopData>('poop', data)))) {
       props.onSaved()
       props.onClose()
@@ -427,6 +442,7 @@ function PoopSheet(props: { item: Item<PoopData> | null; onClose: () => void; on
             </button>
           ))}
         </div>
+        <PoopChips type={type} feel={feel} onType={setType} onFeel={setFeel} />
         {future && <p className="error">{t('That time hasn’t happened yet.')}</p>}
         {error && <p className="error">{error}</p>}
         <button className="button primary" disabled={busy || future || !time}>
@@ -447,7 +463,7 @@ function GoalSheet(props: { item: Item<BodyGoalData> | null; onClose: () => void
   const { busy, error, run } = useSubmit()
 
   async function save() {
-    const data = { waterMl: Math.max(250, g.waterMl || 2000), glassMl: Math.max(50, g.glassMl || 250), poops: Math.max(0, g.poops || 0) }
+    const data: BodyGoalData = { ...props.item?.data, waterMl: Math.max(250, g.waterMl || 2000), glassMl: Math.max(50, g.glassMl || 250), poops: Math.max(0, g.poops || 0) }
     if (await run(() => (props.item ? api.updateItem(props.item.id, data) : api.addItem('body_goal', data)))) {
       props.onSaved()
       props.onClose()
@@ -464,5 +480,67 @@ function GoalSheet(props: { item: Item<BodyGoalData> | null; onClose: () => void
         <button className="button primary" onClick={save} disabled={busy}>{busy ? t('Saving…') : t('Save')}</button>
       </div>
     </Sheet>
+  )
+}
+
+/** What it was like: type and how it felt (both optional; tap again to clear). */
+function PoopChips(props: { type?: PoopData['type']; feel?: PoopData['feel']; onType: (v: PoopData['type']) => void; onFeel: (v: PoopData['feel']) => void }) {
+  return (
+    <div className="poop-chips">
+      <div className="chips" role="group" aria-label={t('Type')}>
+        {POOP_TYPES.map((x) => (
+          <button type="button" key={x.value} className={props.type === x.value ? 'chip selected' : 'chip'} aria-pressed={props.type === x.value} onClick={() => props.onType(props.type === x.value ? undefined : x.value)}>
+            {x.emoji} {t(x.label)}
+          </button>
+        ))}
+      </div>
+      <div className="chips" role="group" aria-label={t('How it felt')}>
+        {POOP_FEELS.map((x) => (
+          <button type="button" key={x.value} className={props.feel === x.value ? 'chip selected' : 'chip'} aria-pressed={props.feel === x.value} onClick={() => props.onFeel(props.feel === x.value ? undefined : x.value)}>
+            {x.emoji} {t(x.label)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Right after Done: "How was it?" Saved as soon as both are picked, or with Save; Skip to leave it. */
+function PoopHowWasIt({ item, onDone }: { item: Item<PoopData> | null; onDone: () => void }) {
+  const [type, setType] = useState<PoopData['type']>()
+  const [feel, setFeel] = useState<PoopData['feel']>()
+  const { busy, run } = useSubmit()
+  if (!item) return null
+  const save = async (nextType = type, nextFeel = feel) => {
+    if (await run(() => api.updateItem<PoopData>(item.id, { ...item.data, ...(nextType ? { type: nextType } : {}), ...(nextFeel ? { feel: nextFeel } : {}) }))) onDone()
+  }
+  return (
+    <div className="poop-how">
+      <p className="small">
+        <strong>{t('How was it?')}</strong> <span className="muted">{t('(optional)')}</span>
+      </p>
+      <PoopChips
+        type={type}
+        feel={feel}
+        onType={(v) => {
+          setType(v)
+          if (v && feel) void save(v, feel)
+        }}
+        onFeel={(v) => {
+          setFeel(v)
+          if (v && type) void save(type, v)
+        }}
+      />
+      <div className="row">
+        {(type || feel) && (
+          <button className="button small primary" onClick={() => void save()} disabled={busy}>
+            {t('Save')}
+          </button>
+        )}
+        <button className="button small" onClick={onDone} disabled={busy}>
+          {t('Skip')}
+        </button>
+      </div>
+    </div>
   )
 }

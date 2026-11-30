@@ -3,6 +3,54 @@
     "date": "2026-11-30",
     "new": [
       {
+        "en": "Money: alerts at 80% of the budget and when it's over",
+        "zh": "钱：预算用到 80% 和超支时会提醒"
+      },
+      {
+        "en": "Money: our year, where it went, and a spreadsheet download",
+        "zh": "钱：年度总览、花在哪，还能下载表格"
+      },
+      {
+        "en": "Monthly bills tell you on the day they're added",
+        "zh": "每月账单记入当天会通知"
+      },
+      {
+        "en": "To-dos can have a checklist inside",
+        "zh": "待办里可以加清单"
+      },
+      {
+        "en": "Goals show a progress chart",
+        "zh": "目标有进度图"
+      },
+      {
+        "en": "Timetable: date ideas for free time together, and import a calendar",
+        "zh": "时间表：一起有空时推荐约会，还能导入日历"
+      },
+      {
+        "en": "Sleep goal and a bedtime reminder",
+        "zh": "睡眠目标和睡觉提醒"
+      },
+      {
+        "en": "Poop: how was it? Water: days-in-a-row streak",
+        "zh": "便便：记录怎么样；喝水：连续天数"
+      },
+      {
+        "en": "Cycle tracker with a gentle heads-up for your partner",
+        "zh": "经期记录，还会温柔地提醒另一半"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Chart legends in Money are the right size again",
+        "zh": "「钱」里图表的图例大小恢复正常"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-11-30",
+    "new": [
+      {
         "en": "No signal? Anything you add or change saves when you're back online",
         "zh": "没网也能新增和修改，联网后自动保存"
       },

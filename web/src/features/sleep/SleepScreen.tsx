@@ -8,14 +8,17 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
+import { goalOf, type BodyGoalData } from '../body/bodyLogic'
+import { Segmented } from '../../components/Segmented'
 import { asleepNow, bedClock, formatHours, hoursOf, lastNights, summary, type SleepData } from './sleepLogic'
 
-const TARGET = 8
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
 /** "Good night" and "Good morning" for both of us, and how we've slept this week. */
 export function SleepScreen({ space }: { space: Space }) {
   const sleeps = useItems<SleepData>('sleep')
+  const goals = useItems<BodyGoalData>('body_goal')
+  const [goalOpen, setGoalOpen] = useState(false)
   const [now, setNow] = useState(Date.now())
   const [who, setWho] = useState(space.me)
   const [fixing, setFixing] = useState<Item<SleepData> | 'new' | null>(null)
@@ -50,6 +53,8 @@ export function SleepScreen({ space }: { space: Space }) {
 
   const nights = lastNights(all, who, today, 7)
   const sum = summary(nights)
+  const TARGET = goalOf(goals.data, who).sleepHours ?? 8
+  const hitNights = nights.filter((n) => n.hours >= TARGET - 0.25).length
   const max = Math.max(TARGET + 1, ...nights.map((n) => n.hours))
   const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString([], { weekday: 'narrow' })
 
@@ -118,7 +123,7 @@ export function SleepScreen({ space }: { space: Space }) {
             <div key={n.day} className="sleep-day" title={formatHours(n.hours)}>
               <span className="sleep-hours">{n.hours ? n.hours.toFixed(1) : ''}</span>
               <div className="sleep-track">
-                <div className={n.hours >= 7 ? 'sleep-bar good' : n.hours > 0 ? 'sleep-bar short' : 'sleep-bar'} style={{ height: `${(n.hours / max) * 100}%` }} />
+                <div className={n.hours >= TARGET - 0.25 ? 'sleep-bar good' : n.hours > 0 ? 'sleep-bar short' : 'sleep-bar'} style={{ height: `${(n.hours / max) * 100}%` }} />
               </div>
               <span className="muted small">{dayName(n.day)}</span>
             </div>
@@ -138,7 +143,19 @@ export function SleepScreen({ space }: { space: Space }) {
             <span>{t('After 1 am')}</span>
           </div>
         </div>
+        <div className="sleep-goal-row">
+          <p className="small">
+            🎯 {t('Goal {h}h a night · hit {n}/7', { h: TARGET, n: hitNights })}
+            {who === space.me && goalOf(goals.data, space.me).bedtime && <span className="muted"> · 🔔 {goalOf(goals.data, space.me).bedtime}</span>}
+          </p>
+          {who === space.me && (
+            <button className="button small" onClick={() => setGoalOpen(true)}>
+              {t('Change')}
+            </button>
+          )}
+        </div>
       </section>
+      {goalOpen && <SleepGoalSheet item={goals.data?.find((g) => g.owner === space.me) ?? null} onClose={() => setGoalOpen(false)} onSaved={goals.reload} />}
 
       {fixing && <FixSheet item={fixing === 'new' ? null : fixing} onClose={() => setFixing(null)} onSaved={sleeps.reload} />}
     </div>
@@ -182,6 +199,46 @@ function FixSheet({ item, onClose, onSaved }: { item: Item<SleepData> | null; on
           {t('Save')}
         </button>
       </form>
+    </Sheet>
+  )
+}
+
+const BEDTIMES = ['', '22:00', '22:30', '23:00', '23:30', '00:00', '00:30']
+
+/** My sleep goal (hours a night) and a reminder at bedtime if I haven't said good night. */
+function SleepGoalSheet({ item, onClose, onSaved }: { item: Item<BodyGoalData> | null; onClose: () => void; onSaved: () => void }) {
+  const current = goalOf(item ? [item] : [], item?.owner ?? '')
+  const [hours, setHours] = useState(String(current.sleepHours ?? 8))
+  const [bedtime, setBedtime] = useState(current.bedtime ?? '')
+  const { busy, error, run } = useSubmit()
+
+  async function save() {
+    const data: BodyGoalData = { ...current, ...item?.data, sleepHours: Number(hours), bedtime: bedtime || null }
+    if (await run(() => (item ? api.updateItem(item.id, data) : api.addItem('body_goal', data)))) {
+      onSaved()
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`😴 ${t('Sleep goal')}`} onClose={onClose}>
+      <div className="form">
+        <span className="field-label">{t('Hours a night')}</span>
+        <Segmented label={t('Hours a night')} value={hours} onChange={setHours} options={['6', '7', '8', '9'].map((h) => ({ value: h, label: `${h}h` }))} />
+        <span className="field-label">🔔 {t('Remind me to go to bed')}</span>
+        <div className="chips">
+          {BEDTIMES.map((b) => (
+            <button key={b || 'off'} type="button" className={bedtime === b ? 'chip selected' : 'chip'} aria-pressed={bedtime === b} onClick={() => setBedtime(b)}>
+              {b || t('Off')}
+            </button>
+          ))}
+        </div>
+        <p className="field-hint">{t('Only if you haven’t tapped Good night yet.')}</p>
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" onClick={save} disabled={busy}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+      </div>
     </Sheet>
   )
 }

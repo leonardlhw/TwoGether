@@ -12,13 +12,34 @@ export interface PoopData {
   endAt: string | null
   /** Added or corrected afterwards (forgot to time it): no "just pooped" news. */
   late?: boolean
+  /** What it was like (picked after Done, or when editing). */
+  type?: PoopType
+  feel?: PoopFeel
 }
+
+export type PoopType = 'hard' | 'normal' | 'soft' | 'watery'
+export type PoopFeel = 'good' | 'ok' | 'pain'
+export const POOP_TYPES: { value: PoopType; emoji: string; label: string }[] = [
+  { value: 'hard', emoji: '🪨', label: 'Hard' },
+  { value: 'normal', emoji: '👌', label: 'Normal' },
+  { value: 'soft', emoji: '🍦', label: 'Soft' },
+  { value: 'watery', emoji: '💦', label: 'Watery' },
+]
+export const POOP_FEELS: { value: PoopFeel; emoji: string; label: string }[] = [
+  { value: 'good', emoji: '😌', label: 'Felt good' },
+  { value: 'ok', emoji: '😐', label: 'Okay' },
+  { value: 'pain', emoji: '😣', label: 'Painful' },
+]
 
 /** Each person's own daily targets (one "body_goal" item per person). */
 export interface BodyGoalData {
   waterMl: number
   glassMl: number
   poops: number
+  /** Hours of sleep I aim for each night. */
+  sleepHours?: number
+  /** 'HH:MM': a "time for bed" reminder then (unless I've already said good night). */
+  bedtime?: string | null
 }
 
 export const DEFAULT_GOAL: BodyGoalData = { waterMl: 2000, glassMl: 250, poops: 1 }
@@ -89,4 +110,23 @@ export const WATER_MESSAGES = [
 /** Fills in a reminder: my own messages can use {name}, {a} and {b} too. */
 export function fillWaterMessage(template: string, values: { name: string; a: string; b: string }): string {
   return template.replace(/\{(name|a|b)\}/g, (_, k: 'name' | 'a' | 'b') => values[k])
+}
+
+/** Days in a row (up to today, or yesterday if today isn't done yet) I drank my water goal. */
+export function waterStreak(water: Item<WaterData>[], member: string, goalMl: number, today: string): number {
+  const byDay = new Map<string, number>()
+  for (const w of water) if (w.owner === member) byDay.set(todayISO(new Date(w.createdAt)), (byDay.get(todayISO(new Date(w.createdAt))) ?? 0) + w.data.ml)
+  const hit = (day: string) => (byDay.get(day) ?? 0) >= goalMl
+  const back = (day: string) => {
+    const d = new Date(`${day}T12:00:00`)
+    d.setDate(d.getDate() - 1)
+    return todayISO(d)
+  }
+  let day = hit(today) ? today : back(today)
+  let n = 0
+  while (hit(day)) {
+    n++
+    day = back(day)
+  }
+  return n
 }

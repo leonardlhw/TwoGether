@@ -5,6 +5,7 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { celebrate, floatText, haptic } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
+import { cycleInfo, type PeriodData } from '../body/periodLogic'
 import type { Item, MoodData, Space } from '../../lib/types'
 import { forgottenPoop, formatDuration, poopSeconds, runningPoop, type PoopData } from '../body/bodyLogic'
 import { FAR_KM, WINDOWS, windowNow, type DailyCheckData } from '../closer/closerLogic'
@@ -40,6 +41,7 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
   const checks = useItems<DailyCheckData>('daily_check')
   const moods = useItems<MoodData>('mood', 60)
   const answers = useItems<AnswerData>('answer')
+  const periods = useItems<PeriodData>('period')
   const [busy, setBusy] = useState<string | null>(null)
   const partner = space.members.find((m) => m.id !== space.me)
   const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1))
@@ -81,6 +83,11 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
         tab: 'sleep',
       })
     }
+  }
+  // A partner's period (only if they share it): a gentle reminder to be extra sweet.
+  if (partner) {
+    const cycle = cycleInfo(periods.data ?? [], partner.id, today)
+    if (cycle.dayOfPeriod) live.push({ key: 'period', icon: '🌸', text: t('{name}: day {n} of their period. Be extra gentle 💗', { name: partner.displayName, n: cycle.dayOfPeriod }), tab: 'body' })
   }
   const talk = openTalk(talks.data)
   if (talk) live.push({ key: 'talk', icon: '🕊️', text: t('Make-up talk open: {topic}', { topic: talk.data.topic }), tab: 'makeup' })
