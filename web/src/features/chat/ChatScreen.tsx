@@ -410,7 +410,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         ) : !networkOnline ? (
           <span className="chat-hint offline-hint small">📴 {t('No connection. Messages will send when you’re back online.')}</span>
         ) : (
-          <span className="chat-hint" />
+          <span className="chat-hint muted small">{t('Tip: tap a message to react, reply or pin it')}</span>
         )}
         <button className="icon-button" onClick={() => setThemeOpen(true)} aria-label={t('Chat theme')}>
           🎨

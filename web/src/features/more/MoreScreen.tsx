@@ -9,6 +9,7 @@ import { Segmented } from '../../components/Segmented'
 import { AppearanceCard } from './AppearanceCard'
 import { AppIconCard } from './AppIconCard'
 import { NotificationsCard } from './NotificationsCard'
+import { InviteExpiry } from './InviteExpiry'
 import { fullNameOf, type Space } from '../../lib/types'
 
 export function MoreScreen({ space }: { space: Space }) {
@@ -32,8 +33,10 @@ export function MoreScreen({ space }: { space: Space }) {
           <h2>{t('Invite code')}</h2>
           <p className="invite-code">{`${space.inviteCode.slice(0, 4)}-${space.inviteCode.slice(4)}`}</p>
           <p className="muted small">{t('Your partner chooses "Join my partner" and enters this code.')}</p>
+          <InviteExpiry space={space} />
         </section>
       )}
+      <PasswordForm />
       <DataAndAccount space={space} partnerName={partner ? fullNameOf(partner) : undefined} />
     </>
   )
@@ -135,9 +138,39 @@ function ProfileForm(props: { fullName: string; nickname: string; birthday: stri
   )
 }
 
+function PasswordForm() {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [done, setDone] = useState(false)
+  const { busy, error, run } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (await run(() => api.changePassword(current, next))) {
+      setCurrent('')
+      setNext('')
+      setDone(true)
+    }
+  }
+
+  return (
+    <form className="card form" onSubmit={save}>
+      <h2>{t('Password')}</h2>
+      <Field id="current-password" label={t('Current password')} type="password" value={current} onChange={(e) => { setCurrent(e.target.value); setDone(false) }} required autoComplete="current-password" maxLength={100} />
+      <Field id="new-password" label={t('New password')} type="password" value={next} onChange={(e) => { setNext(e.target.value); setDone(false) }} required minLength={8} autoComplete="new-password" maxLength={100} hint={t('At least 8 characters. A few words together is strong and easy to remember.')} />
+      {error && <p className="error">{error}</p>}
+      {done && <p className="success small">{t('Password changed ✓ Your other phones and browsers were signed out.')}</p>}
+      <button className="button primary" disabled={busy}>
+        {busy ? t('Saving…') : t('Change password')}
+      </button>
+    </form>
+  )
+}
+
 function DataAndAccount({ space, partnerName }: { space: Space; partnerName?: string }) {
   const live = useLiveStatus()
   const { busy, error, run } = useSubmit()
+  const [signedOutOthers, setSignedOutOthers] = useState(false)
 
   async function exportData() {
     await run(async () => {
@@ -176,6 +209,16 @@ function DataAndAccount({ space, partnerName }: { space: Space; partnerName?: st
       </button>
       <button className="button" onClick={() => run(api.signOut)} disabled={busy}>
         {t('Sign out')}
+      </button>
+      <button
+        className="button"
+        onClick={() => window.confirm(t('Sign out on every other phone and browser? This one stays signed in.')) && run(async () => {
+          await api.signOutEverywhere()
+          setSignedOutOthers(true)
+        })}
+        disabled={busy}
+      >
+        {signedOutOthers ? t('Other devices signed out ✓') : t('Sign out on other devices')}
       </button>
       {iAsked ? (
         <div className="leave-waiting">

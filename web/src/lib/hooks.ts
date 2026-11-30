@@ -71,5 +71,6 @@ export function useSpace(): Loaded<Space> {
 
 /** Items of one kind. With `latest`, only the newest ones, newest first. */
 export function useItems<T>(kind: string, latest?: number): Loaded<Item<T>[]> {
-  return useLiveData(kind, () => api.listItems<T>(kind, latest), `items.${kind}.${latest ?? 'all'}`)
+  const key = `items.${kind}.${latest ?? 'all'}`
+  return useLiveData(kind, () => api.listItems<T>(kind, latest, readCache<Item<T>[]>(key)), key)
 }

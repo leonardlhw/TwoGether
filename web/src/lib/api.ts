@@ -70,7 +70,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     let message = t('Something went wrong. Please try again.')
     try {
       const json = await res.json()
-      if (typeof json?.error === 'string') message = json.error
+      if (typeof json?.error === 'string') message = t(json.error) // the server's message, in Chinese when we know it
     } catch {
       // not JSON: keep the generic message
     }
@@ -92,6 +92,63 @@ export interface JoinInput {
   username: string
   password: string
   displayName: string
+}
+
+interface ListQuery {
+  kind: string
+  latest?: number
+  since?: string
+}
+interface ListResult {
+  ids: string[] | null
+  items: Item<unknown>[]
+}
+interface Waiting {
+  query: ListQuery
+  resolve: (result: ListResult) => void
+  reject: (e: unknown) => void
+}
+
+/**
+ * Lists asked for at the same moment (a screen opening, or every screen after reconnecting) go to the
+ * server as one request instead of one each.
+ */
+let waiting: Waiting[] = []
+function queryList(query: ListQuery): Promise<ListResult> {
+  return new Promise((resolve, reject) => {
+    waiting.push({ query, resolve, reject })
+    if (waiting.length === 1) setTimeout(sendWaiting, 0)
+  })
+}
+
+async function sendWaiting() {
+  const batch = waiting
+  waiting = []
+  for (let i = 0; i < batch.length; i += 60) {
+    const part = batch.slice(i, i + 60)
+    request<{ results: ListResult[] }>('POST', '/api/items/query', { queries: part.map((w) => w.query) }).then(
+      ({ results }) => part.forEach((w, n) => w.resolve(results[n])),
+      (e) => part.forEach((w) => w.reject(e)),
+    )
+  }
+}
+
+/**
+ * A list of items. Given what this phone already has, only asks for what changed since then, and puts
+ * the list back together from the ids the server sends.
+ */
+async function listItems<T>(kind: string, latest?: number, have?: Item<T>[] | null): Promise<Item<T>[]> {
+  let since: string | undefined
+  for (const item of have ?? []) if (!since || item.updatedAt > since) since = item.updatedAt
+  const result = await queryList({ kind, latest, since })
+  const fresh = result.items as Item<T>[]
+  if (!result.ids) return fresh
+  const byId = new Map<string, Item<T>>()
+  for (const item of have ?? []) byId.set(item.id, item)
+  for (const item of fresh) byId.set(item.id, item)
+  const list = result.ids.map((id) => byId.get(id))
+  if (list.some((item) => !item)) return listItems(kind, latest) // our copy was missing something: load it whole
+  return list as Item<T>[]
 }
 
 export const api = {
@@ -121,6 +178,12 @@ export const api = {
   requestLeave: () => request<Space>('POST', '/api/me/leave-request'),
   approveLeave: () => request<void>('POST', '/api/me/leave-request/approve'),
   cancelLeave: () => request<Space>('DELETE', '/api/me/leave-request'),
+  /** Signs me out on every other phone and browser. */
+  signOutEverywhere: () => request<void>('POST', '/api/auth/logout-all'),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>('PUT', '/api/me/password', { currentPassword, newPassword }),
+  /** A fresh invite code (the old one stops working). */
+  newInviteCode: () => request<Space>('POST', '/api/space/invite'),
   runBills: () => request<void>('POST', '/api/bills/run'),
   exportData: () => request<unknown>('GET', '/api/export'),
 
@@ -147,9 +210,11 @@ export const api = {
   pushUnsubscribe: (endpoint: string) => request<void>('POST', '/api/push/unsubscribe', { endpoint }),
   pushTest: () => request<{ phones: number }>('POST', '/api/push/test'),
 
-  /** Without `latest`: every item of that kind, oldest first. With it: the newest ones, newest first. */
-  listItems: <T>(kind: string, latest?: number) =>
-    request<Item<T>[]>('GET', `/api/items?kind=${encodeURIComponent(kind)}${latest ? `&latest=${latest}` : ''}`),
+  /**
+   * Without `latest`: every item of that kind, oldest first. With it: the newest ones, newest first.
+   * Pass the list this phone already has to download only what changed.
+   */
+  listItems,
   addItem: <T>(kind: string, data: T, visibility: Visibility = 'shared') =>
     request<Item<T>>('POST', '/api/items', { kind, data, visibility }),
   updateItem: <T>(id: string, data: T, visibility?: Visibility) =>

@@ -53,7 +53,13 @@ New features add new item kinds, not new tables.
 - Both of us can edit a shared item, but only its owner can make it private.
 - Live updates carry no data, only "something in `mood` changed". Private changes are announced only to their owner.
 - After the second person joins, nobody else can sign up. Leaving deletes your account and everything you added.
-- Wrong passwords and wrong invite codes are limited to 5 tries per 5 minutes.
+- Wrong passwords and wrong invite codes are limited to 5 tries per 5 minutes per address, and 20 wrong
+  passwords an hour per account from anywhere. Passwords need 8+ characters and can't be a common one.
+- Sign-ins unused for 90 days expire. Changing the password, or "Sign out on other devices", ends every other sign-in.
+- Invite codes expire after 7 days; the waiting partner can make a new one.
+- Abuse limits (the free database is small): 20 new spaces a day on the server (`NEW_SPACES_PER_DAY`), 3 per
+  address, 150 MB of photos per couple (`PHOTO_STORAGE_MB_PER_SPACE`), and caps on how much one person can add.
+- The server sends a strict Content-Security-Policy and never sends internal error details.
 
 ### API
 
@@ -66,9 +72,12 @@ After signing in, send `Authorization: Bearer <token>`.
 | `POST /api/auth/setup` | First person creates our space, returns a token |
 | `POST /api/auth/join` | Second person joins with the invite code, returns a token |
 | `POST /api/auth/login` · `POST /api/auth/logout` | Sign in / out |
+| `POST /api/auth/logout-all` · `PUT /api/me/password` | Sign out everywhere else · change password (also signs out everywhere else) |
+| `POST /api/space/invite` | A new invite code while waiting for the partner |
 | `GET /api/space` · `PUT /api/space` | Our space, both members, and my id · change name and start date |
 | `PUT /api/me` · `DELETE /api/me` | Change my name and birthday · leave our space |
 | `GET /api/items?kind=mood[&latest=20]` | Items I can see, oldest first (or newest N first) |
+| `POST /api/items/query` | Many lists at once: `{"queries":[{"kind":"chat","latest":100,"since":"…"}]}`. With `since`, only what changed plus the list's ids |
 | `POST /api/items` · `PUT /api/items/{id}` · `DELETE /api/items/{id}` | Add, change, remove an item |
 | `GET /api/export` | Everything I can see, as one JSON file |
 
@@ -145,7 +154,8 @@ Hosting needs accounts that only you can create. One free setup:
 4. Deploy, then open the `https://...onrender.com` address on both iPhones.
 
 Render's free plan sleeps after a period without visits, so the first open after a quiet spell can take
-up to a minute. A paid plan keeps it awake. Check current plans and prices before choosing.
+up to a minute. Once awake, the server visits its own address every 10 minutes (`RENDER_EXTERNAL_URL`, set by
+Render), which keeps it awake; set `KEEP_AWAKE=false` to turn that off. Keep Render and Neon in the same region.
 
 To build and run the same image locally:
 

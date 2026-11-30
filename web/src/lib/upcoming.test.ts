@@ -5,7 +5,7 @@ import { upcomingDates } from './upcoming'
 const space: Space = {
   name: 'Us',
   startDate: '2023-02-14',
-  inviteCode: null,
+  inviteCode: null, inviteExpiresAt: null,
   me: 'a',
   members: [
     { id: 'a', displayName: 'Alex', birthday: '1998-12-03' },

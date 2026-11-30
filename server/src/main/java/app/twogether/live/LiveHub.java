@@ -47,6 +47,13 @@ public class LiveHub extends TextWebSocketHandler {
     /** Messages per connection per second; extra ones are dropped. Drawing sends the most. */
     private static final int MAX_MESSAGES_PER_SECOND = 60;
 
+    /**
+     * Our own close codes. Not 1008 (POLICY_VIOLATION): the app takes that to mean "your sign-in is no
+     * longer valid" and signs out, which these are not.
+     */
+    private static final CloseStatus TOO_MANY_APPS = new CloseStatus(4001, "Too many open apps");
+    private static final CloseStatus NO_SIGN_IN = new CloseStatus(4002, "Sign in first");
+
     /** How many messages a connection sent in the current second. */
     private static final class Rate {
         long second;
@@ -138,7 +145,7 @@ public class LiveHub extends TextWebSocketHandler {
                 .sorted(java.util.Comparator.comparingLong(Client::connectedAt).reversed())
                 .toList();
         for (Client old : mine.subList(Math.min(MAX_CONNECTIONS_PER_MEMBER, mine.size()), mine.size())) {
-            close(old, CloseStatus.POLICY_VIOLATION.withReason("Too many open apps"));
+            close(old, TOO_MANY_APPS);
         }
     }
 
@@ -148,7 +155,7 @@ public class LiveHub extends TextWebSocketHandler {
         long cutoff = System.currentTimeMillis() - SIGN_IN_WITHIN_MS;
         for (Client c : clients.values()) {
             if (c.memberId() == null && c.connectedAt() < cutoff) {
-                close(c, CloseStatus.POLICY_VIOLATION.withReason("Please sign in"));
+                close(c, NO_SIGN_IN);
                 clients.remove(c.session().getId());
             }
         }

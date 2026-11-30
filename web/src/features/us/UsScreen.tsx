@@ -19,6 +19,7 @@ import { nextOccasion } from '../wishes/WishesScreen'
 import { jarState, type HabitData, type SlipData } from '../habits/habitLogic'
 import { useItems } from '../../lib/hooks'
 import type { CountdownData, Item, Member, MoodData, MoodLevel, NudgeData, Space } from '../../lib/types'
+import { InviteExpiry } from '../more/InviteExpiry'
 import { upcomingDates } from '../../lib/upcoming'
 import type { MealData } from '../food/FoodScreen'
 import type { PetData } from '../pets/pets'
@@ -109,7 +110,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
       {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
       <MonthRecapBanner goTo={goTo} />
-      {!partner && space.inviteCode && <InviteCard code={space.inviteCode} />}
+      {!partner && space.inviteCode && <InviteCard code={space.inviteCode} space={space} />}
       {layout.order
         .filter((id) => !layout.hidden.includes(id))
         .map((id) => (
@@ -217,7 +218,7 @@ function formatInvite(code: string) {
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code
 }
 
-function InviteCard({ code }: { code: string }) {
+function InviteCard({ code, space }: { code: string; space: Space }) {
   const [copied, setCopied] = useState(false)
   const pretty = formatInvite(code)
   const message = t('Join me on TwoGether: open {url}, choose "Join my partner" and enter {code}', { url: location.origin, code: pretty })
@@ -247,6 +248,7 @@ function InviteCard({ code }: { code: string }) {
           </button>
         )}
       </div>
+      <InviteExpiry space={space} />
     </section>
   )
 }

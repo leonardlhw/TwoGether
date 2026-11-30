@@ -73,6 +73,40 @@
         "--strictPort"
       ],
       "port": 5190
+    },
+    {
+      "name": "server-check",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PORT=8092",
+        "DATABASE_URL=jdbc:h2:mem:twogether-check;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
+        "server/mvnw",
+        "-q",
+        "-f",
+        "server/pom.xml",
+        "spring-boot:run"
+      ],
+      "port": 8092,
+      "autoPort": false
+    },
+    {
+      "name": "web-check",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "TWOGETHER_API_PORT=8092",
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5185",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5185,
+      "autoPort": false
     }
   ]
 }

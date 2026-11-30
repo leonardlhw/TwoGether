@@ -25,6 +25,8 @@ export interface Space {
   startDate: ISODate | null
   /** Shown until the second partner joins; null once the space is locked. */
   inviteCode: string | null
+  /** When the invite code stops working (7 days after it was made). */
+  inviteExpiresAt: string | null
   members: Member[]
   /** My member id. */
   me: string

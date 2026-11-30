@@ -1,5 +1,6 @@
 import { scrollToTop } from '../lib/scroll'
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Skeleton } from '../components/Skeleton'
 import { flushSync } from 'react-dom'
 import { haptic, reducedMotion } from '../lib/motion'
 import { ChatIcon, FoodIcon, GearIcon, HeartIcon, MoneyIcon, PawIcon, PlanIcon } from '../components/Icons'
@@ -10,39 +11,73 @@ import { t } from '../lib/i18n'
 import type { Space } from '../lib/types'
 import { ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
 import { markChat, statusOf, type ChatStatusData } from './chat/chatStatus'
-import { BodyScreen } from './body/BodyScreen'
-import { FoodScreen } from './food/FoodScreen'
-import { HabitsScreen } from './habits/HabitsScreen'
-import { LettersScreen } from './letters/LettersScreen'
-import { MemoriesScreen } from './memories/MemoriesScreen'
-import { MoneyScreen } from './money/MoneyScreen'
 import { LeaveBanner } from './more/LeaveBanner'
 import { InAppBanner } from '../components/InAppBanner'
 import { PermissionBanner } from '../components/PermissionBanner'
-import { MoreScreen } from './more/MoreScreen'
 import { FloatingPets } from './pets/FloatingPet'
-import { PetsScreen } from './pets/PetsScreen'
-import { ShoppingScreen } from './shopping/ShoppingScreen'
-import { WishesScreen } from './wishes/WishesScreen'
-import { MakeupScreen } from './makeup/MakeupScreen'
-import { BucketScreen } from './bucket/BucketScreen'
-import { ChoresScreen } from './chores/ChoresScreen'
-import { SleepScreen } from './sleep/SleepScreen'
-import { SearchScreen } from './search/SearchScreen'
-import { AlbumScreen } from './album/AlbumScreen'
-import { TripsScreen } from './trips/TripsScreen'
-import { MonthRecapScreen } from './recap/MonthRecapScreen'
-import { MatchScreen } from './match/MatchScreen'
-import { QuestionsScreen } from './question/QuestionCard'
-import { DrawTogether } from './draw/DrawTogether'
-import { BadgesScreen } from './badges/BadgesScreen'
 import { TouchOverlay } from './touch/LiveTouch'
-import { AvatarScreen } from './avatar/AvatarScreen'
 import { NotificationBell } from './inbox/NotificationBell'
-import { MomentsScreen } from './moments/MomentsScreen'
-import { PlanScreen } from './plan/PlanScreen'
 import { MoodBurst } from './us/MoodBurst'
 import { UsScreen } from './us/UsScreen'
+
+/** Screens load when first opened (and in the background once the app is idle), so the app starts faster. */
+const screens = {
+  BodyScreen: () => import('./body/BodyScreen').then((m) => ({ default: m.BodyScreen })),
+  FoodScreen: () => import('./food/FoodScreen').then((m) => ({ default: m.FoodScreen })),
+  HabitsScreen: () => import('./habits/HabitsScreen').then((m) => ({ default: m.HabitsScreen })),
+  LettersScreen: () => import('./letters/LettersScreen').then((m) => ({ default: m.LettersScreen })),
+  MemoriesScreen: () => import('./memories/MemoriesScreen').then((m) => ({ default: m.MemoriesScreen })),
+  MoneyScreen: () => import('./money/MoneyScreen').then((m) => ({ default: m.MoneyScreen })),
+  MoreScreen: () => import('./more/MoreScreen').then((m) => ({ default: m.MoreScreen })),
+  PetsScreen: () => import('./pets/PetsScreen').then((m) => ({ default: m.PetsScreen })),
+  ShoppingScreen: () => import('./shopping/ShoppingScreen').then((m) => ({ default: m.ShoppingScreen })),
+  WishesScreen: () => import('./wishes/WishesScreen').then((m) => ({ default: m.WishesScreen })),
+  MakeupScreen: () => import('./makeup/MakeupScreen').then((m) => ({ default: m.MakeupScreen })),
+  BucketScreen: () => import('./bucket/BucketScreen').then((m) => ({ default: m.BucketScreen })),
+  ChoresScreen: () => import('./chores/ChoresScreen').then((m) => ({ default: m.ChoresScreen })),
+  SleepScreen: () => import('./sleep/SleepScreen').then((m) => ({ default: m.SleepScreen })),
+  SearchScreen: () => import('./search/SearchScreen').then((m) => ({ default: m.SearchScreen })),
+  AlbumScreen: () => import('./album/AlbumScreen').then((m) => ({ default: m.AlbumScreen })),
+  TripsScreen: () => import('./trips/TripsScreen').then((m) => ({ default: m.TripsScreen })),
+  MonthRecapScreen: () => import('./recap/MonthRecapScreen').then((m) => ({ default: m.MonthRecapScreen })),
+  MatchScreen: () => import('./match/MatchScreen').then((m) => ({ default: m.MatchScreen })),
+  QuestionsScreen: () => import('./question/QuestionCard').then((m) => ({ default: m.QuestionsScreen })),
+  DrawTogether: () => import('./draw/DrawTogether').then((m) => ({ default: m.DrawTogether })),
+  BadgesScreen: () => import('./badges/BadgesScreen').then((m) => ({ default: m.BadgesScreen })),
+  AvatarScreen: () => import('./avatar/AvatarScreen').then((m) => ({ default: m.AvatarScreen })),
+  MomentsScreen: () => import('./moments/MomentsScreen').then((m) => ({ default: m.MomentsScreen })),
+  PlanScreen: () => import('./plan/PlanScreen').then((m) => ({ default: m.PlanScreen })),
+}
+const BodyScreen = lazy(screens.BodyScreen)
+const FoodScreen = lazy(screens.FoodScreen)
+const HabitsScreen = lazy(screens.HabitsScreen)
+const LettersScreen = lazy(screens.LettersScreen)
+const MemoriesScreen = lazy(screens.MemoriesScreen)
+const MoneyScreen = lazy(screens.MoneyScreen)
+const MoreScreen = lazy(screens.MoreScreen)
+const PetsScreen = lazy(screens.PetsScreen)
+const ShoppingScreen = lazy(screens.ShoppingScreen)
+const WishesScreen = lazy(screens.WishesScreen)
+const MakeupScreen = lazy(screens.MakeupScreen)
+const BucketScreen = lazy(screens.BucketScreen)
+const ChoresScreen = lazy(screens.ChoresScreen)
+const SleepScreen = lazy(screens.SleepScreen)
+const SearchScreen = lazy(screens.SearchScreen)
+const AlbumScreen = lazy(screens.AlbumScreen)
+const TripsScreen = lazy(screens.TripsScreen)
+const MonthRecapScreen = lazy(screens.MonthRecapScreen)
+const MatchScreen = lazy(screens.MatchScreen)
+const QuestionsScreen = lazy(screens.QuestionsScreen)
+const DrawTogether = lazy(screens.DrawTogether)
+const BadgesScreen = lazy(screens.BadgesScreen)
+const AvatarScreen = lazy(screens.AvatarScreen)
+const MomentsScreen = lazy(screens.MomentsScreen)
+const PlanScreen = lazy(screens.PlanScreen)
+
+function preloadScreens() {
+  const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 2000))
+  idle(() => Object.values(screens).forEach((load) => load().catch(() => {})))
+}
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
 export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges' | 'avatar'
@@ -95,6 +130,7 @@ function savedTab(): Tab {
 
 export function Shell({ space }: { space: Space }) {
   const [tab, setTabNow] = useState<Tab>(savedTab)
+  useEffect(preloadScreens, [])
 
   /** Switch screens with a slide: forwards to tabs on the right and to pages, backwards otherwise. */
   function setTab(next: Tab) {
@@ -187,6 +223,7 @@ export function Shell({ space }: { space: Space }) {
       <PullToRefresh />
       <main className="content">
         <LeaveBanner space={space} onTalk={() => setTab('makeup')} />
+        <Suspense fallback={<Skeleton rows={4} card />}>
         {tab === 'us' && <UsScreen space={space} goTo={setTab} />}
         {tab === 'chat' && <ChatScreen space={space} messages={chat.data} onSent={chat.reload} />}
         {tab === 'plan' && <PlanScreen space={space} />}
@@ -214,6 +251,7 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'draw' && <DrawTogether space={space} goTo={setTab} />}
         {tab === 'badges' && <BadgesScreen space={space} />}
         {tab === 'avatar' && <AvatarScreen space={space} goTo={setTab} />}
+        </Suspense>
       </main>
 
       <MoodBurst space={space} />

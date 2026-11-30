@@ -5488,3 +5488,19 @@ body { background: transparent; }
 .whats-new-entry { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .whats-new-entry:last-child { border-bottom: 0; }
 .whats-new-entry > p { margin: 0; }
+
+/* Invite code: until when it works, and a button for a new one. */
+.invite-expiry {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin-top: 12px;
+  text-align: center;
+}
+.invite-expiry p {
+  margin: 0;
+}
+.success {
+  color: var(--success, #2f9e66);
+  margin: 0;
+}
