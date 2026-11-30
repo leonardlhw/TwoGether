@@ -1639,4 +1639,7 @@ export const zh: Record<string, string> = {
   "Tip: tap a message to react, reply or pin it": "提示：点一下消息可以回应、回复或置顶",
   '1 change saves when you’re online': '1 项更改会在联网后保存',
   '{n} changes save when you’re online': '{n} 项更改会在联网后保存',
+  'Couldn’t make the picture. Please try again.': '图片生成失败，请再试一次。',
+  'Making the picture…': '正在生成图片…',
+  'Share as a picture': '生成图片分享',
 }

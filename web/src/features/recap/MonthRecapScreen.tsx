@@ -23,6 +23,7 @@ import type { SleepData } from '../sleep/sleepLogic'
 import type { TripData } from '../trips/tripLogic'
 import type { LoveTapData } from '../us/loveLogic'
 import { moodFor } from '../us/moods'
+import { drawShareCard, shareImage } from './shareCard'
 import { lastDayOf, monthRecap, previousMonth, shiftMonth, summaryLines, type MonthRecap } from './monthLogic'
 
 /** "November" / "11月", with the year when asked. */
@@ -167,6 +168,27 @@ function Recap(props: { recap: MonthRecap; space: Space; money: (c: number) => s
     if (await run(() => (saved ? api.updateItem(saved.id, data) : api.addItem('memory', data)))) {
       celebrate(['📸', '💕', '✨'], el, 18)
       memoriesItems.reload()
+    }
+  }
+
+  const [sharing, setSharing] = useState(false)
+  const [shareError, setShareError] = useState<string | null>(null)
+  async function sharePicture() {
+    setSharing(true)
+    setShareError(null)
+    try {
+      const blob = await drawShareCard({
+        title,
+        days: r.daysTogether ? t('{n} days together', { n: r.daysTogether.toLocaleString() }) : null,
+        lines: summaryLines(r, money, t).filter((l) => !l.startsWith('💕')),
+        photoIds: r.photos,
+        footer: 'TwoGether 💞',
+      })
+      await shareImage(blob, `twogether-${r.month}.png`)
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setShareError(t('Couldn’t make the picture. Please try again.'))
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -346,7 +368,11 @@ function Recap(props: { recap: MonthRecap; space: Space; money: (c: number) => s
         <button className="button primary" onClick={(e) => save(e.currentTarget)} disabled={busy}>
           {saved ? `✓ ${t('Update the memory')}` : `💾 ${t('Save as a memory')}`}
         </button>
+        <button className="button" onClick={() => void sharePicture()} disabled={sharing}>
+          {sharing ? t('Making the picture…') : `📤 ${t('Share as a picture')}`}
+        </button>
         {error && <p className="error">{error}</p>}
+        {shareError && <p className="error">{shareError}</p>}
       </section>
 
       {viewing !== null && <PhotoViewer photoIds={r.photos.slice(0, 9)} start={viewing} onClose={() => setViewing(null)} />}
