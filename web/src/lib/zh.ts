@@ -1599,4 +1599,5 @@ export const zh: Record<string, string> = {
   "Going on now & do now": "正在进行 & 现在要做",
   "Turn notifications back on so you don’t miss messages and reminders.": "重新打开通知，才不会错过消息和提醒。",
   "Turn on": "打开",
+  "Online": "在线",
 }

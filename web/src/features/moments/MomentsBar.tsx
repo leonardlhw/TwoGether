@@ -1,7 +1,7 @@
 import { Avatar as AvatarFigure } from '../avatar/Avatar'
 import { avatarOf, hasAvatar, type AvatarData } from '../avatar/avatarLogic'
 import { useCallback, useState } from 'react'
-import { useItems } from '../../lib/hooks'
+import { useItems, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
 import type { Item, Member, Space } from '../../lib/types'
@@ -43,6 +43,7 @@ export function MomentsBar({ space, goTo }: { space: Space; goTo: (tab: Tab) => 
             >
               <Avatar member={p} latest={list.at(-1) ?? null} />
             </button>
+            {!mine && <OnlineDot member={p.id} />}
             {mine && (
               <button className="moment-add" onClick={() => setAdding(true)} aria-label={t('New moment')}>
                 +
@@ -87,4 +88,11 @@ export function Avatar({ member, latest }: { member: Member; latest: Item<Moment
   }
   // My cartoon avatar if I've made one, else my initial.
   return face ? <span className="moment-avatar has-face">{face}</span> : <span className="moment-avatar initial">{member.displayName.slice(0, 1).toUpperCase()}</span>
+}
+
+/** Green while my partner has the app open (like Instagram's active dot). */
+export function OnlineDot({ member }: { member: string }) {
+  const { online } = usePresence(member)
+  if (!online) return null
+  return <span className="online-dot" role="img" aria-label={t('Online')} title={t('Online')} />
 }

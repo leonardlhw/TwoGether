@@ -5452,3 +5452,13 @@ body { background: transparent; }
 }
 .permission-banner p { flex: 1; min-width: 0; font-size: 0.88rem; margin: 0; }
 .permission-banner > .button { flex: none; }
+
+/* Partner online: a green dot on their moment circle (and in the viewer). */
+.online-dot {
+  width: 16px; height: 16px; border-radius: 50%; background: #2ecc71; border: 3px solid var(--bg); box-sizing: border-box; flex: none;
+  box-shadow: 0 0 0 0 rgb(46 204 113 / 0.55); animation: online-pulse 2.4s ease-out infinite;
+}
+.moment-person > .online-dot { position: absolute; top: 49px; left: 49px; }
+.story-head .online-dot { width: 10px; height: 10px; border: 0; opacity: 1; }
+@keyframes online-pulse { 70%, 100% { box-shadow: 0 0 0 6px rgb(46 204 113 / 0); } }
+@media (prefers-reduced-motion: reduce) { .online-dot { animation: none; } }

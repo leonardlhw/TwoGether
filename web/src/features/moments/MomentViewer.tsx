@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api } from '../../lib/api'
 import { timeAgo } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
+import { OnlineDot } from './MomentsBar'
 import { t } from '../../lib/i18n'
 import { haptic, popReaction } from '../../lib/motion'
 import { usePhotoUrl } from '../../lib/photos'
@@ -195,6 +196,7 @@ export function MomentViewer(props: {
           </div>
           <div className="story-head">
             <strong>{name}</strong>
+            {!mine && <OnlineDot member={props.owner} />}
             <span>{timeAgo(m.createdAt)}</span>
             {paused && <span aria-hidden>❚❚</span>}
             <button className="story-close" onClick={props.onClose} aria-label={t('Close')}>
