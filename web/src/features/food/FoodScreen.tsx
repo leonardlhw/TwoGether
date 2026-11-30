@@ -11,12 +11,18 @@ import { t } from '../../lib/i18n'
 import type { Item, ISODate, Space } from '../../lib/types'
 import { MealsDiary } from '../meals/MealsDiary'
 import { Wheel } from './Wheel'
+import { pickWeighted, placeWeight } from './wheelLogic'
+import type { MealLogData } from '../meals/mealLogic'
 
 export interface PlaceData {
   name: string
   cuisine: string
   /** 1 = cheap, 2 = mid, 3 = treat */
   price: 1 | 2 | 3
+  /** Would we eat here again? */
+  again?: 'yes' | 'maybe' | 'no'
+  /** What to order, what to skip, parking… */
+  notes?: string
 }
 
 export interface MealData {
@@ -26,6 +32,8 @@ export interface MealData {
 }
 
 const PRICE = ['', '$', '$$', '$$$']
+const AGAIN_EMOJI = { yes: '👍', maybe: '🤔', no: '👎' } as const
+const AGAIN_LABEL = { yes: 'Would eat again', maybe: 'Maybe again', no: 'Not again' } as const
 
 const VIEW_KEY = 'twogether.foodView'
 
@@ -65,12 +73,13 @@ export function FoodScreen({ space }: { space: Space }) {
 function FoodWheel() {
   const places = useItems<PlaceData>('place')
   const meals = useItems<MealData>('meal', 50)
+  const logs = useItems<MealLogData>('meal_log')
   const list = places.data ?? []
   const history = meals.data ?? []
 
   return (
     <>
-      <SpinCard places={list} meals={history} onEaten={meals.reload} />
+      <SpinCard places={list} meals={history} logs={logs.data ?? []} onEaten={meals.reload} />
       <PlacesCard places={list} meals={history} onChange={places.reload} />
       {history.length > 0 && (
         <section className="card">
@@ -95,10 +104,11 @@ function lastEaten(placeId: string, meals: Item<MealData>[], today: ISODate): nu
   return meal ? daysBetween(meal.data.date, today) : null
 }
 
-function SpinCard({ places, meals, onEaten }: { places: Item<PlaceData>[]; meals: Item<MealData>[]; onEaten: () => void }) {
+function SpinCard({ places, meals, logs, onEaten }: { places: Item<PlaceData>[]; meals: Item<MealData>[]; logs: Item<MealLogData>[]; onEaten: () => void }) {
   const today = todayISO()
   const [maxPrice, setMaxPrice] = useState<'1' | '2' | '3'>('3')
   const [fresh, setFresh] = useState(true)
+  const [smart, setSmart] = useState(true)
   const [winner, setWinner] = useState<Item<PlaceData> | null>(null)
   const [spinning, setSpinning] = useState(false)
   const [pick, setPick] = useState<{ index: number; turn: number } | null>(null)
@@ -106,6 +116,7 @@ function SpinCard({ places, meals, onEaten }: { places: Item<PlaceData>[]; meals
 
   const candidates = places.filter((p) => {
     if (p.data.price > Number(maxPrice)) return false
+    if (smart && p.data.again === 'no') return false
     const days = lastEaten(p.id, meals, today)
     return !fresh || days === null || days >= 7
   })
@@ -114,7 +125,9 @@ function SpinCard({ places, meals, onEaten }: { places: Item<PlaceData>[]; meals
     if (candidates.length < 2 || spinning) return
     setWinner(null)
     setSpinning(true)
-    setPick((prev) => ({ index: Math.floor(Math.random() * candidates.length), turn: (prev?.turn ?? 0) + 1 }))
+    // Smart: places we loved (and would eat again) come up more often, ones we just had less.
+    const weights = candidates.map((p) => (smart ? placeWeight(p, logs, lastEaten(p.id, meals, today)) : 1))
+    setPick((prev) => ({ index: pickWeighted(weights), turn: (prev?.turn ?? 0) + 1 }))
   }
 
   async function eatHere() {
@@ -149,6 +162,7 @@ function SpinCard({ places, meals, onEaten }: { places: Item<PlaceData>[]; meals
             <div className="winner">
               <p className="eyebrow">{t('The wheel says')}</p>
               <p className="winner-name">{winner.data.name}</p>
+              {winner.data.notes && <p className="muted small place-notes">📝 {winner.data.notes}</p>}
               <div className="row center">
                 <button className="button primary" onClick={eatHere} disabled={busy}>
                   {t("Let's eat here")}
@@ -190,6 +204,18 @@ function SpinCard({ places, meals, onEaten }: { places: Item<PlaceData>[]; meals
               />
               {t('Skip places we ate at this week')}
             </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={smart}
+                onChange={(e) => {
+                  setSmart(e.target.checked)
+                  setPick(null)
+                  setWinner(null)
+                }}
+              />
+              {t('Smart spin: favourites more often')}
+            </label>
             {candidates.length < 2 && <p className="muted small">{t('Fewer than two places match. Loosen the filters.')}</p>}
           </div>
         </>
@@ -224,7 +250,9 @@ function PlacesCard({ places, meals, onChange }: { places: Item<PlaceData>[]; me
                   <div>
                     <p>
                       {p.data.name} <span className="muted small">{PRICE[p.data.price]}</span>
+                      {p.data.again && <span className="place-again" title={t(AGAIN_LABEL[p.data.again])}>{AGAIN_EMOJI[p.data.again]}</span>}
                     </p>
+                    {p.data.notes && <p className="small place-notes">📝 {p.data.notes}</p>}
                     <p className="muted small">
                       {[p.data.cuisine, days === null ? t('not tried yet') : days === 0 ? t('eaten today') : days === 1 ? t('eaten yesterday') : t('eaten {n} days ago', { n: days })]
                         .filter(Boolean)
@@ -259,11 +287,19 @@ function PlaceForm({ place, onDone }: { place?: Item<PlaceData>; onDone: () => v
   const [name, setName] = useState(place?.data.name ?? '')
   const [cuisine, setCuisine] = useState(place?.data.cuisine ?? '')
   const [price, setPrice] = useState<'1' | '2' | '3'>(String(place?.data.price ?? 2) as '1' | '2' | '3')
+  const [again, setAgain] = useState<'yes' | 'maybe' | 'no' | ''>(place?.data.again ?? '')
+  const [notes, setNotes] = useState(place?.data.notes ?? '')
   const { busy, error, run } = useSubmit()
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const data: PlaceData = { name: name.trim(), cuisine: cuisine.trim(), price: Number(price) as 1 | 2 | 3 }
+    const data: PlaceData = {
+      name: name.trim(),
+      cuisine: cuisine.trim(),
+      price: Number(price) as 1 | 2 | 3,
+      ...(again ? { again } : {}),
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+    }
     if (await run(() => (place ? api.updateItem(place.id, data) : api.addItem('place', data)))) onDone()
   }
 
@@ -287,6 +323,17 @@ function PlaceForm({ place, onDone }: { place?: Item<PlaceData>; onDone: () => v
           { value: '3', label: t('$$$ treat') },
         ]}
       />
+      <div className="field">
+        <span className="field-label">{t('Eat here again?')}</span>
+        <div className="chips">
+          {(['yes', 'maybe', 'no'] as const).map((a) => (
+            <button type="button" key={a} className={again === a ? 'chip selected' : 'chip'} aria-pressed={again === a} onClick={() => setAgain(again === a ? '' : a)}>
+              {AGAIN_EMOJI[a]} {t(AGAIN_LABEL[a])}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Field label={t('Notes (optional)')} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={140} placeholder={t('Get the laksa, skip the drinks')} />
       {error && <p className="error">{error}</p>}
       <button className="button primary" disabled={busy}>
         {busy ? t('Saving…') : place ? t('Save') : t('Add to our list')}

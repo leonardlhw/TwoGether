@@ -56,6 +56,14 @@ export function weekSummary(list: Item<MealLogData>[], days: ISODate[]) {
   }
 }
 
+/** For each day of the week, how many meals each of us had (a "both" meal counts for each). Snacks left out. */
+export function weekByDay(list: Item<MealLogData>[], days: ISODate[], people: string[]): { day: ISODate; counts: number[] }[] {
+  return days.map((day) => {
+    const on = list.filter((m) => m.data.date === day && m.data.slot !== 'snack')
+    return { day, counts: people.map((p) => on.filter((m) => m.data.who === p || m.data.who === 'both').length) }
+  })
+}
+
 /** Food we eat again and again: the most-logged dishes (by name, ignoring case), most first. */
 export function favourites(list: Item<MealLogData>[], limit = 5): { text: string; count: number }[] {
   const counts = new Map<string, { text: string; count: number }>()

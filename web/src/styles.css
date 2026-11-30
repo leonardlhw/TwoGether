@@ -5554,3 +5554,20 @@ body { background: transparent; }
 .setting-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .voice-text-setting { margin: 10px 0 4px; align-items: flex-start; }
 .voice-text-setting .block { display: block; margin-top: 2px; }
+
+/* Food: eat-again, notes, weekly chart. */
+.place-again { margin-left: 6px; font-size: 0.9rem; }
+.place-notes { margin: 2px 0 0; opacity: 0.85; }
+.winner .place-notes { margin: 0 0 8px; }
+.meal-chart { margin: 12px 0 4px; }
+.meal-chart-legend { display: flex; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+.meal-chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
+.meal-chart-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.meal-chart-day { display: grid; gap: 4px; justify-items: center; }
+.meal-chart-bars { height: 64px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; border-bottom: 1px solid var(--border); }
+.meal-chart-bars span { width: 8px; min-height: 0; border-radius: 4px 4px 0 0; }
+.meal-chart .s0 { background: var(--accent); }
+.meal-chart .s1 { background: #6fa8dc; }
+.meal-chart-label { font-size: 0.72rem; color: var(--muted); }
+.meal-chart-day.today .meal-chart-label { color: var(--text); font-weight: 700; }
+.meal-chart-day.future { opacity: 0.4; }

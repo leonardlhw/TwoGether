@@ -1669,4 +1669,12 @@ export const zh: Record<string, string> = {
   'Done on this phone while you record. Try it: if your recordings come out silent, turn it off.': '录音时在手机上转写。试试看：如果录出来没有声音，就关掉它。',
   'Hide text': '隐藏文字',
   'Show text': '显示文字',
+  'Would eat again': '还会再来',
+  'Maybe again': '也许再来',
+  'Not again': '不会再来',
+  'Eat here again?': '还会再来吃吗？',
+  'Notes (optional)': '备注（可选）',
+  'Get the laksa, skip the drinks': '点叻沙，饮料不用点',
+  'Smart spin: favourites more often': '智能转盘：多转到喜欢的',
+  'Meals each day this week': '本周每天的餐数',
 }

@@ -16,7 +16,7 @@ import { celebrate } from '../../lib/motion'
 import { usePhotoUrl } from '../../lib/photos'
 import type { Item, ISODate, Space } from '../../lib/types'
 import type { PlaceData } from '../food/FoodScreen'
-import { favourites, mealsOn, RATING_LABELS, RATINGS, SLOTS, slotForTime, weekSummary, type MealLogData, type Slot } from './mealLogic'
+import { favourites, weekByDay, mealsOn, RATING_LABELS, RATINGS, SLOTS, slotForTime, weekSummary, type MealLogData, type Slot } from './mealLogic'
 
 function addDays(day: ISODate, n: number): ISODate {
   const d = new Date(`${day}T12:00:00`)
@@ -219,6 +219,11 @@ export function MealsDiary({ space }: { space: Space }) {
             <span>{t('Days logged')}</span>
           </div>
         </div>
+        <WeekChart
+          days={weekByDay(all, weekOf(day), [space.me, ...(partner ? [partner.id] : [])])}
+          names={[t('Me'), ...(partner ? [partner.displayName] : [])]}
+          today={today}
+        />
         {favs.length > 0 && (
           <>
             <p className="muted small meal-fav-title">{t('Our go-to food')}</p>
@@ -402,5 +407,36 @@ function MealSheet(props: {
         )}
       </form>
     </Sheet>
+  )
+}
+
+/** Meals each of us had on each day of the week: two thin bars a day, on one scale (up to 4 meals). */
+function WeekChart({ days, names, today }: { days: { day: ISODate; counts: number[] }[]; names: string[]; today: ISODate }) {
+  const max = Math.max(4, ...days.flatMap((d) => d.counts))
+  return (
+    <div className="meal-chart">
+      <div className="meal-chart-legend" aria-hidden>
+        {names.map((n, i) => (
+          <span key={n}>
+            <i className={`s${i}`} /> {n}
+          </span>
+        ))}
+      </div>
+      <div className="meal-chart-days" role="table" aria-label={t('Meals each day this week')}>
+        {days.map((d) => {
+          const label = new Date(`${d.day}T12:00:00`).toLocaleDateString([], { weekday: 'narrow' })
+          return (
+            <div key={d.day} className={d.day === today ? 'meal-chart-day today' : d.day > today ? 'meal-chart-day future' : 'meal-chart-day'} role="row" title={`${d.day}: ${d.counts.map((c, i) => `${names[i]} ${c}`).join(', ')}`}>
+              <div className="meal-chart-bars">
+                {d.counts.map((c, i) => (
+                  <span key={i} className={`s${i}`} style={{ height: `${(c / max) * 100}%` }} role="cell" aria-label={`${names[i]} ${c}`} />
+                ))}
+              </div>
+              <span className="meal-chart-label">{label}</span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
