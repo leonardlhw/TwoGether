@@ -5541,3 +5541,16 @@ body { background: transparent; }
 }
 .on-this-day-photo span { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); color: #fff; font-weight: 700; border-radius: inherit; }
 .upcoming .gift-link { flex: none; padding: 4px 8px; font-size: 0.78rem; }
+
+/* Chat: photos, links and voice; voice text; save-as. */
+.chat-media-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; }
+.chat-media-thumb { aspect-ratio: 1; border: 0; padding: 0; border-radius: 8px; background: var(--surface-2, rgb(127 127 127 / 0.15)) center / cover no-repeat; cursor: pointer; }
+.chat-links li, .chat-voices li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chat-links a { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chat-voices .voice-wrap { flex: 1; min-width: 0; }
+.voice-wrap { display: grid; gap: 4px; }
+.voice-text-toggle { justify-self: start; border: 0; background: none; color: inherit; opacity: 0.75; font: inherit; font-size: 0.78rem; padding: 0; cursor: pointer; text-decoration: underline; }
+.voice-transcript { margin: 0; font-size: 0.9rem; white-space: pre-wrap; }
+.setting-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.voice-text-setting { margin: 10px 0 4px; align-items: flex-start; }
+.voice-text-setting .block { display: block; margin-top: 2px; }

@@ -16,7 +16,8 @@ function savedSpeed(): number {
 }
 
 /** A voice message: play/pause, a progress bar you can tap to jump, the time, and 1× / 1.5× / 2× speed. */
-export function VoiceNote({ audioId, seconds }: { audioId: string; seconds?: number }) {
+export function VoiceNote({ audioId, seconds, transcript }: { audioId: string; seconds?: number; transcript?: string }) {
+  const [showText, setShowText] = useState(false)
   const url = usePhotoUrl(audioId) // voice files are fetched the same way as photos
   const audio = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
@@ -81,6 +82,7 @@ export function VoiceNote({ audioId, seconds }: { audioId: string; seconds?: num
   }
 
   return (
+    <div className="voice-wrap">
     <div className="voice-note">
       <button className="voice-play" onClick={toggle} disabled={!url} aria-label={playing ? t('Pause') : t('Play voice message')}>
         {playing ? '❚❚' : '▶'}
@@ -93,6 +95,20 @@ export function VoiceNote({ audioId, seconds }: { audioId: string; seconds?: num
         {speed}×
       </button>
       {url && <audio ref={audio} src={url} preload="metadata" />}
+    </div>
+    {transcript && (
+      <button
+        type="button"
+        className="voice-text-toggle"
+        onClick={(e) => {
+          e.stopPropagation()
+          setShowText((v) => !v)
+        }}
+      >
+        {showText ? t('Hide text') : `Aa ${t('Show text')}`}
+      </button>
+    )}
+    {transcript && showText && <p className="voice-transcript">{transcript}</p>}
     </div>
   )
 }

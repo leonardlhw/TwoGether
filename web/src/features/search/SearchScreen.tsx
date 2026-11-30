@@ -22,7 +22,7 @@ interface Source {
 const s = (v: unknown) => (typeof v === 'string' ? v : '')
 
 const SOURCES: Source[] = [
-  { kind: 'chat', latest: 500, icon: '💬', label: 'Chat', tab: 'chat', text: (d) => [s(d.text)] },
+  { kind: 'chat', icon: '💬', label: 'Chat', tab: 'chat', text: (d) => [s(d.text)] },
   { kind: 'memory', icon: '📸', label: 'Memories', tab: 'memories', text: (d) => [s(d.title), s(d.place), s(d.note)] },
   { kind: 'letter', icon: '💌', label: 'Letters', tab: 'letters', text: (d) => [s(d.title), s(d.body)] },
   { kind: 'expense', icon: '💸', label: 'Spending', tab: 'money', text: (d) => [s(d.note), s(d.category)] },

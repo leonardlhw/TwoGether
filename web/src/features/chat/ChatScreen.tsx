@@ -19,6 +19,11 @@ import { t } from '../../lib/i18n'
 import { sendTyping } from '../../lib/live'
 import { usePhotoUrl } from '../../lib/photos'
 import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
+import { startTranscribing } from '../../lib/transcribe'
+import { ChatMediaSheet } from './ChatMedia'
+import type { MemoryData } from '../memories/MemoriesScreen'
+import type { ShoppingData } from '../shopping/ShoppingScreen'
+import type { TodoData } from '../plan/todoLogic'
 import type { Item, Space } from '../../lib/types'
 import { discardOne, onOutboxSent, retryOne, sendChat, useNetworkOnline, useOutbox, type Outgoing } from '../../lib/outbox'
 import { bubbleColor, ChatThemeSheet, ChatWallpaper, DEFAULT_CHAT_THEME, type ChatThemeData } from './ChatTheme'
@@ -49,6 +54,8 @@ export interface ChatData {
   /** Our avatars doing something together (hug, kiss…), sent from the avatar screen. */
   avatar?: { action: string }
   replyTo?: { id: string; owner: string; preview: string }
+  /** What was said in a voice message, written out by the sender's phone (if turned on). */
+  transcript?: string
   /** A moment shared from Moments (shown as a little story card). */
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
   /** Changed after sending (within 15 minutes). */
@@ -168,6 +175,30 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const [doodling, setDoodling] = useState(false)
   const [themeOpen, setThemeOpen] = useState(false)
   const [acting, setActing] = useState<Item<ChatData> | null>(null)
+  const [mediaOpen, setMediaOpen] = useState(false)
+  const [savedNote, setSavedNote] = useState<string | null>(null)
+  /** Turn a message into a to-do, a shopping item or a memory. */
+  async function saveAs(m: Item<ChatData>, as: 'todo' | 'shopping' | 'memory') {
+    const text = (m.data.text ?? m.data.transcript ?? '').trim()
+    const ok =
+      as === 'todo'
+        ? await run(() => api.addItem<TodoData>('todo', { text: text.slice(0, 200), done: false, assignee: 'both' }))
+        : as === 'shopping'
+          ? await run(() => api.addItem<ShoppingData>('shopping', { text: text.slice(0, 80), done: false }))
+          : await run(() =>
+              api.addItem<MemoryData>('memory', {
+                title: (text || t('From our chat')).slice(0, 60),
+                date: todayISO(new Date(m.createdAt)),
+                place: '',
+                note: text.length > 60 ? text : '',
+                photoIds: m.data.photoId && !m.data.viewOnce ? [m.data.photoId] : [],
+              }),
+            )
+    if (ok) {
+      setSavedNote(as === 'todo' ? t('Added to our to-dos ✓') : as === 'shopping' ? t('Added to the shopping list ✓') : t('Saved as a memory ✓'))
+      setTimeout(() => setSavedNote(null), 2200)
+    }
+  }
   const [replyTo, setReplyTo] = useState<Item<ChatData> | null>(null)
   const [pinIndex, setPinIndex] = useState(0)
   const [flash, setFlash] = useState<string | null>(null)
@@ -295,17 +326,20 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     await sendData({ sticker })
   }
 
+  const listening = useRef<{ stop: () => Promise<string> } | null>(null)
   async function toggleVoice() {
     if (!recorder.recording) {
       setPanel(null)
-      await recorder.start()
+      if (await recorder.start()) listening.current = startTranscribing()
       return
     }
     const clip = await recorder.stop()
+    const transcript = (await listening.current?.stop()) ?? ''
+    listening.current = null
     if (!clip) return
     await run(async () => {
       const audioId = await api.uploadPhoto(clip.blob)
-      await api.addItem<ChatData>('chat', { audioId, seconds: clip.seconds, ...(replyTo ? { replyTo: reply() } : {}) })
+      await api.addItem<ChatData>('chat', { audioId, seconds: clip.seconds, ...(transcript ? { transcript } : {}), ...(replyTo ? { replyTo: reply() } : {}) })
     })
     setReplyTo(null)
     props.onSent()
@@ -413,6 +447,9 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         ) : (
           <span className="chat-hint muted small">{t('Tip: tap a message to react, reply or pin it')}</span>
         )}
+        <button className="icon-button" onClick={() => setMediaOpen(true)} aria-label={t('Photos, links and voice')}>
+          🗂️
+        </button>
         <button className="icon-button" onClick={() => setThemeOpen(true)} aria-label={t('Chat theme')}>
           🎨
         </button>
@@ -508,7 +545,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         )}
         {recorder.recording ? (
           <div className="composer recording">
-            <button className="icon-button" onClick={() => recorder.stop(true)} aria-label={t('Cancel')}>
+            <button className="icon-button" onClick={() => { void listening.current?.stop(); listening.current = null; void recorder.stop(true) }} aria-label={t('Cancel')}>
               🗑
             </button>
             <span className="rec-dot" aria-hidden />
@@ -623,6 +660,15 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           }}
         />
       )}
+      {savedNote && (
+        <div className="undo-toast" role="status">
+          <span>{savedNote}</span>
+        </div>
+      )}
+      {mediaOpen && <ChatMediaSheet messages={props.messages ?? []} onClose={() => setMediaOpen(false)} onJump={(id) => {
+        setMediaOpen(false)
+        jumpTo(id)
+      }} />}
       {themeOpen && <ChatThemeSheet item={themeItem} onClose={closeTheme} onSaved={themes.reload} />}
       {acting && (
         <Sheet title={t('Message')} onClose={closeActions}>
@@ -661,6 +707,39 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             >
               📌 {acting.data.pinned ? t('Unpin') : t('Pin')}
             </button>
+            {(acting.data.text || acting.data.transcript) && !acting.data.unsent && (
+              <>
+                <button
+                  className="button"
+                  onClick={() => {
+                    void saveAs(acting, 'todo')
+                    setActing(null)
+                  }}
+                >
+                  ✅ {t('Make it a to-do')}
+                </button>
+                <button
+                  className="button"
+                  onClick={() => {
+                    void saveAs(acting, 'shopping')
+                    setActing(null)
+                  }}
+                >
+                  🛒 {t('Add to the shopping list')}
+                </button>
+              </>
+            )}
+            {(acting.data.text || (acting.data.photoId && !acting.data.viewOnce)) && !acting.data.unsent && (
+              <button
+                className="button"
+                onClick={() => {
+                  void saveAs(acting, 'memory')
+                  setActing(null)
+                }}
+              >
+                📸 {t('Save as a memory')}
+              </button>
+            )}
             {acting.data.text && (
               <button
                 className="button"
@@ -821,7 +900,7 @@ function Message(props: {
       {quote}
       {d.photoId && <ChatPhoto photoId={d.photoId} onOpen={props.onOpenPhoto} />}
       {d.moment && <MomentCard moment={d.moment} onOpen={() => props.onOpenMoment(d.moment!.id)} />}
-      {d.audioId && <VoiceNote audioId={d.audioId} seconds={d.seconds} />}
+      {d.audioId && <VoiceNote audioId={d.audioId} seconds={d.seconds} transcript={d.transcript} />}
       {d.text && <p>{d.text}</p>}
       {meta}
       {reactions}
