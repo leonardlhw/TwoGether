@@ -67,8 +67,8 @@ public class SpaceController {
     /** Replaces our space's name and start date (send both). */
     @PutMapping("/space")
     public SpaceView update(@Valid @RequestBody SpaceUpdate r, @AuthenticationPrincipal UUID me) {
-        space.updateSpace(r.name(), r.startDate());
-        hub.changed("space");
+        space.updateSpace(me, r.name(), r.startDate());
+        hub.changed(space.spaceOf(me), "space");
         return space.view(me);
     }
 
@@ -76,7 +76,7 @@ public class SpaceController {
     @PutMapping("/me")
     public SpaceView updateMe(@Valid @RequestBody ProfileUpdate r, @AuthenticationPrincipal UUID me) {
         space.updateProfile(me, r.fullName() != null ? r.fullName() : r.displayName(), r.nickname(), r.birthday(), r.gender());
-        hub.changed("space");
+        hub.changed(space.spaceOf(me), "space");
         return space.view(me);
     }
 
@@ -87,19 +87,18 @@ public class SpaceController {
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void leave(@AuthenticationPrincipal UUID me) {
-        if (!space.alone()) {
+        if (!space.alone(me)) {
             throw ApiException.forbidden("Your partner needs to approve before you can leave.");
         }
         space.leave(me);
         hub.disconnect(me);
-        hub.changed("space");
     }
 
     /** I'd like to leave: my partner gets asked. */
     @PostMapping("/me/leave-request")
     public SpaceView requestLeave(@AuthenticationPrincipal UUID me) {
         space.requestLeave(me);
-        hub.changed("space");
+        hub.changed(space.spaceOf(me), "space");
         String name = nameOf(me);
         partnersOf(me).forEach(id -> push.notify(id, new PushService.Message(
                 "🥺 " + name + " asked to leave TwoGether", "Open Settings to answer.",
@@ -111,22 +110,23 @@ public class SpaceController {
     @PostMapping("/me/leave-request/approve")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void approveLeave(@AuthenticationPrincipal UUID me) {
+        UUID spaceId = space.spaceOf(me);
         UUID gone = space.approveLeave(me);
         hub.disconnect(gone);
-        hub.changed("space");
+        hub.changed(spaceId, "space");
     }
 
     /** Called off: the one who asked changed their mind, or the other said no. */
     @DeleteMapping("/me/leave-request")
     public SpaceView cancelLeave(@AuthenticationPrincipal UUID me) {
-        space.cancelLeave().ifPresent(by -> {
+        space.cancelLeave(me).ifPresent(by -> {
             String name = nameOf(me);
             PushService.Message message = by.equals(me)
                     ? new PushService.Message("💕 " + name + " is staying", "They called off leaving.", "💕 " + name + " 决定留下", "TA 取消了离开。", "leave")
                     : new PushService.Message("💕 " + name + " wants you to stay", "Your request to leave was declined.", "💕 " + name + " 希望你留下", "你的离开请求被拒绝了。", "leave");
             partnersOf(me).forEach(id -> push.notify(id, message));
         });
-        hub.changed("space");
+        hub.changed(space.spaceOf(me), "space");
         return space.view(me);
     }
 
@@ -135,7 +135,7 @@ public class SpaceController {
     }
 
     private List<UUID> partnersOf(UUID me) {
-        return members.findAll().stream().map(Member::id).filter(id -> !id.equals(me)).toList();
+        return members.partnersOf(me).stream().map(Member::id).toList();
     }
 
     /** Everything I can see, as one JSON file to keep as a backup. */

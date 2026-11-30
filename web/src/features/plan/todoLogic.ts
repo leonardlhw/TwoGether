@@ -69,6 +69,27 @@ export function tickRepeating(d: TodoData, today: ISODate, now = new Date()): To
   return { ...d, done: false, dueDate: nextDue(from, d.repeat!, after), lastDoneAt: now.toISOString() }
 }
 
+/**
+ * A repeating to-do I ticked off today: it shows as done (ticked) for the rest of today, and
+ * its next one only appears on its own day.
+ */
+export function doneForNow(d: TodoData, today: ISODate): boolean {
+  if (!d.repeat || !d.lastDoneAt || !d.dueDate || d.dueDate <= today) return false
+  const at = new Date(d.lastDoneAt)
+  const doneDay = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`
+  return doneDay === today
+}
+
+/** Unticking it again the same day: back to today, not done. */
+export function untickRepeating(d: TodoData, today: ISODate): TodoData {
+  return { ...d, done: false, dueDate: today, lastDoneAt: null }
+}
+
+/** Done, or a repeating one already done for today. */
+export function isDone(d: TodoData, today: ISODate): boolean {
+  return d.done || doneForNow(d, today)
+}
+
 /** "Today 5:00 PM", "Tomorrow", "Mon 2 Dec", "Overdue · 28 Nov". */
 export function dueLabel(d: TodoData, today: ISODate): { text: string; overdue: boolean; soon: boolean } | null {
   if (!d.dueDate) return null
@@ -83,10 +104,12 @@ export function dueLabel(d: TodoData, today: ISODate): { text: string; overdue: 
 }
 
 /** Not done first; among them, those with a due date (soonest first), then the rest newest first. Done last. */
-export function sortTodos(list: Item<TodoData>[]): Item<TodoData>[] {
+export function sortTodos(list: Item<TodoData>[], today: ISODate = iso(new Date())): Item<TodoData>[] {
   const key = (x: Item<TodoData>) => `${x.data.dueDate ?? '9999-99-99'}T${x.data.dueTime ?? '99:99'}`
   return [...list].sort((a, b) => {
-    if (a.data.done !== b.data.done) return Number(a.data.done) - Number(b.data.done)
+    const da = isDone(a.data, today)
+    const db = isDone(b.data, today)
+    if (da !== db) return Number(da) - Number(db)
     const k = key(a).localeCompare(key(b))
     return k !== 0 ? k : b.createdAt.localeCompare(a.createdAt)
   })

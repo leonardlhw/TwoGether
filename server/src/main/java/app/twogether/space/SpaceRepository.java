@@ -4,14 +4,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/** Couples' spaces: one row each. */
 @Repository
 public class SpaceRepository {
 
-    private static final String COLUMNS = "name, start_date, invite_code, created_at";
+    private static final String COLUMNS = "id, name, start_date, invite_code, created_at";
 
     private final JdbcClient jdbc;
 
@@ -19,38 +22,43 @@ public class SpaceRepository {
         this.jdbc = jdbc;
     }
 
-    public Optional<OurSpace> find() {
-        return jdbc.sql("select " + COLUMNS + " from our_space where id = 1").query(SpaceRepository::map).optional();
+    public Optional<OurSpace> find(UUID id) {
+        return jdbc.sql("select " + COLUMNS + " from spaces where id = ?").param(id).query(SpaceRepository::map).optional();
     }
 
-    /** Locks the row until the transaction ends, so two people cannot join at the same moment. */
-    public Optional<OurSpace> findForUpdate() {
-        return jdbc.sql("select " + COLUMNS + " from our_space where id = 1 for update")
+    public List<UUID> allIds() {
+        return jdbc.sql("select id from spaces").query(UUID.class).list();
+    }
+
+    /** The space waiting for this invite code, locked until the transaction ends (so two people can't join at once). */
+    public Optional<OurSpace> findByInviteCodeForUpdate(String inviteCode) {
+        return jdbc.sql("select " + COLUMNS + " from spaces where invite_code = ? for update")
+                .param(inviteCode)
                 .query(SpaceRepository::map)
                 .optional();
     }
 
-    /** Fails with a duplicate-key error if the space already exists (its id is always 1). */
     public void insert(OurSpace s) {
-        jdbc.sql("insert into our_space (id, " + COLUMNS + ") values (1, ?, ?, ?, ?)")
-                .params(s.name(), s.startDate(), s.inviteCode(), s.createdAt())
+        jdbc.sql("insert into spaces (" + COLUMNS + ") values (?, ?, ?, ?, ?)")
+                .params(s.id(), s.name(), s.startDate(), s.inviteCode(), s.createdAt())
                 .update();
     }
 
-    public void update(String name, LocalDate startDate) {
-        jdbc.sql("update our_space set name = ?, start_date = ? where id = 1").params(name, startDate).update();
+    public void update(UUID id, String name, LocalDate startDate) {
+        jdbc.sql("update spaces set name = ?, start_date = ? where id = ?").params(name, startDate, id).update();
     }
 
-    public void setInviteCode(String inviteCode) {
-        jdbc.sql("update our_space set invite_code = ? where id = 1").param(inviteCode).update();
+    public void setInviteCode(UUID id, String inviteCode) {
+        jdbc.sql("update spaces set invite_code = ? where id = ?").params(inviteCode, id).update();
     }
 
-    public void delete() {
-        jdbc.sql("delete from our_space where id = 1").update();
+    public void delete(UUID id) {
+        jdbc.sql("delete from spaces where id = ?").param(id).update();
     }
 
     private static OurSpace map(ResultSet rs, int row) throws SQLException {
         return new OurSpace(
+                rs.getObject("id", UUID.class),
                 rs.getString("name"),
                 rs.getObject("start_date", LocalDate.class),
                 rs.getString("invite_code"),

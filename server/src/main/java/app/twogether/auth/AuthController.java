@@ -78,7 +78,7 @@ public class AuthController {
             throw e;
         }
         limiter.succeeded(key);
-        hub.changed("space"); // the partner who is waiting sees us arrive straight away
+        hub.changed(space.spaceOf(m.id()), "space"); // the partner who is waiting sees us arrive straight away
         return new TokenResponse(tokens.issue(m.id()));
     }
 

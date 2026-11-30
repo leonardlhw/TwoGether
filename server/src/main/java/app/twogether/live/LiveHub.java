@@ -1,6 +1,7 @@
 package app.twogether.live;
 
 import app.twogether.auth.TokenService;
+import app.twogether.space.MemberRepository;
 import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
@@ -39,21 +40,29 @@ public class LiveHub extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(LiveHub.class);
     private static final Pattern TOPIC = Pattern.compile("[a-z_]{1,32}");
 
-    private record Client(WebSocketSession session, UUID memberId) {}
+    private record Client(WebSocketSession session, UUID memberId, UUID spaceId) {
+
+        /** Signed in, and in this space. */
+        boolean in(UUID space) {
+            return memberId != null && space != null && space.equals(spaceId);
+        }
+    }
 
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
     private final TokenService tokens;
     private final tools.jackson.databind.json.JsonMapper json;
+    private final MemberRepository members;
 
-    public LiveHub(TokenService tokens, tools.jackson.databind.json.JsonMapper json) {
+    public LiveHub(TokenService tokens, tools.jackson.databind.json.JsonMapper json, MemberRepository members) {
         this.tokens = tokens;
         this.json = json;
+        this.members = members;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         // The decorator makes sends thread-safe: two changes can be announced at the same moment.
-        clients.put(session.getId(), new Client(new ConcurrentWebSocketSessionDecorator(session, 5_000, 64 * 1024), null));
+        clients.put(session.getId(), new Client(new ConcurrentWebSocketSessionDecorator(session, 5_000, 64 * 1024), null, null));
     }
 
     @Override
@@ -65,24 +74,30 @@ public class LiveHub extends TextWebSocketHandler {
         String text = message.getPayload();
         if (client.memberId() == null) {
             Optional<UUID> member = text.startsWith("AUTH ") ? tokens.resolve(text.substring(5).trim()) : Optional.empty();
-            if (member.isEmpty()) {
+            UUID space = member.map(members::spaceOf).orElse(null);
+            if (member.isEmpty() || space == null) {
                 session.close(CloseStatus.POLICY_VIOLATION.withReason("Please sign in again"));
                 return;
             }
-            Client signedIn = new Client(client.session(), member.get());
+            Client signedIn = new Client(client.session(), member.get(), space);
             clients.put(session.getId(), signedIn);
             send(signedIn, "{\"type\":\"ready\"}");
-            broadcastPresence();
+            broadcastPresence(space);
         } else if ("PING".equals(text)) {
             send(client, "PONG");
         } else if (text.startsWith("RELAY ")) {
             relay(client, text.substring(6));
         } else if ("TYPING".equals(text)) {
             String event = "{\"type\":\"typing\",\"from\":\"" + client.memberId() + "\"}";
-            for (Client other : clients.values()) {
-                if (other.memberId() != null && !other.memberId().equals(client.memberId())) {
-                    send(other, event);
-                }
+            toPartner(client, event);
+        }
+    }
+
+    /** To my partner's open apps (same space, not me). */
+    private void toPartner(Client from, String event) {
+        for (Client other : clients.values()) {
+            if (other.in(from.spaceId()) && !other.memberId().equals(from.memberId())) {
+                send(other, event);
             }
         }
     }
@@ -103,24 +118,21 @@ public class LiveHub extends TextWebSocketHandler {
             return;
         }
         String event = "{\"type\":\"relay\",\"from\":\"" + client.memberId() + "\",\"data\":" + payload + "}";
-        for (Client other : clients.values()) {
-            if (other.memberId() != null && !other.memberId().equals(client.memberId())) {
-                send(other, event);
-            }
-        }
+        toPartner(client, event);
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Client gone = clients.remove(session.getId());
         if (gone != null && gone.memberId() != null) {
-            broadcastPresence();
+            broadcastPresence(gone.spaceId());
         }
     }
 
-    /** Tells everyone which members have the app open right now. */
-    private void broadcastPresence() {
+    /** Tells a couple which of them have the app open right now. */
+    private void broadcastPresence(UUID space) {
         String online = clients.values().stream()
+                .filter(c -> c.in(space))
                 .map(Client::memberId)
                 .filter(java.util.Objects::nonNull)
                 .distinct()
@@ -128,25 +140,25 @@ public class LiveHub extends TextWebSocketHandler {
                 .collect(java.util.stream.Collectors.joining(","));
         String event = "{\"type\":\"presence\",\"online\":[" + online + "]}";
         for (Client c : clients.values()) {
-            if (c.memberId() != null) {
+            if (c.in(space)) {
                 send(c, event);
             }
         }
     }
 
-    /** Tells both of us that something under `topic` changed. */
-    public void changed(String topic) {
-        changed(topic, null);
+    /** Tells both of us (in this space) that something under `topic` changed. */
+    public void changed(UUID space, String topic) {
+        changed(space, topic, null);
     }
 
-    /** Tells `onlyFor` (or everyone, if null) that something under `topic` changed. */
-    public void changed(String topic, UUID onlyFor) {
+    /** Tells `onlyFor` (or both of us in this space, if null) that something under `topic` changed. */
+    public void changed(UUID space, String topic, UUID onlyFor) {
         if (!TOPIC.matcher(topic).matches()) {
             throw new IllegalArgumentException("Bad topic: " + topic);
         }
         String message = "{\"type\":\"changed\",\"topic\":\"" + topic + "\"}";
         for (Client client : clients.values()) {
-            if (client.memberId() != null && (onlyFor == null || onlyFor.equals(client.memberId()))) {
+            if (client.in(space) && (onlyFor == null || onlyFor.equals(client.memberId()))) {
                 send(client, message);
             }
         }

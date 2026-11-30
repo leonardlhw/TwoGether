@@ -65,15 +65,15 @@ public class Bills {
 
     public synchronized void run(Instant now) {
         Map<UUID, ZoneId> zones = new HashMap<>();
-        for (Item p : items.allOfKind("prefs")) {
+        for (Item p : items.allOfKindEverywhere("prefs")) {
             try {
                 zones.put(p.ownerId(), ZoneId.of(json.readTree(p.data()).path("tz").asString("")));
             } catch (RuntimeException ignored) {
                 // keep the default
             }
         }
-        boolean added = false;
-        for (Item bill : items.allOfKind("bill")) {
+        java.util.Set<UUID> added = new java.util.HashSet<>();
+        for (Item bill : items.allOfKindEverywhere("bill")) {
             JsonNode b = json.readTree(bill.data());
             if (!b.path("active").asBoolean(true)) {
                 continue;
@@ -99,7 +99,7 @@ public class Bills {
                 e.put("billId", bill.id().toString());
                 var at = Times.now();
                 items.insert(new Item(UUID.randomUUID(), "expense", bill.ownerId(), bill.visibility(), json.writeValueAsString(e), at, at));
-                added = true;
+                added.add(bill.spaceId());
             }
 
             LocalDate next = today.isBefore(due) ? due : YearMonth.from(today).plusMonths(1).atDay(Math.min(b.path("day").asInt(1), YearMonth.from(today).plusMonths(1).lengthOfMonth()));
@@ -110,8 +110,6 @@ public class Bills {
                         "🔁 " + name + " 明天到期", money + " 会自动记入「钱」。", "bill"));
             }
         }
-        if (added) {
-            hub.changed("expense");
-        }
+        added.forEach(space -> hub.changed(space, "expense"));
     }
 }

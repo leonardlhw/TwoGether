@@ -60,11 +60,15 @@ public class PhotoController {
         return Map.of("id", id);
     }
 
+    /** Only photos from my own space (uploaded by me or my partner). */
+    private static final String IN_MY_SPACE = "owner_id in (select m.id from members m where m.space_id = (select me.space_id from members me where me.id = :me))";
+
     @GetMapping("/{id}")
-    public ResponseEntity<byte[]> get(@PathVariable UUID id) {
+    public ResponseEntity<byte[]> get(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
         record Photo(String contentType, byte[] bytes) {}
-        Photo photo = jdbc.sql("select content_type, bytes from photos where id = ?")
-                .param(id)
+        Photo photo = jdbc.sql("select content_type, bytes from photos where id = :id and " + IN_MY_SPACE)
+                .param("id", id)
+                .param("me", me)
                 .query((rs, row) -> new Photo(rs.getString(1), rs.getBytes(2)))
                 .optional()
                 .orElseThrow(() -> ApiException.notFound("That photo does not exist."));
@@ -77,7 +81,7 @@ public class PhotoController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
-        jdbc.sql("delete from photos where id = ?").param(id).update();
+    public void delete(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
+        jdbc.sql("delete from photos where id = :id and " + IN_MY_SPACE).param("id", id).param("me", me).update();
     }
 }

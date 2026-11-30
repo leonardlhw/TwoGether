@@ -21,6 +21,11 @@ final class InviteCodes {
         return code.toString();
     }
 
+    /** What someone typed, as stored: capitals only, without spaces or dashes. */
+    static String normalize(String typed) {
+        return typed == null ? "" : typed.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+    }
+
     /** Ignores case, spaces and dashes; compares in constant time. */
     static boolean matches(String expected, String typed) {
         if (expected == null || typed == null) {

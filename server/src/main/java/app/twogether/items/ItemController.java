@@ -5,6 +5,7 @@ import app.twogether.common.Times;
 import app.twogether.chat.AiBot;
 import app.twogether.live.LiveHub;
 import app.twogether.push.Notifier;
+import app.twogether.space.MemberRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.time.OffsetDateTime;
@@ -44,8 +45,10 @@ public class ItemController {
     private final Notifier notifier;
     private final JsonMapper json;
     private final AiBot bot;
+    private final MemberRepository members;
 
-    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json, AiBot bot) {
+    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json, AiBot bot, MemberRepository members) {
+        this.members = members;
         this.items = items;
         this.hub = hub;
         this.notifier = notifier;
@@ -73,9 +76,9 @@ public class ItemController {
         checkKind(r.kind());
         String visibility = visibility(r.visibility(), Item.SHARED);
         OffsetDateTime now = Times.now();
-        Item item = new Item(UUID.randomUUID(), r.kind(), me, visibility, json(r.data()), now, now);
+        Item item = new Item(UUID.randomUUID(), r.kind(), me, visibility, json(r.data()), now, now, members.spaceOf(me));
         items.insert(item);
-        announce(item.kind(), item.isShared(), me);
+        announce(item, item.isShared());
         notifier.itemCreated(item);
         if ("chat".equals(item.kind())) {
             bot.onChatMessage(item);
@@ -93,9 +96,9 @@ public class ItemController {
         if (!visibility.equals(old.visibility()) && !old.ownerId().equals(me)) {
             throw ApiException.forbidden("Only the person who added this can change who sees it.");
         }
-        Item updated = new Item(id, old.kind(), old.ownerId(), visibility, json(r.data()), old.createdAt(), Times.now());
+        Item updated = new Item(id, old.kind(), old.ownerId(), visibility, json(r.data()), old.createdAt(), Times.now(), old.spaceId());
         items.update(id, updated.visibility(), updated.data(), updated.updatedAt());
-        announce(old.kind(), old.isShared() || updated.isShared(), old.ownerId());
+        announce(old, old.isShared() || updated.isShared());
         notifier.itemUpdated(old, updated, me);
         return updated;
     }
@@ -105,19 +108,17 @@ public class ItemController {
     public void delete(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
         Item item = visibleItem(id, me);
         items.delete(id);
-        announce(item.kind(), item.isShared(), item.ownerId());
+        announce(item, item.isShared());
     }
 
-    /** Shared changes go to both of us; private ones only to their owner's devices. */
-    private void announce(String kind, boolean shared, UUID owner) {
-        hub.changed(kind, shared ? null : owner);
+    /** Shared changes go to both of us (in this space only); private ones only to their owner's devices. */
+    private void announce(Item item, boolean shared) {
+        hub.changed(item.spaceId(), item.kind(), shared ? null : item.ownerId());
     }
 
-    /** Someone else's private item answers "not found", so its existence is not revealed. */
+    /** Someone else's private item, or another couple's, answers "not found", so its existence is not revealed. */
     private Item visibleItem(UUID id, UUID me) {
-        return items.findById(id)
-                .filter(item -> item.visibleTo(me))
-                .orElseThrow(() -> ApiException.notFound("That item does not exist."));
+        return items.findVisible(id, me).orElseThrow(() -> ApiException.notFound("That item does not exist."));
     }
 
     private static void checkKind(String kind) {

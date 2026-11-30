@@ -1600,4 +1600,8 @@ export const zh: Record<string, string> = {
   "Turn notifications back on so you don’t miss messages and reminders.": "重新打开通知，才不会错过消息和提醒。",
   "Turn on": "打开",
   "Online": "在线",
+  "Create": "创建",
+  "A private space just for the two of you. You'll get an invite code for your partner; nobody else can ever join or see it.": "只属于你们两个人的私密空间。你会得到一个邀请码给另一半，其他人都无法加入或看到。",
+  "Done today · next: {day}": "今天已完成 · 下次 {day}",
+  "Join": "加入",
 }

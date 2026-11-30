@@ -26,10 +26,10 @@ public final class CopyLocalData {
 
     /** Tables in an order that respects foreign keys, with every column. */
     private static final List<Map.Entry<String, String>> TABLES = List.of(
-            Map.entry("members", "id, username, password_hash, display_name, birthday, created_at"),
-            Map.entry("our_space", "id, name, start_date, invite_code, created_at"),
+            Map.entry("spaces", "id, name, start_date, invite_code, created_at"),
+            Map.entry("members", "id, username, password_hash, display_name, birthday, created_at, nickname, gender, space_id"),
             Map.entry("auth_tokens", "token_hash, member_id, created_at, last_used_at"),
-            Map.entry("items", "id, kind, owner_id, visibility, data, created_at, updated_at"));
+            Map.entry("items", "id, kind, owner_id, visibility, data, created_at, updated_at, space_id"));
 
     private CopyLocalData() {}
 

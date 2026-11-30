@@ -34,15 +34,14 @@ class TwoPartnersFlowTest {
 
     @Test
     void twoPartnersShareOneSpace() throws Exception {
-        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("NEW");
+        // Any number of couples can use the server: the sign-in screen is always open.
+        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("OPEN");
 
         // Alex sets up the space.
         Res setUp = call("POST", "/api/auth/setup", null, """
                 {"username":"Alex","password":"correct horse","displayName":"Alex","startDate":"2023-02-14"}""");
         assertThat(setUp.status()).isEqualTo(201);
         String alex = setUp.body().get("token").asString();
-        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("WAITING_FOR_PARTNER");
-
         Res space = call("GET", "/api/space", alex, null);
         assertThat(space.status()).isEqualTo(200);
         assertThat(space.body().get("startDate").asString()).isEqualTo("2023-02-14");
@@ -57,9 +56,9 @@ class TwoPartnersFlowTest {
         assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"ready\"}");
         assertThat(alexInbox.poll(5, TimeUnit.SECONDS)).startsWith("{\"type\":\"presence\",\"online\":[\"");
 
-        // A second setup is refused.
+        // A username can only be used once, across every couple.
         assertThat(call("POST", "/api/auth/setup", null, """
-                {"username":"eve","password":"password123","displayName":"Eve"}""").status()).isEqualTo(409);
+                {"username":"alex","password":"password123","displayName":"Another Alex"}""").status()).isEqualTo(409);
 
         // Sam joins with the invite code, typed in lowercase with a dash.
         assertThat(call("POST", "/api/auth/join", null, """
@@ -75,13 +74,12 @@ class TwoPartnersFlowTest {
         alexInbox.clear();
 
         // The space is now locked: no invite code, and nobody else can join.
-        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("FULL");
         Res full = call("GET", "/api/space", sam, null);
         assertThat(full.body().get("members").size()).isEqualTo(2);
         assertThat(full.body().get("inviteCode").isNull()).isTrue();
         assertThat(call("POST", "/api/auth/join", null, """
                 {"inviteCode":"%s","username":"eve","password":"password123","displayName":"Eve"}""".formatted(code))
-                .status()).isEqualTo(409);
+                .status()).isEqualTo(400);
 
         // Signing in.
         assertThat(call("POST", "/api/auth/login", null, """
@@ -172,7 +170,6 @@ class TwoPartnersFlowTest {
         call("POST", "/api/me/leave-request", sam, null);
         assertThat(call("POST", "/api/me/leave-request/approve", alex, null).status()).isEqualTo(204);
         assertThat(call("GET", "/api/space", sam, null).status()).isEqualTo(401);
-        assertThat(call("GET", "/api/status", null, null).body().get("state").asString()).isEqualTo("WAITING_FOR_PARTNER");
         Res afterLeave = call("GET", "/api/space", alex, null);
         assertThat(afterLeave.body().get("members").size()).isEqualTo(1);
         assertThat(afterLeave.body().get("inviteCode").asString()).hasSize(8).isNotEqualTo(code);

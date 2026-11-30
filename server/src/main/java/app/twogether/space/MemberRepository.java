@@ -5,45 +5,82 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/**
+ * Members, each in one couple's space. Anything that needs "my partner" asks for the members
+ * of my own space: never everyone on the server.
+ */
 @Repository
 public class MemberRepository {
 
     private static final String COLUMNS = "id, username, password_hash, display_name, birthday, created_at";
+    private static final String SELECT = "select " + COLUMNS + ", nickname, gender, space_id from members";
 
     private final JdbcClient jdbc;
+    /** member -> space. A member never moves to another space, so this only ever loses entries (on leave). */
+    private final Map<UUID, UUID> spaceOf = new ConcurrentHashMap<>();
 
     public MemberRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
-    public int count() {
-        return jdbc.sql("select count(*) from members").query(Integer.class).single();
+    /** Everyone on the server. Only for jobs that then work space by space (reminders). */
+    public List<Member> findAll() {
+        return jdbc.sql(SELECT + " order by created_at").query(MemberRepository::map).list();
     }
 
-    public List<Member> findAll() {
-        return jdbc.sql("select " + COLUMNS + ", nickname, gender from members order by created_at").query(MemberRepository::map).list();
+    /** The members of one space (one or two of us), oldest first. */
+    public List<Member> inSpace(UUID spaceId) {
+        return jdbc.sql(SELECT + " where space_id = ? order by created_at").param(spaceId).query(MemberRepository::map).list();
+    }
+
+    /** Me and my partner: everyone in my space. */
+    public List<Member> withMe(UUID me) {
+        UUID space = spaceOf(me);
+        return space == null ? List.of() : inSpace(space);
+    }
+
+    /** My partner (as a list: empty while they haven't joined). */
+    public List<Member> partnersOf(UUID me) {
+        return withMe(me).stream().filter(m -> !m.id().equals(me)).toList();
+    }
+
+    public int countInSpace(UUID spaceId) {
+        return jdbc.sql("select count(*) from members where space_id = ?").param(spaceId).query(Integer.class).single();
+    }
+
+    /** Which space a member is in, or null if they don't exist (any more). */
+    public UUID spaceOf(UUID member) {
+        UUID known = spaceOf.get(member);
+        if (known != null) {
+            return known;
+        }
+        UUID space = jdbc.sql("select space_id from members where id = ?").param(member).query(UUID.class).optional().orElse(null);
+        if (space != null) {
+            spaceOf.put(member, space);
+        }
+        return space;
     }
 
     public Optional<Member> findById(UUID id) {
-        return jdbc.sql("select " + COLUMNS + ", nickname, gender from members where id = ?").param(id).query(MemberRepository::map).optional();
+        return jdbc.sql(SELECT + " where id = ?").param(id).query(MemberRepository::map).optional();
     }
 
     public Optional<Member> findByUsername(String username) {
-        return jdbc.sql("select " + COLUMNS + ", nickname, gender from members where username = ?")
-                .param(username)
-                .query(MemberRepository::map)
-                .optional();
+        return jdbc.sql(SELECT + " where username = ?").param(username).query(MemberRepository::map).optional();
     }
 
-    public void insert(Member m) {
-        jdbc.sql("insert into members (" + COLUMNS + ") values (?, ?, ?, ?, ?, ?)")
-                .params(m.id(), m.username(), m.passwordHash(), m.displayName(), m.birthday(), m.createdAt())
+    public void insert(Member m, UUID spaceId) {
+        jdbc.sql("insert into members (" + COLUMNS + ", space_id) values (?, ?, ?, ?, ?, ?, ?)")
+                .params(m.id(), m.username(), m.passwordHash(), m.displayName(), m.birthday(), m.createdAt(), spaceId)
                 .update();
+        spaceOf.put(m.id(), spaceId);
     }
 
     public void updateProfile(UUID id, String displayName, LocalDate birthday) {
@@ -65,6 +102,7 @@ public class MemberRepository {
     /** Also removes the member's items and sign-in tokens (on delete cascade). */
     public void delete(UUID id) {
         jdbc.sql("delete from members where id = ?").param(id).update();
+        spaceOf.remove(id);
     }
 
     private static Member map(ResultSet rs, int row) throws SQLException {
@@ -76,6 +114,7 @@ public class MemberRepository {
                 rs.getObject("birthday", LocalDate.class),
                 rs.getObject("created_at", OffsetDateTime.class),
                 rs.getString("nickname"),
-                rs.getString("gender"));
+                rs.getString("gender"),
+                rs.getObject("space_id", UUID.class));
     }
 }

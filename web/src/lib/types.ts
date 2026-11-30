@@ -4,7 +4,7 @@ export type ISODate = string
 export type Visibility = 'shared' | 'private'
 
 /** What the sign-in screen offers: set up, join with a code, or sign in. */
-export type SpaceState = 'NEW' | 'WAITING_FOR_PARTNER' | 'FULL'
+export type SpaceState = 'NEW' | 'WAITING_FOR_PARTNER' | 'FULL' | 'OPEN'
 
 export interface Member {
   id: string

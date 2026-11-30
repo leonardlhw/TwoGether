@@ -54,14 +54,13 @@ public class Notifier {
                         name + " 现在心情：" + FACES[i] + " " + ZH[i],
                         note.isBlank() ? "打开 TwoGether 回复 TA" : note,
                         "mood");
-                members.findAll().stream().map(Member::id).filter(id -> !id.equals(from.id())).forEach(id -> push.notify(id, message));
+                partners(from).forEach(id -> push.notify(id, message));
             }
             case "nudge" -> {
                 String to = data.path("to").asString("");
                 String text = data.path("text").asString("");
-                members.findAll().stream()
-                        .map(Member::id)
-                        .filter(id -> id.toString().equals(to) && !id.equals(from.id()))
+                partners(from)
+                        .filter(id -> id.toString().equals(to))
                         .forEach((UUID id) -> push.notify(id, new PushService.Message(name, text, name, text, "nudge")));
             }
             case "chat" -> {
@@ -100,8 +99,8 @@ public class Notifier {
                 }
                 if (data.path("bot").asBoolean(false)) {
                     // The AI's answer goes to both of us, under its own name.
-                    members.findAll().forEach(m -> push.notify(m.id(),
-                            new PushService.Message("🤖 TwoGether AI", shorten(body), "🤖 TwoGether AI", shorten(bodyZh), "chat", unreadChats(m.id()))));
+                    bothOf(from).forEach(id -> push.notify(id,
+                            new PushService.Message("🤖 TwoGether AI", shorten(body), "🤖 TwoGether AI", shorten(bodyZh), "chat", unreadChats(id))));
                 } else {
                     partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat", unreadChats(id))));
                 }
@@ -119,10 +118,10 @@ public class Notifier {
             }
             case "habit_slip" -> {
                 String habit = data.path("habitTitle").asString("");
-                JsonNode full = jarJustFilled(data.path("habitId").asString(""));
+                JsonNode full = jarJustFilled(from.spaceId(), data.path("habitId").asString(""));
                 if (full != null) {
                     // This coin filled the jar: both of us hear about the punishment.
-                    String who = nameOf(full.path("who").asString(""));
+                    String who = nameOf(from, full.path("who").asString(""));
                     String punishment = full.path("punishment").asString("");
                     var message = new PushService.Message(
                             "🫙 " + who + "'s jar is full!",
@@ -130,7 +129,7 @@ public class Notifier {
                             "🫙 " + who + " 的罐子满了！",
                             habit + " · 该接受惩罚了：" + punishment,
                             "habit");
-                    members.findAll().forEach(m -> push.notify(m.id(), message));
+                    bothOf(from).forEach(id -> push.notify(id, message));
                 } else {
                     var message = new PushService.Message(
                             "🫙 " + name + " dropped a coin in the jar",
@@ -193,7 +192,7 @@ public class Notifier {
             case "answer" -> {
                 // Don't give the answer away: they see it once they've answered too.
                 String day = data.path("day").asString("");
-                boolean theyAnswered = items.allOfKind("answer").stream()
+                boolean theyAnswered = items.allOfKind(from.spaceId(), "answer").stream()
                         .anyMatch(a -> !a.ownerId().equals(from.id()) && day.equals(json.readTree(a.data()).path("day").asString("")));
                 partners(from).forEach(id -> push.notify(id, theyAnswered
                         ? new PushService.Message("💬 " + name + " answered too!", "Open TwoGether to see each other's answers 💕",
@@ -206,7 +205,7 @@ public class Notifier {
                     return;
                 }
                 String key = data.path("key").asString("");
-                boolean match = items.allOfKind("swipe").stream()
+                boolean match = items.allOfKind(from.spaceId(), "swipe").stream()
                         .filter(sw -> !sw.ownerId().equals(from.id()))
                         .map(sw -> json.readTree(sw.data()))
                         .anyMatch(d -> key.equals(d.path("key").asString("")) && d.path("like").asBoolean(false));
@@ -220,7 +219,7 @@ public class Notifier {
                 // "☀️ Sam checked in this morning · 13,330 km to go"
                 String day = data.path("day").asString("");
                 String slot = data.path("slot").asString("morning");
-                long done = items.allOfKind("daily_check").stream().filter(c -> day.equals(json.readTree(c.data()).path("day").asString(""))).count();
+                long done = items.allOfKind(from.spaceId(), "daily_check").stream().filter(c -> day.equals(json.readTree(c.data()).path("day").asString(""))).count();
                 long km = Math.max(0, Math.round(20000.0 * (1 - Math.min(6, done) / 6.0) / 10) * 10);
                 String[] w = switch (slot) {
                     case "afternoon" -> new String[] {"🌤️", "this afternoon", "下午"};
@@ -256,7 +255,7 @@ public class Notifier {
                 if ("personal".equals(data.path("split").asString("")) || "Settle up".equals(data.path("category").asString(""))) {
                     return;
                 }
-                String amount = money(data.path("amount").asLong(0));
+                String amount = money(from.spaceId(), data.path("amount").asLong(0));
                 String note = data.path("note").asString("");
                 String category = data.path("category").asString("");
                 activity(from, new PushService.Message(
@@ -399,8 +398,8 @@ public class Notifier {
     }
 
     /** "RM 12.50", in our budget's currency. */
-    private String money(long cents) {
-        String currency = items.allOfKind("budget").stream()
+    private String money(UUID space, long cents) {
+        String currency = items.allOfKind(space, "budget").stream()
                 .map(b -> json.readTree(b.data()).path("currency").asString(""))
                 .filter(c -> !c.isBlank())
                 .findFirst()
@@ -410,14 +409,14 @@ public class Notifier {
 
     /** Hit today's water goal with this drink: tell the partner, once a day. */
     private void waterGoal(Item drink, Member from, String name) {
-        java.time.ZoneId zone = Reminders.zoneOf(items.allOfKind("prefs").stream()
+        java.time.ZoneId zone = Reminders.zoneOf(items.allOfKind(from.spaceId(), "prefs").stream()
                 .filter(p -> p.ownerId().equals(from.id())).findFirst().map(p -> json.readTree(p.data())).orElse(null));
         java.time.LocalDate today = drink.createdAt().toInstant().atZone(zone).toLocalDate();
-        int goal = items.allOfKind("body_goal").stream()
+        int goal = items.allOfKind(from.spaceId(), "body_goal").stream()
                 .filter(g -> g.ownerId().equals(from.id()))
                 .map(g -> json.readTree(g.data()).path("waterMl").asInt(2000))
                 .findFirst().orElse(2000);
-        int total = items.allOfKind("water").stream()
+        int total = items.allOfKind(from.spaceId(), "water").stream()
                 .filter(w -> w.ownerId().equals(from.id()) && w.createdAt().toInstant().atZone(zone).toLocalDate().equals(today))
                 .mapToInt(w -> json.readTree(w.data()).path("ml").asInt(0))
                 .sum();
@@ -432,7 +431,7 @@ public class Notifier {
     /** Everyday news about my partner (meals, poops, water…). Each of us can turn these off in Settings. */
     private void activity(Member from, PushService.Message message) {
         java.util.Set<UUID> muted = new java.util.HashSet<>();
-        for (Item p : items.allOfKind("prefs")) {
+        for (Item p : items.allOfKind(from.spaceId(), "prefs")) {
             if (!json.readTree(p.data()).path("partnerActivity").asBoolean(true)) {
                 muted.add(p.ownerId());
             }
@@ -486,15 +485,15 @@ public class Notifier {
     }
 
     /** The habit's data if this newest coin just made it reach its limit, else null. */
-    private JsonNode jarJustFilled(String habitId) {
+    private JsonNode jarJustFilled(UUID space, String habitId) {
         try {
-            Item habit = items.findById(UUID.fromString(habitId)).orElse(null);
+            Item habit = items.findInSpace(UUID.fromString(habitId), space).orElse(null);
             if (habit == null) {
                 return null;
             }
             JsonNode h = json.readTree(habit.data());
             java.time.Instant resetAt = java.time.Instant.parse(h.path("resetAt").asString("1970-01-01T00:00:00Z"));
-            long coins = items.allOfKind("habit_slip").stream()
+            long coins = items.allOfKind(space, "habit_slip").stream()
                     .filter(s -> json.readTree(s.data()).path("habitId").asString("").equals(habitId))
                     .filter(s -> s.createdAt().toInstant().isAfter(resetAt))
                     .count();
@@ -506,7 +505,11 @@ public class Notifier {
 
     /** Chats waiting for this person: their partner's (and the AI's) messages since they last read the chat. */
     int unreadChats(UUID member) {
-        String readAt = items.allOfKind("chat_status").stream()
+        UUID space = members.spaceOf(member);
+        if (space == null) {
+            return 0;
+        }
+        String readAt = items.allOfKind(space, "chat_status").stream()
                 .filter(st -> st.ownerId().equals(member))
                 .map(st -> json.readTree(st.data()).path("readAt").asString(""))
                 .findFirst()
@@ -518,19 +521,26 @@ public class Notifier {
             since = java.time.Instant.EPOCH;
         }
         java.time.Instant from = since;
-        return (int) items.allOfKind("chat").stream()
+        return (int) items.allOfKind(space, "chat").stream()
                 .filter(Item::isShared)
                 .filter(c -> !c.ownerId().equals(member) || json.readTree(c.data()).path("bot").asBoolean(false))
                 .filter(c -> c.createdAt().toInstant().isAfter(from))
                 .count();
     }
 
-    private String nameOf(String memberId) {
-        return members.findAll().stream().filter(m -> m.id().toString().equals(memberId)).map(Member::shortName).findFirst().orElse("");
+    /** The short name of someone in this space (never anyone else's). */
+    private String nameOf(Member from, String memberId) {
+        return members.inSpace(from.spaceId()).stream().filter(m -> m.id().toString().equals(memberId)).map(Member::shortName).findFirst().orElse("");
     }
 
+    /** My partner: the other member of my space. */
     private Stream<UUID> partners(Member from) {
-        return members.findAll().stream().map(Member::id).filter(id -> !id.equals(from.id()));
+        return members.inSpace(from.spaceId()).stream().map(Member::id).filter(id -> !id.equals(from.id()));
+    }
+
+    /** Both of us in this space. */
+    private Stream<UUID> bothOf(Member from) {
+        return members.inSpace(from.spaceId()).stream().map(Member::id);
     }
 
     private static String shorten(String text) {

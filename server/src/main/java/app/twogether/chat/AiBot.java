@@ -90,7 +90,7 @@ public class AiBot {
                     + "(on Render: Environment). 还没开启：请在服务器设置里加上 ANTHROPIC_API_KEY。";
         } else {
             try {
-                answer = ask(transcript());
+                answer = ask(transcript(members.spaceOf(askedBy)));
             } catch (AnthropicServiceException e) {
                 log.warn("AI bot request failed", e);
                 answer = "Sorry, I couldn't think just now 😵 Try again in a moment.";
@@ -103,15 +103,15 @@ public class AiBot {
         String body = json.writeValueAsString(Map.of("text", answer, "bot", true));
         Item reply = new Item(UUID.randomUUID(), "chat", askedBy, Item.SHARED, body, now, now);
         items.insert(reply);
-        hub.changed("chat");
+        hub.changed(members.spaceOf(askedBy), "chat");
         notifier.itemCreated(reply);
     }
 
     /** The last messages as "Name: text" lines, oldest first; photos and stickers in brackets. */
-    private String transcript() {
-        Map<UUID, String> names = members.findAll().stream().collect(Collectors.toMap(Member::id, Member::shortName));
-        // Only shared messages: the bot never sees anyone's private items.
-        List<Item> recent = new ArrayList<>(items.latestShared("chat", HISTORY));
+    private String transcript(UUID space) {
+        Map<UUID, String> names = members.inSpace(space).stream().collect(Collectors.toMap(Member::id, Member::shortName));
+        // Only shared messages in this couple's chat: the bot never sees private items, or another couple's.
+        List<Item> recent = new ArrayList<>(items.latestShared(space, "chat", HISTORY));
         Collections.reverse(recent);
         StringBuilder out = new StringBuilder();
         for (Item item : recent) {

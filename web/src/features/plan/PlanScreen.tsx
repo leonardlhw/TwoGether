@@ -12,7 +12,7 @@ import type { Item, Space } from '../../lib/types'
 import { Sheet } from '../../components/Sheet'
 import { todayISO } from '../../lib/dates'
 import { takeIntent } from '../../lib/intent'
-import { alignToRepeat, dueLabel, REPEATS, sortTodos, tickRepeating, type Repeat, type TodoData } from './todoLogic'
+import { alignToRepeat, doneForNow, dueLabel, isDone, REPEATS, sortTodos, tickRepeating, untickRepeating, type Repeat, type TodoData } from './todoLogic'
 import { Goals } from './Goals'
 import { Timetable } from './Timetable'
 
@@ -82,7 +82,7 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   const closeEdit = useCallback(() => setEditing(null), [])
   const { busy, error, run } = useSubmit()
   const today = todayISO()
-  const list = sortTodos(todos.data ?? [])
+  const list = sortTodos(todos.data ?? [], today)
 
   async function add(e: FormEvent) {
     e.preventDefault()
@@ -142,11 +142,16 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   }
 
   async function toggle(todo: Item<TodoData>, el?: Element | null) {
-    // A repeating to-do never stays ticked: it moves on to its next day.
-    const next = todo.data.repeat && !todo.data.done ? tickRepeating(todo.data, today) : { ...todo.data, done: !todo.data.done }
+    // A repeating to-do moves on to its next day, but shows as ticked for the rest of today.
+    const wasDone = isDone(todo.data, today)
+    const next = doneForNow(todo.data, today)
+      ? untickRepeating(todo.data, today)
+      : todo.data.repeat && !todo.data.done
+        ? tickRepeating(todo.data, today)
+        : { ...todo.data, done: !todo.data.done }
     if (await run(() => api.updateItem(todo.id, next))) {
-      if (todo.data.repeat) floatTextNext(el, next.dueDate)
-      if (!todo.data.done) celebrate(['✅', '✨', '🎉'], el, 10)
+      if (todo.data.repeat && !wasDone) floatTextNext(el, next.dueDate)
+      if (!wasDone) celebrate(['✅', '✨', '🎉'], el, 10)
       todos.reload()
     }
   }
@@ -191,11 +196,14 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
       ) : (
         <ul className="list todos">
           {list.map((todo) => {
-            const due = dueLabel(todo.data, today)
+            const forNow = doneForNow(todo.data, today)
+            const done = todo.data.done || forNow
+            // Ticked for today: say when it comes back, instead of showing tomorrow's as due.
+            const due = forNow ? { text: t('Done today · next: {day}', { day: dueLabel(todo.data, today)?.text ?? '' }), overdue: false, soon: false } : dueLabel(todo.data, today)
             return (
-              <li key={todo.id} className={todo.data.done ? 'done swipeable' : 'swipeable'}>
+              <li key={todo.id} className={done ? 'done swipeable' : 'swipeable'}>
                <SwipeRow
-                right={todo.data.done ? { icon: '↩️', label: t('Not done') } : { icon: '✅', label: t('Done') }}
+                right={done ? { icon: '↩️', label: t('Not done') } : { icon: '✅', label: t('Done') }}
                 left={{ icon: '🗑', label: t('Delete') }}
                 onRight={() => toggle(todo, null)}
                 onLeft={() => removeWithUndo(todo)}
@@ -203,7 +211,7 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
                 <input
                   type="checkbox"
                   className="todo-check"
-                  checked={todo.data.done}
+                  checked={done}
                   onChange={(e) => toggle(todo, e.currentTarget)}
                   aria-label={todo.data.text}
                 />
@@ -219,7 +227,7 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
                     {todo.data.repeat && <span className="due-chip repeat">🔁 {t(REPEATS.find((r) => r.value === todo.data.repeat)?.label ?? '')}</span>}
                   </span>
                 </button>
-                {partner && !todo.data.done && (todo.data.assignee === partner.id || todo.data.assignee === 'both') && (
+                {partner && !done && (todo.data.assignee === partner.id || todo.data.assignee === 'both') && (
                   <button
                     className={Date.now() - (reminded[todo.id] ?? 0) < REMIND_GAP ? 'icon-button todo-remind sent' : 'icon-button todo-remind'}
                     onClick={(e) => remind(todo, e.currentTarget)}

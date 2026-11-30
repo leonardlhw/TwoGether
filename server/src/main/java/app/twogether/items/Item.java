@@ -17,7 +17,14 @@ public record Item(
         String visibility,
         @JsonRawValue String data,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt) {
+        OffsetDateTime updatedAt,
+        /** The couple's space it belongs to (server side only; set from the owner's space when saved). */
+        @JsonIgnore UUID spaceId) {
+
+    /** A new item: its space comes from its owner when it's saved. */
+    public Item(UUID id, String kind, UUID ownerId, String visibility, String data, OffsetDateTime createdAt, OffsetDateTime updatedAt) {
+        this(id, kind, ownerId, visibility, data, createdAt, updatedAt, null);
+    }
 
     public static final String SHARED = "shared";
     public static final String PRIVATE = "private";
@@ -27,8 +34,8 @@ public record Item(
         return SHARED.equals(visibility);
     }
 
-    /** Shared items belong to both of us; private ones only to their owner. */
-    public boolean visibleTo(UUID member) {
-        return isShared() || ownerId.equals(member);
+    /** Shared items belong to both of us (in our space); private ones only to their owner. */
+    public boolean visibleTo(UUID member, UUID memberSpace) {
+        return ownerId.equals(member) || (isShared() && spaceId != null && spaceId.equals(memberSpace));
     }
 }

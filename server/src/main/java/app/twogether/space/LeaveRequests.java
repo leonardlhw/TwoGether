@@ -16,7 +16,10 @@ public class LeaveRequests {
 
     public record LeaveRequest(UUID by, OffsetDateTime at) {}
 
-    private static final String KEY = "leave_request";
+    /** One per space: "leave_request:<space id>". */
+    private static String key(UUID space) {
+        return "leave_request:" + space;
+    }
 
     private final JdbcClient jdbc;
 
@@ -24,9 +27,9 @@ public class LeaveRequests {
         this.jdbc = jdbc;
     }
 
-    public Optional<LeaveRequest> current() {
+    public Optional<LeaveRequest> current(UUID space) {
         return jdbc.sql("select setting_value from app_settings where setting_name = ?")
-                .param(KEY)
+                .param(key(space))
                 .query(String.class)
                 .optional()
                 .map(v -> {
@@ -35,12 +38,12 @@ public class LeaveRequests {
                 });
     }
 
-    public void create(UUID by) {
-        clear();
-        jdbc.sql("insert into app_settings (setting_name, setting_value) values (?, ?)").params(KEY, by + "|" + Times.now()).update();
+    public void create(UUID space, UUID by) {
+        clear(space);
+        jdbc.sql("insert into app_settings (setting_name, setting_value) values (?, ?)").params(key(space), by + "|" + Times.now()).update();
     }
 
-    public void clear() {
-        jdbc.sql("delete from app_settings where setting_name = ?").param(KEY).update();
+    public void clear(UUID space) {
+        jdbc.sql("delete from app_settings where setting_name = ?").param(key(space)).update();
     }
 }

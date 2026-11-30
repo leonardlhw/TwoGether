@@ -12,11 +12,13 @@ public record Member(
         LocalDate birthday,
         OffsetDateTime createdAt,
         String nickname,
-        String gender) {
+        String gender,
+        /** The couple's space this member belongs to. */
+        UUID spaceId) {
 
     /** `displayName` is the full name; `nickname` the optional short one shown in most places. */
     public Member(UUID id, String username, String passwordHash, String displayName, LocalDate birthday, OffsetDateTime createdAt) {
-        this(id, username, passwordHash, displayName, birthday, createdAt, null, null);
+        this(id, username, passwordHash, displayName, birthday, createdAt, null, null, null);
     }
 
     /** The name to show day to day: my display name if I set one, else my first name. */

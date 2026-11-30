@@ -9,11 +9,18 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/**
+ * Items, each stamped with its couple's space. Everything a member reads is limited to their
+ * own space (worked out from who's asking), so one couple never sees another's.
+ */
 @Repository
 public class ItemRepository {
 
     private static final String COLUMNS = "id, kind, owner_id, visibility, data, created_at, updated_at";
-    private static final String VISIBLE = "(visibility = 'shared' or owner_id = :me)";
+    private static final String SELECT = "select " + COLUMNS + ", space_id from items";
+    /** My space: the one I'm a member of. */
+    private static final String MY_SPACE = "space_id = (select m.space_id from members m where m.id = :me)";
+    private static final String VISIBLE = MY_SPACE + " and (visibility = 'shared' or owner_id = :me)";
 
     private final JdbcClient jdbc;
 
@@ -23,7 +30,7 @@ public class ItemRepository {
 
     /** All items of a kind that `me` may see, oldest first. */
     public List<Item> listVisible(String kind, UUID me) {
-        return jdbc.sql("select " + COLUMNS + " from items where kind = :kind and " + VISIBLE + " order by created_at, id")
+        return jdbc.sql(SELECT + " where kind = :kind and " + VISIBLE + " order by created_at, id")
                 .param("kind", kind)
                 .param("me", me)
                 .query(ItemRepository::map)
@@ -32,8 +39,7 @@ public class ItemRepository {
 
     /** The newest `limit` items of a kind that `me` may see, newest first. */
     public List<Item> latestVisible(String kind, UUID me, int limit) {
-        return jdbc.sql("select " + COLUMNS + " from items where kind = :kind and " + VISIBLE
-                        + " order by created_at desc, id desc limit :limit")
+        return jdbc.sql(SELECT + " where kind = :kind and " + VISIBLE + " order by created_at desc, id desc limit :limit")
                 .param("kind", kind)
                 .param("me", me)
                 .param("limit", limit)
@@ -41,38 +47,63 @@ public class ItemRepository {
                 .list();
     }
 
-    /** The newest `limit` shared items of a kind, newest first (never anyone's private items). */
-    public List<Item> latestShared(String kind, int limit) {
-        return jdbc.sql("select " + COLUMNS + " from items where kind = :kind and visibility = 'shared' order by created_at desc, id desc limit :limit")
+    /** The newest `limit` shared items of a kind in one space, newest first (never anyone's private items). */
+    public List<Item> latestShared(UUID space, String kind, int limit) {
+        return jdbc.sql(SELECT + " where space_id = :space and kind = :kind and visibility = 'shared' order by created_at desc, id desc limit :limit")
+                .param("space", space)
                 .param("kind", kind)
                 .param("limit", limit)
                 .query(ItemRepository::map)
                 .list();
     }
 
-    /** Every item of a kind, whoever owns it. Server use only (reminders); never send these to a phone as-is. */
-    public List<Item> allOfKind(String kind) {
-        return jdbc.sql("select " + COLUMNS + " from items where kind = :kind order by created_at, id")
+    /** Every item of a kind in one space, whoever owns it. Server use only; never send these to a phone as-is. */
+    public List<Item> allOfKind(UUID space, String kind) {
+        return jdbc.sql(SELECT + " where space_id = :space and kind = :kind order by created_at, id")
+                .param("space", space)
+                .param("kind", kind)
+                .query(ItemRepository::map)
+                .list();
+    }
+
+    /** Every item of a kind on the server, for jobs that look at each one by itself (monthly bills). */
+    public List<Item> allOfKindEverywhere(String kind) {
+        return jdbc.sql(SELECT + " where kind = :kind order by created_at, id")
                 .param("kind", kind)
                 .query(ItemRepository::map)
                 .list();
     }
 
     public List<Item> allVisible(UUID me) {
-        return jdbc.sql("select " + COLUMNS + " from items where " + VISIBLE + " order by created_at, id")
+        return jdbc.sql(SELECT + " where " + VISIBLE + " order by created_at, id")
                 .param("me", me)
                 .query(ItemRepository::map)
                 .list();
     }
 
-    public Optional<Item> findById(UUID id) {
-        return jdbc.sql("select " + COLUMNS + " from items where id = ?").param(id).query(ItemRepository::map).optional();
+    /** One item, if `me` may see it (in my space, and shared or mine). */
+    public Optional<Item> findVisible(UUID id, UUID me) {
+        return jdbc.sql(SELECT + " where id = :id and " + VISIBLE)
+                .param("id", id)
+                .param("me", me)
+                .query(ItemRepository::map)
+                .optional();
     }
 
+    /** One item by id in a given space (server use: e.g. the habit a slip belongs to). */
+    public Optional<Item> findInSpace(UUID id, UUID space) {
+        return jdbc.sql(SELECT + " where id = :id and space_id = :space")
+                .param("id", id)
+                .param("space", space)
+                .query(ItemRepository::map)
+                .optional();
+    }
+
+    /** Saved into its owner's space. */
     public void insert(Item item) {
-        jdbc.sql("insert into items (" + COLUMNS + ") values (?, ?, ?, ?, ?, ?, ?)")
+        jdbc.sql("insert into items (" + COLUMNS + ", space_id) values (?, ?, ?, ?, ?, ?, ?, (select m.space_id from members m where m.id = ?))")
                 .params(item.id(), item.kind(), item.ownerId(), item.visibility(), item.data(), item.createdAt(),
-                        item.updatedAt())
+                        item.updatedAt(), item.ownerId())
                 .update();
     }
 
@@ -94,6 +125,7 @@ public class ItemRepository {
                 rs.getString("visibility"),
                 rs.getString("data"),
                 rs.getObject("created_at", OffsetDateTime.class),
-                rs.getObject("updated_at", OffsetDateTime.class));
+                rs.getObject("updated_at", OffsetDateTime.class),
+                rs.getObject("space_id", UUID.class));
     }
 }

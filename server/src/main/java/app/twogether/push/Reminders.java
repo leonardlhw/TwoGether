@@ -60,20 +60,28 @@ public class Reminders {
 
     public void run(Instant now) {
         Map<UUID, JsonNode> prefs = new HashMap<>();
-        for (Item p : items.allOfKind("prefs")) {
+        for (Item p : items.allOfKindEverywhere("prefs")) {
             prefs.put(p.ownerId(), json.readTree(p.data()));
         }
-        List<Member> all = members.findAll();
-        for (Member m : all) {
-            water(m, prefs.get(m.id()), now);
+        // Couple by couple: each only ever hears about their own space.
+        Map<UUID, List<Member>> couples = new java.util.LinkedHashMap<>();
+        for (Member m : members.findAll()) {
+            couples.computeIfAbsent(m.spaceId(), k -> new java.util.ArrayList<>()).add(m);
         }
-        rewards(all, now);
-        todos(all, prefs, now);
-        for (Member m : all) {
-            monthRecap(m, prefs.get(m.id()), now);
-        }
-        for (Member m : all) {
-            closerCheckIn(m, all, prefs.get(m.id()), now);
+        for (Map.Entry<UUID, List<Member>> couple : couples.entrySet()) {
+            UUID space = couple.getKey();
+            List<Member> all = couple.getValue();
+            for (Member m : all) {
+                water(m, prefs.get(m.id()), now);
+            }
+            rewards(space, all, now);
+            todos(space, all, prefs, now);
+            for (Member m : all) {
+                monthRecap(m, prefs.get(m.id()), now);
+            }
+            for (Member m : all) {
+                closerCheckIn(m, all, prefs.get(m.id()), now);
+            }
         }
     }
 
@@ -102,7 +110,7 @@ public class Reminders {
         String slot = when[0];
         boolean opening = "open".equals(when[1]);
         String day = local.toLocalDate().toString();
-        boolean done = items.allOfKind("daily_check").stream()
+        boolean done = items.allOfKind(m.spaceId(), "daily_check").stream()
                 .filter(c -> c.ownerId().equals(m.id()))
                 .map(c -> json.readTree(c.data()))
                 .anyMatch(d -> day.equals(d.path("day").asString("")) && slot.equals(d.path("slot").asString("")));
@@ -150,8 +158,8 @@ public class Reminders {
      * To-dos with a date: remind whoever it's for (or both of us) at its time, or 9 am without
      * one, in their own time zone. Once per person per due time; skipped if more than 6 hours late.
      */
-    private void todos(List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
-        for (Item todo : items.allOfKind("todo")) {
+    private void todos(UUID space, List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
+        for (Item todo : items.allOfKind(space, "todo")) {
             JsonNode d = json.readTree(todo.data());
             String date = d.path("dueDate").asString("");
             if (date.isBlank() || d.path("done").asBoolean(false)) {
@@ -204,7 +212,7 @@ public class Reminders {
             return;
         }
         LocalDate today = local.toLocalDate();
-        List<Item> mine = items.allOfKind("water").stream().filter(w -> w.ownerId().equals(m.id())).toList();
+        List<Item> mine = items.allOfKind(m.spaceId(), "water").stream().filter(w -> w.ownerId().equals(m.id())).toList();
         boolean usesTracker = mine.stream().anyMatch(w -> w.createdAt().toInstant().isAfter(now.minus(Duration.ofDays(7))));
         if (!usesTracker) {
             return;
@@ -213,7 +221,7 @@ public class Reminders {
                 .filter(w -> w.createdAt().toInstant().atZone(zone).toLocalDate().equals(today))
                 .mapToInt(w -> json.readTree(w.data()).path("ml").asInt(0))
                 .sum();
-        int goal = items.allOfKind("body_goal").stream()
+        int goal = items.allOfKind(m.spaceId(), "body_goal").stream()
                 .filter(g -> g.ownerId().equals(m.id()))
                 .map(g -> json.readTree(g.data()).path("waterMl").asInt(2000))
                 .findFirst()
@@ -231,9 +239,9 @@ public class Reminders {
     }
 
     /** A habit jar whose clean streak reached its goal: tell both of us, once per streak. */
-    private void rewards(List<Member> all, Instant now) {
-        List<Item> slips = items.allOfKind("habit_slip");
-        for (Item habit : items.allOfKind("habit")) {
+    private void rewards(UUID space, List<Member> all, Instant now) {
+        List<Item> slips = items.allOfKind(space, "habit_slip");
+        for (Item habit : items.allOfKind(space, "habit")) {
             if (!habit.isShared()) {
                 continue;
             }

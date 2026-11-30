@@ -32,7 +32,7 @@ public final class Letters {
         data.putNull("body");
         data.put("sealed", true);
         return new Item(item.id(), item.kind(), item.ownerId(), item.visibility(), data.toString(), item.createdAt(),
-                item.updatedAt());
+                item.updatedAt(), item.spaceId());
     }
 
     public static boolean isSealedPublic(String openAt) {

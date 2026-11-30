@@ -698,3 +698,21 @@ describe('do now and fixing a poop', () => {
     expect(forgottenPoop([old], 'a', new Date('2026-11-30T02:00:00Z'))).toBeNull()
   })
 })
+
+import { doneForNow, untickRepeating } from '../features/plan/todoLogic'
+
+describe('a daily to-do ticked off today', () => {
+  it('stays ticked today, comes back tomorrow, and can be unticked', () => {
+    const todo = { text: 'Vitamins', done: false, assignee: 'both', dueDate: '2026-11-30', repeat: 'daily' as const }
+    const ticked = tickRepeating(todo, '2026-11-30', new Date('2026-11-30T09:00:00'))
+    expect(ticked.dueDate).toBe('2026-12-01')
+    expect(doneForNow(ticked, '2026-11-30')).toBe(true)
+    expect(doneForNow(ticked, '2026-12-01')).toBe(false) // tomorrow it's due again
+    const item = (d: typeof ticked, id: string) => ({ id, owner: 'a', data: d, createdAt: '2026-11-01', updatedAt: '2026-11-01', visibility: 'shared' as const, kind: 'todo' })
+    const other = { text: 'Groceries', done: false, assignee: 'both' }
+    expect(sortTodos([item(ticked, '1'), item(other, '2')], '2026-11-30').map((x) => x.id)).toEqual(['2', '1'])
+    const back = untickRepeating(ticked, '2026-11-30')
+    expect(back.dueDate).toBe('2026-11-30')
+    expect(doneForNow(back, '2026-11-30')).toBe(false)
+  })
+})
