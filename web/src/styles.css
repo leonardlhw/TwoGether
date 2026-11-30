@@ -5661,3 +5661,14 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
 .wish-body.has-image { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: start; }
 .wish-image img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; background: var(--surface-2); display: block; }
 .wish-text { min-width: 0; display: grid; gap: 4px; }
+
+/* Moment names: a small frosted pill so they read on any sky (sunrise, day, sunset, night) and theme. */
+.moments-bar .moment-name,
+.us-sky.night ~ .moments-bar .moment-name,
+.us-sky.dusk ~ .moments-bar .moment-name {
+  color: var(--text); font-weight: 600; text-shadow: none;
+  padding: 2px 8px; border-radius: 999px; max-width: 76px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
+}

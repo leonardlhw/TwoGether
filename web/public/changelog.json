@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-30",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Names under the moment circles are easy to read on any sky",
+        "zh": "动态圆圈下的名字在任何天空背景下都清楚"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-11-30",
     "new": [
       {
         "en": "Make-up: a next-day “are we okay?” and what we've learned",
