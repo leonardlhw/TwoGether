@@ -4,6 +4,21 @@
     "new": [],
     "fixed": [
       {
+        "en": "Chat: a message no longer shows twice and then disappears after sending",
+        "zh": "聊天：发送后消息不会再出现两次又消失"
+      },
+      {
+        "en": "Quick messages always arrive in the order you typed them",
+        "zh": "连续发的消息一定按顺序送达"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-11-30",
+    "new": [],
+    "fixed": [
+      {
         "en": "Reactions in chat show up straight away",
         "zh": "聊天回应会立刻显示"
       }

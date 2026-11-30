@@ -44,6 +44,16 @@ function set(next: Outgoing[]) {
   listeners.forEach((l) => l())
 }
 
+/** Message tags (cid) sent from this phone this session. */
+const sentHere = new Set<string>()
+export const isFromHere = (cid: string | undefined) => !!cid && sentHere.has(cid)
+
+/** The chat list has messages with these tags: their outbox copies are no longer needed. */
+export function settleCids(cids: string[]) {
+  const done = new Set(cids)
+  if (list.some((o) => done.has(o.key))) set(list.filter((o) => !done.has(o.key)))
+}
+
 /** Server id -> the key the bubble had while sending, so it keeps its place on screen (no re-mount). */
 const localKeys = new Map<string, string>()
 export const keyFor = (id: string) => localKeys.get(id) ?? id
@@ -64,8 +74,8 @@ async function attempt(o: Outgoing): Promise<boolean> {
     if (item?.id) {
       localKeys.set(item.id, o.key)
       set(list.map((x) => (x.key === o.key ? { ...x, state: 'sent', item } : x)))
-      // In case the chat never shows it (closed meanwhile): let it go after a while.
-      setTimeout(() => settleSent([item.id]), 15_000)
+      // Kept until the chat list has it (never dropped on a timer: that made messages vanish when a
+      // reload was slow). Closing the app clears these; the server has them anyway.
     } else {
       set(list.filter((x) => x.key !== o.key))
     }
@@ -81,10 +91,22 @@ async function attempt(o: Outgoing): Promise<boolean> {
 
 /** Send a chat message through the outbox. Resolves true once it's on the server. */
 export function sendChat(data: Record<string, unknown>): Promise<boolean> {
-  const o: Outgoing = { key: `out-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, data, at: new Date().toISOString(), state: 'sending' }
+  const key = `out-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  // `cid` travels with the message, so the chat can tell it's this one even before the server replies
+  // (the live update often arrives first): it's never shown twice, and keeps its place on screen.
+  sentHere.add(key)
+  const o: Outgoing = { key, data: { ...data, cid: key }, at: new Date().toISOString(), state: 'sending' }
   set([...list, o])
-  return attempt(o)
+  // One at a time, so quick messages arrive in the order they were typed (a stuck one holds the
+  // others back for at most 4 seconds).
+  const done = chain.then(() => attempt(o))
+  chain = Promise.race([done, new Promise((r) => setTimeout(r, 4000))]).then(
+    () => undefined,
+    () => undefined,
+  )
+  return done
 }
+let chain: Promise<unknown> = Promise.resolve()
 
 let flushing = false
 /** Try everything still waiting, oldest first (so they arrive in order). */

@@ -25,7 +25,7 @@ import type { MemoryData } from '../memories/MemoriesScreen'
 import type { ShoppingData } from '../shopping/ShoppingScreen'
 import type { TodoData } from '../plan/todoLogic'
 import type { Item, Space } from '../../lib/types'
-import { discardOne, keyFor, onOutboxSent, retryOne, sendChat, settleSent, useNetworkOnline, useOutbox, wasSentFromHere, type Outgoing } from '../../lib/outbox'
+import { discardOne, isFromHere, keyFor, onOutboxSent, retryOne, sendChat, settleCids, settleSent, useNetworkOnline, useOutbox, wasSentFromHere, type Outgoing } from '../../lib/outbox'
 import { bubbleColor, ChatThemeSheet, ChatWallpaper, DEFAULT_CHAT_THEME, type ChatThemeData } from './ChatTheme'
 import { markChat, statusOf, tickFor, type ChatStatusData, type Tick } from './chatStatus'
 import { DoodleSheet } from './DoodleSheet'
@@ -56,6 +56,8 @@ export interface ChatData {
   replyTo?: { id: string; owner: string; preview: string }
   /** What was said in a voice message, written out by the sender's phone (if turned on). */
   transcript?: string
+  /** A tag from the phone that sent it, to match it with its "sending…" copy. */
+  cid?: string
   /** A moment shared from Moments (shown as a little story card). */
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
   /** Changed after sending (within 15 minutes). */
@@ -223,15 +225,20 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   // (from the outbox) until the list from the server has them, so nothing blinks or jumps.
   const serverList = [...(props.messages ?? [])].reverse()
   const serverIds = new Set(serverList.map((m) => m.id))
-  const justSent = outbox.filter((o) => o.state === 'sent' && o.item && !serverIds.has(o.item.id)).map((o) => o.item as unknown as Item<ChatData>)
+  const serverCids = new Set(serverList.map((m) => m.data.cid).filter(Boolean) as string[])
+  const justSent = outbox
+    .filter((o) => o.state === 'sent' && o.item && !serverIds.has(o.item.id) && !serverCids.has(o.key))
+    .map((o) => o.item as unknown as Item<ChatData>)
   const merged = justSent.length ? [...serverList, ...justSent] : serverList
   const list = Object.keys(myReactions).length
     ? merged.map((m) => (myReactions[m.id] && !sameReactions(myReactions[m.id], m.data.reactions) ? { ...m, data: { ...m.data, reactions: myReactions[m.id] } } : m))
     : merged
-  const waiting = outbox.filter((o) => o.state !== 'sent')
+  // Already in the list from the server (it can arrive before the reply to our send): don't show it twice.
+  const waiting = outbox.filter((o) => o.state !== 'sent' && !serverCids.has(o.key))
   useEffect(() => {
     if (!props.messages) return
     settleSent(props.messages.map((m) => m.id))
+    settleCids(props.messages.map((m) => m.data.cid).filter(Boolean) as string[])
     // The server has caught up with reactions I tapped: stop overriding them.
     setMyReactions((all) => {
       const done = props.messages!.filter((m) => all[m.id] && sameReactions(all[m.id], m.data.reactions)).map((m) => m.id)
@@ -286,7 +293,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     // Only the message list scrolls, and the keyboard doesn't shrink it: leave room so the newest message clears it.
     document.documentElement.style.setProperty('--kb', `${keyboard}px`)
     // My own message that just went out was already on screen (and is being scrolled to smoothly): don't jump.
-    const ownJustArrived = !!newest && newest.id !== lastNewest.current && wasSentFromHere(newest.id)
+    const ownJustArrived = !!newest && newest.id !== lastNewest.current && (wasSentFromHere(newest.id) || isFromHere(newest.data.cid))
     lastNewest.current = newest?.id
     if (!ownJustArrived) scrollToEnd()
   }, [newest?.id, keyboard, panel])
@@ -580,12 +587,12 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           const mine = m.owner === space.me && !m.data.bot
           return (
             <ChatRow
-              key={keyFor(m.id)}
+              key={m.data.cid ?? keyFor(m.id)}
               m={m}
               showDay={showDay}
               mine={mine}
               flash={flash === m.id}
-              pop={m.id === newest?.id && !wasSentFromHere(m.id)}
+              pop={m.id === newest?.id && !wasSentFromHere(m.id) && !isFromHere(m.data.cid)}
               tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
               nameOf={nameOf}
               genderOf={genderOf}
