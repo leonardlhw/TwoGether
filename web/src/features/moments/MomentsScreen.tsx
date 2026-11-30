@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { formatDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
 import type { Item, Space } from '../../lib/types'
 import { MomentViewer } from './MomentViewer'
+import { MomentComposer } from './MomentComposer'
 import { BACKGROUNDS, DAY_MS, seenUpTo, type MomentData, type MomentSeenData } from './momentsLogic'
 
 /** Every moment we've shared, newest first, by day (moments leave the top of Us after 24 hours, but stay here). */
@@ -12,6 +13,14 @@ export function MomentsScreen({ space }: { space: Space }) {
   const moments = useItems<MomentData>('moment')
   const seen = useItems<MomentSeenData>('moment_seen')
   const [open, setOpen] = useState<Item<MomentData> | null>(null)
+  const [adding, setAdding] = useState(false)
+  const closeAdd = useCallback(() => setAdding(false), [])
+  const addButton = (
+    <button className="button primary big moment-new" onClick={() => setAdding(true)}>
+      📸 {t('New moment')}
+    </button>
+  )
+  const composer = adding && <MomentComposer onClose={closeAdd} onPosted={moments.reload} />
   const list = [...(moments.data ?? [])].reverse()
   const partner = space.members.find((m) => m.id !== space.me)
 
@@ -23,17 +32,23 @@ export function MomentsScreen({ space }: { space: Space }) {
 
   if (moments.data && list.length === 0) {
     return (
-      <section className="card empty-state">
-        <span className="empty-emoji" aria-hidden>
-          📸
-        </span>
-        <p className="muted">{t('No moments yet. Tap + on Us to share what is happening right now.')}</p>
-      </section>
+      <div className="stack">
+        {addButton}
+        <section className="card empty-state">
+          <span className="empty-emoji" aria-hidden>
+            📸
+          </span>
+          <p className="muted">{t('No moments yet. Tap + on Us to share what is happening right now.')}</p>
+        </section>
+        {composer}
+      </div>
     )
   }
 
   return (
     <div className="stack">
+      {addButton}
+      {composer}
       {[...days.entries()].map(([day, items]) => (
         <section key={day} className="card">
           <h2>{formatDate(day)}</h2>
