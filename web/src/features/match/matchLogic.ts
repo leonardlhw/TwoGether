@@ -40,7 +40,46 @@ export const MATCH_IDEAS: { title: string; emoji: string }[] = [
   { title: 'Make a photo book', emoji: '📔' },
   { title: 'Hiking', emoji: '🥾' },
   { title: 'Sleep in and breakfast in bed', emoji: '🥞' },
+  { title: 'Karaoke night', emoji: '🎤' },
+  { title: 'Picnic in the park', emoji: '🧺' },
+  { title: 'Cycling together', emoji: '🚲' },
+  { title: 'Pottery or painting class', emoji: '🎨' },
+  { title: 'Stargazing', emoji: '🌌' },
+  { title: 'Bake something together', emoji: '🧁' },
+  { title: 'Day trip to a nearby town', emoji: '🚗' },
+  { title: 'Visit a night market', emoji: '🌃' },
+  { title: 'Rooftop dinner', emoji: '🌆' },
+  { title: 'Theme park', emoji: '🎢' },
+  { title: 'Aquarium or zoo', emoji: '🐠' },
+  { title: 'Bookshop and coffee', emoji: '📚' },
+  { title: 'Learn a dance together', emoji: '💃' },
+  { title: 'Do a puzzle together', emoji: '🧩' },
+  { title: 'Rainy day film marathon', emoji: '🌧️' },
+  { title: 'Plan our dream trip', emoji: '🗺️' },
+  { title: 'Volunteer together', emoji: '🤝' },
+  { title: 'Photo walk', emoji: '📷' },
+  { title: 'Spa night at home', emoji: '🛁' },
+  { title: 'Try a new cuisine', emoji: '🥘' },
 ]
+
+/** Ideas that fit the time of year (months 1–12), added to the deck in those months. */
+export const SEASONAL_IDEAS: { title: string; emoji: string; months: number[] }[] = [
+  { title: 'See the Christmas lights', emoji: '🎄', months: [12] },
+  { title: 'Count down to the new year together', emoji: '🎆', months: [12, 1] },
+  { title: 'Chinese New Year open house', emoji: '🧧', months: [1, 2] },
+  { title: 'Valentine’s dinner', emoji: '🌹', months: [2] },
+  { title: 'Ramadan bazaar food hunt', emoji: '🌙', months: [2, 3, 4] },
+  { title: 'Mid-Autumn lanterns and mooncakes', emoji: '🏮', months: [9, 10] },
+  { title: 'Deepavali lights walk', emoji: '🪔', months: [10, 11] },
+  { title: 'Halloween costume night', emoji: '🎃', months: [10] },
+  { title: 'Durian season feast', emoji: '🌳', months: [6, 7, 8] },
+  { title: 'Beach day before the monsoon', emoji: '🏝️', months: [5, 6, 7, 8, 9] },
+]
+
+/** The ready-made ideas for this month: all the usual ones plus the seasonal ones. */
+export function ideasFor(month: number): { title: string; emoji: string }[] {
+  return [...MATCH_IDEAS, ...SEASONAL_IDEAS.filter((i) => i.months.includes(month))]
+}
 
 /** Things I haven't swiped on yet, freshest kinds mixed in. */
 export function deck(cards: Card[], swipes: Item<SwipeData>[], me: string): Card[] {

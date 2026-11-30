@@ -3,6 +3,50 @@
     "date": "2026-11-30",
     "new": [
       {
+        "en": "Make-up: a next-day “are we okay?” and what we've learned",
+        "zh": "和好：第二天问问「还好吗？」，还有我们学到的"
+      },
+      {
+        "en": "Letters can hold photos and a voice note, or be “open when…”",
+        "zh": "信里可以放照片和语音，还能写「当……时打开」"
+      },
+      {
+        "en": "Trips: map links, a photo album and save as a memory",
+        "zh": "旅行：地图链接、旅行相册，还能存为回忆"
+      },
+      {
+        "en": "Date match: 30 new ideas, seasonal ones, and look at passes again",
+        "zh": "约会配对：30 个新点子、应季点子，还能重看跳过的"
+      },
+      {
+        "en": "Bucket list: pick things for this month",
+        "zh": "愿望清单：可以选本月要做的"
+      },
+      {
+        "en": "Wishes show the shop's picture",
+        "zh": "心愿会显示商品图片"
+      },
+      {
+        "en": "Habits: slips per week chart",
+        "zh": "坏习惯：每周破戒图表"
+      },
+      {
+        "en": "New badges for moments, making up, trips and letters",
+        "zh": "新徽章：动态、和好、旅行和情书"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "The default girl avatar is easier to tell apart",
+        "zh": "默认女生头像更容易分辨"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-11-30",
+    "new": [
+      {
         "en": "Money: alerts at 80% of the budget and when it's over",
         "zh": "钱：预算用到 80% 和超支时会提醒"
       },

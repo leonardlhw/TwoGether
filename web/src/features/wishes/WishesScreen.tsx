@@ -18,6 +18,8 @@ export interface WishData {
   /** Cents, or null. */
   price: number | null
   note: string
+  /** The shop page's picture (https), found when the link was saved. */
+  image?: string
 }
 
 /** "I'll get this": private to the person buying, so the wisher never sees it. */
@@ -128,8 +130,15 @@ function TheirWishes({ space, name }: { space: Space; name: string }) {
 }
 
 function WishBody({ w, currency }: { w: WishData; currency: string }) {
+  const [broken, setBroken] = useState(false)
   return (
-    <div className="wish-body">
+    <div className={w.image && !broken ? 'wish-body has-image' : 'wish-body'}>
+      {w.image && !broken && (
+        <a className="wish-image" href={w.link || undefined} target="_blank" rel="noreferrer">
+          <img src={w.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        </a>
+      )}
+      <div className="wish-text">
       <div className="wish-title">
         <strong>{w.title}</strong>
         {w.price !== null && <span className="wish-price">{formatMoney(w.price, currency)}</span>}
@@ -140,6 +149,7 @@ function WishBody({ w, currency }: { w: WishData; currency: string }) {
           🔗 {linkLabel(w.link)}
         </a>
       )}
+      </div>
     </div>
   )
 }
@@ -189,7 +199,15 @@ function WishSheet(props: { item: Item<WishData> | null; currency: string; onClo
   async function save() {
     if (!title.trim()) return setError(t('What do you wish for?'))
     const cleanLink = link.trim() && !/^https?:\/\//i.test(link.trim()) ? `https://${link.trim()}` : link.trim()
-    const data: WishData = { title: title.trim(), link: cleanLink, price: price.trim() ? parseAmount(price) : null, note: note.trim() }
+    // The shop's picture: looked up again only when the link changed (best effort, a few seconds at most).
+    let image = cleanLink && cleanLink === d?.link ? d?.image : undefined
+    if (cleanLink && cleanLink !== d?.link) {
+      image = await Promise.race([
+        api.linkPreview(cleanLink).then((p) => p.image || undefined, () => undefined),
+        new Promise<undefined>((r) => setTimeout(() => r(undefined), 6000)),
+      ])
+    }
+    const data: WishData = { title: title.trim(), link: cleanLink, price: price.trim() ? parseAmount(price) : null, note: note.trim(), ...(image ? { image } : {}) }
     if (await run(() => (props.item ? api.updateItem(props.item.id, data) : api.addItem('wish', data)))) {
       props.onSaved()
       props.onClose()

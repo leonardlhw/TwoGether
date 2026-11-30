@@ -5645,3 +5645,19 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
 .trip-photos { display: grid; gap: 10px; }
 .trip-photos h2, .trip-photos p { margin: 0; }
 .trip-photos .trip-album { margin: 0; }
+.bucket-month .bucket-list li { display: flex; align-items: center; gap: 6px; }
+.bucket-month .money-row { flex: 1; min-width: 0; }
+
+/* Habit slips per week. */
+.slip-chart { margin: 10px 0 4px; }
+.slip-chart p { margin: 0 0 4px; }
+.slip-bars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; height: 56px; align-items: end; border-bottom: 1px solid var(--border); }
+.slip-week { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.slip-bar { width: 100%; max-width: 18px; border-radius: 4px 4px 0 0; background: var(--muted); opacity: 0.55; min-height: 0; }
+.slip-week.now .slip-bar { background: var(--accent); opacity: 1; }
+.slip-n { font-size: 0.7rem; color: var(--muted); line-height: 1; }
+
+/* Wish with the shop's picture. */
+.wish-body.has-image { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: start; }
+.wish-image img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; background: var(--surface-2); display: block; }
+.wish-text { min-width: 0; display: grid; gap: 4px; }

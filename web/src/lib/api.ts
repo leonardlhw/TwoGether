@@ -201,6 +201,8 @@ export const api = {
   /** A fresh invite code (the old one stops working). */
   newInviteCode: () => request<Space>('POST', '/api/space/invite'),
   runBills: () => request<void>('POST', '/api/bills/run'),
+  /** A shop page's picture and title (read by the server), for the wishlist. */
+  linkPreview: (url: string) => request<{ title: string; image: string }>('GET', `/api/link-preview?url=${encodeURIComponent(url)}`),
   exportData: () => request<unknown>('GET', '/api/export'),
 
   /** Uploads an image (already shrunk by the app) and returns its id. */

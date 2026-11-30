@@ -34,6 +34,10 @@ function useBadgeInput(space: Space): BadgeInput | null {
     todos: useItems<TodoData>('todo'),
     choreDones: useItems<ChoreDoneData>('chore_done'),
     sleeps: useItems<SleepData>('sleep'),
+    moments: useItems<{ photoId?: string | null }>('moment'),
+    makeups: useItems<{ status: string }>('makeup'),
+    trips: useItems<{ end: ISODate }>('trip'),
+    letters: useItems<{ to: string }>('letter'),
   }
   const goals = useItems<BodyGoalData>('body_goal')
   if (!Object.values(src).every((s) => s.data)) return null

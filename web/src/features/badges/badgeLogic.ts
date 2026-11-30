@@ -62,6 +62,10 @@ export interface BadgeInput {
   todos: Item<TodoData>[]
   choreDones: Item<ChoreDoneData>[]
   sleeps: Item<SleepData>[]
+  moments: Item<{ photoId?: string | null }>[]
+  makeups: Item<{ status: string }>[]
+  trips: Item<{ end: ISODate }>[]
+  letters: Item<{ to: string }>[]
 }
 
 const dayOf = (iso: string) => todayISO(new Date(iso))
@@ -116,6 +120,10 @@ export function badges(input: BadgeInput, today: ISODate = todayISO()): Badge[] 
     { id: 'todos', emoji: '✅', title: 'Team players', how: 'Finish {n} to-dos', tiers: [10, 50, 200], value: input.todos.filter((x) => x.data.done || x.data.lastDoneAt).length },
     { id: 'chores', emoji: '🧽', title: 'Clean team', how: 'Do {n} chores', tiers: [10, 50, 200], value: input.choreDones.length },
     { id: 'sleep', emoji: '😴', title: 'Well rested', how: 'Sleep 7+ hours {n} nights', tiers: [7, 30, 100], value: goodNights },
+    { id: 'moments', emoji: '🌅', title: 'Sharing moments', how: 'Share {n} moments', tiers: [10, 50, 200], value: input.moments.filter((m) => m.owner === input.me).length },
+    { id: 'makeup', emoji: '🕊️', title: 'Peacemakers', how: 'Make up {n} times', tiers: [1, 5, 10], value: input.makeups.filter((m) => m.data.status === 'resolved').length },
+    { id: 'trips', emoji: '✈️', title: 'Travel buddies', how: 'Go on {n} trips together', tiers: [1, 3, 10], value: input.trips.filter((x) => x.data.end && x.data.end < today).length },
+    { id: 'letters', emoji: '💌', title: 'Love letters', how: 'Write {n} letters', tiers: [1, 5, 20], value: input.letters.filter((l) => l.owner === input.me).length },
   ]
 }
 

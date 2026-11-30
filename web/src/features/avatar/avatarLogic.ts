@@ -28,7 +28,7 @@ export const LABELS: Record<string, string> = {
 
 export const DEFAULT_AVATARS: AvatarData[] = [
   { skin: SKINS[1], hair: 'short', hairColor: HAIR_COLORS[0], eyes: 'round', mouth: 'smile', extra: 'none', outfit: OUTFITS[4] },
-  { skin: SKINS[0], hair: 'long', hairColor: HAIR_COLORS[1], eyes: 'big', mouth: 'smile', extra: 'blush', outfit: OUTFITS[0] },
+  { skin: SKINS[0], hair: 'long', hairColor: HAIR_COLORS[1], eyes: 'big', mouth: 'smile', extra: 'bow', outfit: OUTFITS[0] },
 ]
 
 /** Someone's avatar, or a friendly default until they make one (a boy or girl to match their gender, if set). */

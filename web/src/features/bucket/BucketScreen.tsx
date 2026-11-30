@@ -23,6 +23,8 @@ export interface BucketData {
   memoryId: string | null
   /** Only on certain days (e.g. church: Sundays). Empty or missing = any day. */
   days?: Days | null
+  /** 'YYYY-MM' when we've picked it for that month. */
+  thisMonth?: string | null
 }
 
 export const BUCKET_CATEGORIES = ['Date', 'Adventure', 'Travel', 'Food', 'Cozy', 'Learn']
@@ -66,6 +68,12 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
   const todo = all.filter((b) => !b.data.done)
   const done = all.filter((b) => b.data.done).sort((a, b) => (b.data.doneOn ?? '').localeCompare(a.data.doneOn ?? ''))
   const have = new Set(all.map((b) => b.data.title.toLowerCase()))
+  const month = todayISO().slice(0, 7)
+  const picked = todo.filter((b) => b.data.thisMonth === month)
+
+  async function pickForMonth(b: Item<BucketData>, on: boolean) {
+    if (await run(() => api.updateItem<BucketData>(b.id, { ...b.data, thisMonth: on ? month : null }))) bucket.reload()
+  }
 
   async function add(data: Omit<BucketData, 'done' | 'doneOn' | 'memoryId'>) {
     if (!data.title.trim()) return
@@ -121,9 +129,16 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
                   <p className="draw-title">
                     {drawn.data.emoji} {drawn.data.title}
                   </p>
-                  <button className="button small" onClick={() => setOpen(drawn)}>
-                    ✅ {t('We did it')}
-                  </button>
+                  <div className="row center">
+                    {drawn.data.thisMonth !== month && (
+                      <button className="button small primary" onClick={() => pickForMonth(drawn, true).then(() => setDrawn(null))} disabled={busy}>
+                        📌 {t('Do it this month')}
+                      </button>
+                    )}
+                    <button className="button small" onClick={() => setOpen(drawn)}>
+                      ✅ {t('We did it')}
+                    </button>
+                  </div>
                 </>
               )
             )}
@@ -171,6 +186,29 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
         </details>
       </form>
 
+      {picked.length > 0 && (
+        <section className="card bucket-month">
+          <h2>📌 {t('This month')}</h2>
+          <ul className="list bucket-list">
+            {picked.map((b) => (
+              <li key={b.id}>
+                <button className="money-row" onClick={() => setOpen(b)}>
+                  <span className="bucket-emoji" aria-hidden>
+                    {b.data.emoji}
+                  </span>
+                  <div>
+                    <p>{b.data.title}</p>
+                  </div>
+                </button>
+                <button className="icon-button" onClick={() => pickForMonth(b, false)} aria-label={t('Not this month')} title={t('Not this month')}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="card">
         <h2>{t('To do')}</h2>
         {todo.length === 0 ? (
@@ -184,7 +222,10 @@ export function BucketScreen({ goTo }: { goTo: (tab: Tab) => void }) {
                     {b.data.emoji}
                   </span>
                   <div>
-                    <p>{b.data.title}</p>
+                    <p>
+                      {b.data.title}
+                      {b.data.thisMonth === month && <span className="tag">📌 {t('This month')}</span>}
+                    </p>
                     <p className="muted small">
                       {t(b.data.category)}
                       {daysLabel(b.data.days) && (

@@ -8,7 +8,7 @@ import type { Item, Space } from '../../lib/types'
 import { DATE_IDEAS, type BucketData } from '../bucket/BucketScreen'
 import type { PlaceData } from '../food/FoodScreen'
 import type { TodoData } from '../plan/todoLogic'
-import { deck, MATCH_IDEAS, matches, partnerLiked, type Card, type SwipeData } from './matchLogic'
+import { deck, ideasFor, matches, partnerLiked, type Card, type SwipeData } from './matchLogic'
 
 const FLY = 110 // px to drag before it counts as a swipe
 
@@ -25,7 +25,7 @@ export function MatchScreen({ space }: { space: Space }) {
 
   const cards: Card[] = [
     ...(bucket.data ?? []).filter((b) => !b.data.done).map((b) => ({ key: `bucket:${b.id}`, title: b.data.title, emoji: b.data.emoji, from: 'bucket' as const })),
-    ...[...DATE_IDEAS, ...MATCH_IDEAS].map((i) => ({ key: `idea:${i.title}`, title: i.title, emoji: i.emoji, from: 'idea' as const, translate: true })),
+    ...[...DATE_IDEAS, ...ideasFor(new Date().getMonth() + 1)].map((i) => ({ key: `idea:${i.title}`, title: i.title, emoji: i.emoji, from: 'idea' as const, translate: true })),
     ...(places.data ?? []).map((p) => ({ key: `place:${p.id}`, title: p.data.name, emoji: '🍜', from: 'place' as const })),
   ]
   const left = deck(cards, all, space.me).filter((c) => c.key !== gone?.key)
@@ -50,6 +50,19 @@ export function MatchScreen({ space }: { space: Space }) {
     setTimeout(() => setGone(null), 350)
   }
 
+  // My passes, so I can give them a second chance once the deck is empty.
+  const passed = all.filter((x) => x.owner === space.me && !x.data.like)
+  const [again, setAgain] = useState(false)
+  async function swipeAgain() {
+    setAgain(true)
+    try {
+      for (const x of passed) await api.removeItem(x.id)
+      swipes.reload()
+    } finally {
+      setAgain(false)
+    }
+  }
+
   async function plan(m: Item<SwipeData>) {
     await api.addItem<TodoData>('todo', { text: `${m.data.emoji} ${m.data.title}`, done: false, assignee: 'both', dueDate: null, dueTime: null })
     setPlanned((p) => [...p, m.id])
@@ -66,6 +79,11 @@ export function MatchScreen({ space }: { space: Space }) {
           <div className="card match-empty">
             <span aria-hidden>🎉</span>
             <p>{t('You’ve swiped everything! Add more to the bucket list or food places.')}</p>
+            {passed.length > 0 && (
+              <button className="button small" onClick={swipeAgain} disabled={again}>
+                🔁 {t('Look at the {n} I passed again', { n: passed.length })}
+              </button>
+            )}
           </div>
         ) : (
           left

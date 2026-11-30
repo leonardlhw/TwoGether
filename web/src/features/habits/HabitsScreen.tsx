@@ -10,7 +10,7 @@ import { timeAgo } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { Item, Space } from '../../lib/types'
-import { HABIT_IDEAS, jarState, type HabitData, type SlipData } from './habitLogic'
+import { HABIT_IDEAS, jarState, slipsByWeek, type HabitData, type SlipData } from './habitLogic'
 
 /** Help each other break bad habits: slips fill a jar, a full jar means the punishment, a clean streak earns a reward. */
 export function HabitsScreen({ space }: { space: Space }) {
@@ -102,6 +102,8 @@ function HabitCard(props: { habit: Item<HabitData>; slips: Item<SlipData>[]; who
         </div>
         <div className="progress"><span style={{ width: `${s.rewardProgress * 100}%` }} /></div>
       </div>
+
+      <SlipChart weeks={slipsByWeek(habit.id, props.slips)} />
 
       {error && <p className="error">{error}</p>}
       <div className="row">
@@ -230,5 +232,29 @@ function HabitSheet(props: { space: Space; item: Item<HabitData> | null; onClose
         )}
       </div>
     </Sheet>
+  )
+}
+
+/** Slips per week for the last 8 weeks: fewer bars = doing better. */
+function SlipChart({ weeks }: { weeks: { start: string; count: number }[] }) {
+  const total = weeks.reduce((n, w) => n + w.count, 0)
+  if (!total) return null
+  const max = Math.max(3, ...weeks.map((w) => w.count))
+  const last = weeks[weeks.length - 1].count
+  const before = weeks[weeks.length - 2]?.count ?? 0
+  return (
+    <div className="slip-chart">
+      <p className="muted small">
+        {t('Slips per week')} · {last < before ? `📉 ${t('better than last week')}` : last > before ? `📈 ${t('more than last week')}` : t('same as last week')}
+      </p>
+      <div className="slip-bars" role="img" aria-label={t('Slips per week, last 8 weeks: {list}', { list: weeks.map((w) => w.count).join(', ') })}>
+        {weeks.map((w, i) => (
+          <div key={w.start} className={i === weeks.length - 1 ? 'slip-week now' : 'slip-week'} title={`${w.start}: ${w.count}`}>
+            <span className="slip-n">{w.count || ''}</span>
+            <span className="slip-bar" style={{ height: `${(w.count / max) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }

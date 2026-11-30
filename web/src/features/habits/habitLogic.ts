@@ -63,3 +63,26 @@ export const HABIT_IDEAS: { emoji: string; title: string; punishment: string; re
   { emoji: '😤', title: 'Being grumpy', punishment: 'Write a love note', reward: 'A surprise date' },
   { emoji: '🏃', title: 'Skipping exercise', punishment: '50 squats', reward: 'New workout gear' },
 ]
+
+/** Slips in each of the last `weeks` weeks (Monday to Sunday, oldest first), for one habit. */
+export function slipsByWeek(habitId: string, slips: Item<SlipData>[], weeks = 8, now = new Date()): { start: string; count: number }[] {
+  const monday = new Date(now)
+  monday.setHours(0, 0, 0, 0)
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+  const out = Array.from({ length: weeks }, (_, i) => {
+    const start = new Date(monday)
+    start.setDate(start.getDate() - (weeks - 1 - i) * 7)
+    return { from: start.getTime(), start: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`, count: 0 }
+  })
+  for (const s of slips) {
+    if (s.data.habitId !== habitId) continue
+    const at = new Date(s.createdAt).getTime()
+    for (let i = out.length - 1; i >= 0; i--) {
+      if (at >= out[i].from) {
+        if (i < out.length - 1 || at < out[i].from + 7 * DAY_MS) out[i].count++
+        break
+      }
+    }
+  }
+  return out.map(({ start, count }) => ({ start, count }))
+}
