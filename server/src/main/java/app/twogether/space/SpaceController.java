@@ -49,8 +49,11 @@ public class SpaceController {
     private final JsonMapper json;
     private final PushService push;
     private final MemberRepository members;
+    private final app.twogether.auth.TokenService tokens;
 
-    public SpaceController(SpaceService space, ItemRepository items, LiveHub hub, JsonMapper json, PushService push, MemberRepository members) {
+    public SpaceController(SpaceService space, ItemRepository items, LiveHub hub, JsonMapper json, PushService push, MemberRepository members,
+            app.twogether.auth.TokenService tokens) {
+        this.tokens = tokens;
         this.space = space;
         this.items = items;
         this.hub = hub;
@@ -91,7 +94,16 @@ public class SpaceController {
             throw ApiException.forbidden("Your partner needs to approve before you can leave.");
         }
         space.leave(me);
+        tokens.forget(me);
         hub.disconnect(me);
+    }
+
+    /** A fresh invite code while I wait for my partner (the old one stops working). */
+    @PostMapping("/space/invite")
+    public SpaceView newInviteCode(@AuthenticationPrincipal UUID me) {
+        space.newInviteCode(me);
+        hub.changed(space.spaceOf(me), "space");
+        return space.view(me);
     }
 
     /** I'd like to leave: my partner gets asked. */
@@ -112,6 +124,7 @@ public class SpaceController {
     public void approveLeave(@AuthenticationPrincipal UUID me) {
         UUID spaceId = space.spaceOf(me);
         UUID gone = space.approveLeave(me);
+        tokens.forget(gone);
         hub.disconnect(gone);
         hub.changed(spaceId, "space");
     }

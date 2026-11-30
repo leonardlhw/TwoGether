@@ -16,4 +16,16 @@ server:
   # Trust X-Forwarded-* headers from the hosting platform's proxy (https, client IP).
   forward-headers-strategy: framework
   error:
-    include-message: always
+    # Never send internal error text (database errors and the like) to the phone; our own messages still go through.
+    include-message: never
+  # Shrinks the app's files and the API's JSON before sending them (about 4x smaller).
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json,application/manifest+json,image/svg+xml
+
+twogether:
+  # Abuse limits (the free database is small). Change them on Render under Environment if needed.
+  new-spaces-per-day: ${NEW_SPACES_PER_DAY:20}
+  new-spaces-per-address: 3
+  photo-storage-mb-per-space: ${PHOTO_STORAGE_MB_PER_SPACE:150}

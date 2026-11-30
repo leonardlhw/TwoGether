@@ -40,7 +40,40 @@ public class LiveHub extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(LiveHub.class);
     private static final Pattern TOPIC = Pattern.compile("[a-z_]{1,32}");
 
-    private record Client(WebSocketSession session, UUID memberId, UUID spaceId) {
+    /** A phone must sign in this soon after connecting, or it is disconnected. */
+    private static final long SIGN_IN_WITHIN_MS = 10_000;
+    /** Open apps per person (phone, iPad, laptop...); the oldest goes when there are more. */
+    private static final int MAX_CONNECTIONS_PER_MEMBER = 5;
+    /** Messages per connection per second; extra ones are dropped. Drawing sends the most. */
+    private static final int MAX_MESSAGES_PER_SECOND = 60;
+
+    /** How many messages a connection sent in the current second. */
+    private static final class Rate {
+        long second;
+        int count;
+        long lastTyping;
+
+        synchronized boolean allow() {
+            long now = System.currentTimeMillis() / 1000;
+            if (now != second) {
+                second = now;
+                count = 0;
+            }
+            return ++count <= MAX_MESSAGES_PER_SECOND;
+        }
+
+        /** "Typing…" at most once a second is plenty. */
+        synchronized boolean allowTyping() {
+            long now = System.currentTimeMillis();
+            if (now - lastTyping < 1000) {
+                return false;
+            }
+            lastTyping = now;
+            return true;
+        }
+    }
+
+    private record Client(WebSocketSession session, UUID memberId, UUID spaceId, long connectedAt, Rate rate) {
 
         /** Signed in, and in this space. */
         boolean in(UUID space) {
@@ -62,13 +95,17 @@ public class LiveHub extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         // The decorator makes sends thread-safe: two changes can be announced at the same moment.
-        clients.put(session.getId(), new Client(new ConcurrentWebSocketSessionDecorator(session, 5_000, 64 * 1024), null, null));
+        clients.put(session.getId(), new Client(new ConcurrentWebSocketSessionDecorator(session, 5_000, 64 * 1024), null, null,
+                System.currentTimeMillis(), new Rate()));
     }
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
         Client client = clients.get(session.getId());
         if (client == null) {
+            return;
+        }
+        if (!client.rate().allow()) {
             return;
         }
         String text = message.getPayload();
@@ -79,17 +116,49 @@ public class LiveHub extends TextWebSocketHandler {
                 session.close(CloseStatus.POLICY_VIOLATION.withReason("Please sign in again"));
                 return;
             }
-            Client signedIn = new Client(client.session(), member.get(), space);
+            Client signedIn = new Client(client.session(), member.get(), space, client.connectedAt(), client.rate());
             clients.put(session.getId(), signedIn);
+            closeExtraConnections(member.get());
             send(signedIn, "{\"type\":\"ready\"}");
             broadcastPresence(space);
         } else if ("PING".equals(text)) {
             send(client, "PONG");
         } else if (text.startsWith("RELAY ")) {
             relay(client, text.substring(6));
-        } else if ("TYPING".equals(text)) {
+        } else if ("TYPING".equals(text) && client.rate().allowTyping()) {
             String event = "{\"type\":\"typing\",\"from\":\"" + client.memberId() + "\"}";
             toPartner(client, event);
+        }
+    }
+
+    /** Keeps the newest few connections of a member, closing older ones. */
+    private void closeExtraConnections(UUID memberId) {
+        var mine = clients.values().stream()
+                .filter(c -> memberId.equals(c.memberId()))
+                .sorted(java.util.Comparator.comparingLong(Client::connectedAt).reversed())
+                .toList();
+        for (Client old : mine.subList(Math.min(MAX_CONNECTIONS_PER_MEMBER, mine.size()), mine.size())) {
+            close(old, CloseStatus.POLICY_VIOLATION.withReason("Too many open apps"));
+        }
+    }
+
+    /** Disconnects phones that connected but never signed in. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 5_000)
+    public void dropSilent() {
+        long cutoff = System.currentTimeMillis() - SIGN_IN_WITHIN_MS;
+        for (Client c : clients.values()) {
+            if (c.memberId() == null && c.connectedAt() < cutoff) {
+                close(c, CloseStatus.POLICY_VIOLATION.withReason("Please sign in"));
+                clients.remove(c.session().getId());
+            }
+        }
+    }
+
+    private void close(Client client, CloseStatus status) {
+        try {
+            client.session().close(status);
+        } catch (IOException | IllegalStateException e) {
+            log.debug("Could not close a live connection", e);
         }
     }
 

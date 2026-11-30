@@ -32,6 +32,11 @@ public class ErrorHandler {
         return error(HttpStatus.BAD_REQUEST, "The request is missing details or is not valid JSON");
     }
 
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    ResponseEntity<Map<String, String>> wrongType(Exception e) {
+        return error(HttpStatus.BAD_REQUEST, "Some details are not valid");
+    }
+
     private static ResponseEntity<Map<String, String>> error(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(Map.of("error", message));
     }

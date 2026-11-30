@@ -38,10 +38,10 @@ class LettersAndChatTest {
 
     @Test
     void lettersStaySealedUntilTheirDateAndChatNotifiesThePartner() throws Exception {
-        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex\",\"password\":\"password123\",\"displayName\":\"Alex\"}").get("token").asString();
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}").get("token").asString();
         String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
         String sam = call("POST", "/api/auth/join", null,
-                "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"password123\",\"displayName\":\"Sam\"}").get("token").asString();
+                "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}").get("token").asString();
         String samId = call("GET", "/api/space", sam, null).get("me").asString();
 
         // Sam's phone listens for notifications.
@@ -92,23 +92,6 @@ class LettersAndChatTest {
             assertThat(chatPush.get("title").asString()).isEqualTo("Alex");
             assertThat(chatPush.get("body").asString()).isEqualTo("Dinner at 7?");
             assertThat(call("GET", "/api/items?kind=chat&latest=50", sam, null).get(0).get("data").get("text").asString()).isEqualTo("Dinner at 7?");
-
-            // @ai with no API key on this test server: the bot answers once, explaining how to switch it on.
-            call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"text\":\"@ai where should we eat tonight?\"}}");
-            inbox.poll(10, TimeUnit.SECONDS); // Sam's notification for Alex's message
-            JsonNode botReply = null;
-            for (int i = 0; i < 50 && botReply == null; i++) {
-                Thread.sleep(100);
-                for (JsonNode m : call("GET", "/api/items?kind=chat&latest=5", sam, null)) {
-                    if (m.get("data").path("bot").asBoolean(false)) {
-                        botReply = m;
-                    }
-                }
-            }
-            assertThat(botReply).isNotNull();
-            assertThat(botReply.get("data").get("text").asString()).contains("ANTHROPIC_API_KEY");
-            assertThat(json.readTree(PushTestSupport.decrypt(inbox.poll(10, TimeUnit.SECONDS), phone, auth)).get("title").asString())
-                    .isEqualTo("🤖 TwoGether AI");
 
             // Voice messages upload like photos.
             var voice = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/photos"))

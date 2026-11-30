@@ -21,9 +21,10 @@ public class TokenRepository {
                 .update();
     }
 
-    public Optional<UUID> findMember(String tokenHash) {
-        return jdbc.sql("select member_id from auth_tokens where token_hash = ?")
-                .param(tokenHash)
+    /** The member, if the token exists and was used since `notBefore` (older ones have expired). */
+    public Optional<UUID> findMember(String tokenHash, OffsetDateTime notBefore) {
+        return jdbc.sql("select member_id from auth_tokens where token_hash = ? and last_used_at > ?")
+                .params(tokenHash, notBefore)
                 .query((rs, row) -> rs.getObject("member_id", UUID.class))
                 .optional();
     }
@@ -33,6 +34,18 @@ public class TokenRepository {
         jdbc.sql("update auth_tokens set last_used_at = ? where token_hash = ? and last_used_at < ?")
                 .params(now, tokenHash, now.minusHours(1))
                 .update();
+    }
+
+    /** Every sign-in of this member, except (if given) the one still in use. */
+    public void deleteAllOf(UUID memberId, String keepHash) {
+        jdbc.sql("delete from auth_tokens where member_id = ? and token_hash <> ?")
+                .params(memberId, keepHash == null ? "" : keepHash)
+                .update();
+    }
+
+    /** Sign-ins nobody has used since `before`. */
+    public int deleteUnusedSince(OffsetDateTime before) {
+        return jdbc.sql("delete from auth_tokens where last_used_at < ?").param(before).update();
     }
 
     public void delete(String tokenHash) {

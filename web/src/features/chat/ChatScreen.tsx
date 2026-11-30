@@ -41,7 +41,7 @@ export interface ChatData {
   seconds?: number
   /** A drawing (photoId holds the picture). */
   doodle?: boolean
-  /** Written by the @ai helper. */
+  /** Written by the old @ai helper (removed); its past messages still show as the AI's. */
   bot?: boolean
   pinned?: boolean
   /** Sent with the 🔔 on a to-do or the water reminder: shows as a reminder banner. */
@@ -410,7 +410,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         ) : !networkOnline ? (
           <span className="chat-hint offline-hint small">📴 {t('No connection. Messages will send when you’re back online.')}</span>
         ) : (
-          <span className="chat-hint muted small">{t('Tip: write @ai to ask the AI helper')}</span>
+          <span className="chat-hint" />
         )}
         <button className="icon-button" onClick={() => setThemeOpen(true)} aria-label={t('Chat theme')}>
           🎨

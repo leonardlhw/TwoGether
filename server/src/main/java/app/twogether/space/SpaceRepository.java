@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class SpaceRepository {
 
-    private static final String COLUMNS = "id, name, start_date, invite_code, created_at";
+    private static final String COLUMNS = "id, name, start_date, invite_code, created_at, invite_created_at";
 
     private final JdbcClient jdbc;
 
@@ -39,8 +39,8 @@ public class SpaceRepository {
     }
 
     public void insert(OurSpace s) {
-        jdbc.sql("insert into spaces (" + COLUMNS + ") values (?, ?, ?, ?, ?)")
-                .params(s.id(), s.name(), s.startDate(), s.inviteCode(), s.createdAt())
+        jdbc.sql("insert into spaces (" + COLUMNS + ") values (?, ?, ?, ?, ?, ?)")
+                .params(s.id(), s.name(), s.startDate(), s.inviteCode(), s.createdAt(), s.createdAt())
                 .update();
     }
 
@@ -49,7 +49,9 @@ public class SpaceRepository {
     }
 
     public void setInviteCode(UUID id, String inviteCode) {
-        jdbc.sql("update spaces set invite_code = ? where id = ?").params(inviteCode, id).update();
+        jdbc.sql("update spaces set invite_code = ?, invite_created_at = ? where id = ?")
+                .params(inviteCode, inviteCode == null ? null : app.twogether.common.Times.now(), id)
+                .update();
     }
 
     public void delete(UUID id) {
@@ -62,6 +64,7 @@ public class SpaceRepository {
                 rs.getString("name"),
                 rs.getObject("start_date", LocalDate.class),
                 rs.getString("invite_code"),
-                rs.getObject("created_at", OffsetDateTime.class));
+                rs.getObject("created_at", OffsetDateTime.class),
+                rs.getObject("invite_created_at", OffsetDateTime.class));
     }
 }

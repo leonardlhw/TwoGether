@@ -520,12 +520,8 @@ public class Notifier {
         } catch (RuntimeException e) {
             since = java.time.Instant.EPOCH;
         }
-        java.time.Instant from = since;
-        return (int) items.allOfKind(space, "chat").stream()
-                .filter(Item::isShared)
-                .filter(c -> !c.ownerId().equals(member) || json.readTree(c.data()).path("bot").asBoolean(false))
-                .filter(c -> c.createdAt().toInstant().isAfter(from))
-                .count();
+        // Counted by the database: no need to load the whole chat history for one number.
+        return items.countUnreadChats(space, member, since.atOffset(java.time.ZoneOffset.UTC));
     }
 
     /** The short name of someone in this space (never anyone else's). */

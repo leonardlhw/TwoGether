@@ -49,11 +49,11 @@ class RemindersAndReactionsTest {
 
     @Test
     void reactionsCheckInsFullJarsAndTimedReminders() throws Exception {
-        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex\",\"password\":\"password123\",\"displayName\":\"Alex\"}").get("token").asString();
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}").get("token").asString();
         String alexId = call("GET", "/api/space", alex, null).get("me").asString();
         String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
         String sam = call("POST", "/api/auth/join", null,
-                "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"password123\",\"displayName\":\"Sam\"}").get("token").asString();
+                "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}").get("token").asString();
 
         BlockingQueue<byte[]> inbox = new LinkedBlockingQueue<>();
         HttpServer pushService = HttpServer.create(new InetSocketAddress("localhost", 0), 0);

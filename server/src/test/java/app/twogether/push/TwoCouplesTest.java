@@ -54,15 +54,15 @@ class TwoCouplesTest {
     @Test
     void eachCoupleOnlySeesTheirOwnSpace() throws Exception {
         // Two couples sign up, each with their own invite code.
-        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex\",\"password\":\"password123\",\"displayName\":\"Alex\"}").body().get("token").asString();
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}").body().get("token").asString();
         String alexCode = call("GET", "/api/space", alex, null).body().get("inviteCode").asString();
-        String eve = call("POST", "/api/auth/setup", null, "{\"username\":\"eve\",\"password\":\"password123\",\"displayName\":\"Eve\"}").body().get("token").asString();
+        String eve = call("POST", "/api/auth/setup", null, "{\"username\":\"eve\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Eve\"}").body().get("token").asString();
         String eveCode = call("GET", "/api/space", eve, null).body().get("inviteCode").asString();
         assertThat(eveCode).isNotEqualTo(alexCode);
         String sam = join(alexCode, "sam", "Sam");
         String finn = join(eveCode, "finn", "Finn");
         // A third person can't squeeze into either space.
-        assertThat(call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + alexCode + "\",\"username\":\"mallory\",\"password\":\"password123\",\"displayName\":\"M\"}").status()).isEqualTo(400);
+        assertThat(call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + alexCode + "\",\"username\":\"mallory\",\"password\":\"blue-teapot-sings\",\"displayName\":\"M\"}").status()).isEqualTo(400);
 
         // Each space lists only its own two members.
         assertThat(names(call("GET", "/api/space", alex, null).body())).containsExactlyInAnyOrder("Alex", "Sam");
@@ -150,7 +150,7 @@ class TwoCouplesTest {
     }
 
     private String join(String code, String username, String name) throws Exception {
-        Res r = call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + code + "\",\"username\":\"" + username + "\",\"password\":\"password123\",\"displayName\":\"" + name + "\"}");
+        Res r = call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + code + "\",\"username\":\"" + username + "\",\"password\":\"blue-teapot-sings\",\"displayName\":\"" + name + "\"}");
         assertThat(r.status()).isEqualTo(201);
         return r.body().get("token").asString();
     }

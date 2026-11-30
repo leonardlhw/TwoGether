@@ -27,8 +27,8 @@ public class SpaceService {
     public record MemberView(UUID id, String displayName, String fullName, String nickname, LocalDate birthday, String gender) {}
 
     /** `leaveRequest`: someone asked to leave and is waiting for the other to approve, or null. */
-    public record SpaceView(String name, LocalDate startDate, String inviteCode, List<MemberView> members, UUID me,
-            LeaveRequests.LeaveRequest leaveRequest, String myUsername) {}
+    public record SpaceView(String name, LocalDate startDate, String inviteCode, OffsetDateTime inviteExpiresAt,
+            List<MemberView> members, UUID me, LeaveRequests.LeaveRequest leaveRequest, String myUsername) {}
 
     private static final String USERNAME_RULE = "[a-z0-9._-]{3,40}";
 
@@ -76,7 +76,7 @@ public class SpaceService {
 
     /** A new space with a fresh invite code (8 random characters: a clash with another space is practically impossible). */
     private void insertSpace(UUID id, String name, LocalDate startDate, OffsetDateTime now) {
-        spaces.insert(new OurSpace(id, name, startDate, InviteCodes.generate(), now));
+        spaces.insert(new OurSpace(id, name, startDate, InviteCodes.generate(), now, now));
     }
 
     @Transactional
@@ -85,6 +85,9 @@ public class SpaceService {
         OurSpace space = code.isEmpty() ? null : spaces.findByInviteCodeForUpdate(code).orElse(null);
         if (space == null || !InviteCodes.matches(space.inviteCode(), code)) {
             throw ApiException.badRequest("That invite code is not right. Check it with your partner.");
+        }
+        if (space.inviteExpiresAt().isBefore(Times.now())) {
+            throw ApiException.badRequest("That invite code has expired. Ask your partner to make a new one in the app.");
         }
         if (members.countInSpace(space.id()) >= 2) {
             throw ApiException.conflict("That space already has two members.");
@@ -116,7 +119,7 @@ public class SpaceService {
                 .map(m -> new MemberView(m.id(), m.shortName(), m.displayName(), m.nickname(), m.birthday(), m.gender()))
                 .toList();
         String myUsername = people.stream().filter(m -> m.id().equals(me)).map(Member::username).findFirst().orElse(null);
-        return new SpaceView(space.name(), space.startDate(), space.inviteCode(), views, me, leaveRequests.current(spaceId).orElse(null), myUsername);
+        return new SpaceView(space.name(), space.startDate(), space.inviteCode(), space.inviteExpiresAt(), views, me, leaveRequests.current(spaceId).orElse(null), myUsername);
     }
 
     /** My space's id; signed-in members always have one. */
@@ -204,6 +207,27 @@ public class SpaceService {
         return by;
     }
 
+    /** A fresh invite code (the old one stops working), while I'm still waiting for my partner. */
+    @Transactional
+    public void newInviteCode(UUID me) {
+        UUID spaceId = spaceOf(me);
+        if (members.countInSpace(spaceId) >= 2) {
+            throw ApiException.conflict("Your partner is already here.");
+        }
+        spaces.setInviteCode(spaceId, InviteCodes.generate());
+    }
+
+    /** Checks my current password, then sets a new one. */
+    @Transactional
+    public void changePassword(UUID me, String current, String next) {
+        Member member = members.findById(me).orElseThrow(() -> ApiException.unauthorized("Please sign in again."));
+        if (!passwords.matches(current == null ? "" : current, member.passwordHash())) {
+            throw ApiException.badRequest("Your current password is not right.");
+        }
+        Passwords.check(next, member.username());
+        members.updatePassword(me, passwords.encode(next));
+    }
+
     public boolean alone(UUID me) {
         return members.countInSpace(spaceOf(me)) < 2;
     }
@@ -213,9 +237,7 @@ public class SpaceService {
         if (!name.matches(USERNAME_RULE)) {
             throw ApiException.badRequest("Usernames are 3 to 40 letters, numbers, dots, dashes or underscores.");
         }
-        if (password == null || password.length() < 8) {
-            throw ApiException.badRequest("Passwords need at least 8 characters.");
-        }
+        Passwords.check(password, name);
         return new Member(UUID.randomUUID(), name, passwords.encode(password), displayName.trim(), null, now);
     }
 

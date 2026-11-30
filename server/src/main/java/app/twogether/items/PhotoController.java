@@ -35,10 +35,18 @@ public class PhotoController {
             // voice messages (iPhone records audio/mp4, Android and desktop Chrome audio/webm)
             "audio/mp4", "audio/aac", "audio/mpeg", "audio/webm", "audio/ogg", "audio/x-m4a");
 
-    private final JdbcClient jdbc;
+    /** Uploads per person per day: plenty for photos and voice notes, but stops a script filling the database. */
+    private static final int UPLOADS_PER_DAY = 300;
 
-    public PhotoController(JdbcClient jdbc) {
+    private final JdbcClient jdbc;
+    private final app.twogether.auth.AttemptLimiter limiter;
+    private final long maxBytesPerSpace;
+
+    public PhotoController(JdbcClient jdbc, app.twogether.auth.AttemptLimiter limiter,
+            @org.springframework.beans.factory.annotation.Value("${twogether.photo-storage-mb-per-space:150}") long maxMbPerSpace) {
         this.jdbc = jdbc;
+        this.limiter = limiter;
+        this.maxBytesPerSpace = maxMbPerSpace * 1024 * 1024;
     }
 
     @PostMapping(consumes = {"image/jpeg", "image/png", "image/webp", "audio/mp4", "audio/aac", "audio/mpeg", "audio/webm",
@@ -53,9 +61,19 @@ public class PhotoController {
         if (bytes.length == 0 || bytes.length > MAX_BYTES) {
             throw ApiException.badRequest("Files must be smaller than 3 MB.");
         }
+        long used = jdbc.sql("select coalesce(sum(size_bytes), 0) from photos where " + IN_MY_SPACE)
+                .param("me", me)
+                .query(Long.class)
+                .single();
+        if (used + bytes.length > maxBytesPerSpace) {
+            throw ApiException.conflict("Your photo storage is full (" + maxBytesPerSpace / 1024 / 1024
+                    + " MB). Delete some old photos or voice messages to make room.");
+        }
+        limiter.take("upload:" + me, UPLOADS_PER_DAY, java.time.Duration.ofDays(1),
+                "That's a lot of uploads for one day. Try again tomorrow.");
         UUID id = UUID.randomUUID();
-        jdbc.sql("insert into photos (id, owner_id, content_type, bytes, created_at) values (?, ?, ?, ?, ?)")
-                .params(id, me, contentType, bytes, Times.now())
+        jdbc.sql("insert into photos (id, owner_id, content_type, bytes, size_bytes, created_at) values (?, ?, ?, ?, ?, ?)")
+                .params(id, me, contentType, bytes, bytes.length, Times.now())
                 .update();
         return Map.of("id", id);
     }

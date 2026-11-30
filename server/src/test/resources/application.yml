@@ -2,3 +2,7 @@ spring:
   datasource:
     # Tests use a throwaway in-memory database.
     url: jdbc:h2:mem:twogether-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+# Tests sign up many couples from one address; real limits are tested on their own.
+twogether:
+  new-spaces-per-day: 1000
+  new-spaces-per-address: 1000

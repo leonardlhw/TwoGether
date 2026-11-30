@@ -89,6 +89,10 @@ public class MemberRepository {
                 .update();
     }
 
+    public void updatePassword(UUID id, String passwordHash) {
+        jdbc.sql("update members set password_hash = ? where id = ?").params(passwordHash, id).update();
+    }
+
     /** Sets (or, with null, clears) my gender. */
     public void updateGender(UUID id, String gender) {
         jdbc.sql("update members set gender = ? where id = ?").params(gender, id).update();

@@ -5477,3 +5477,14 @@ body { background: transparent; }
 /* Sign in · Join · New space: three in one row */
 .segmented:has(> button:nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
 .segmented:has(> button:nth-child(3)) button { padding: 0 4px; font-size: 0.9rem; }
+
+/* What's new (update screen and Settings) */
+.change-notes { display: grid; gap: 10px; text-align: left; width: 100%; }
+.change-notes ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 3px; }
+.change-notes li { font-size: 0.92rem; line-height: 1.35; }
+.change-head { margin: 0; font-weight: 700; font-size: 0.92rem; }
+.update-card .change-notes { max-height: 45vh; overflow-y: auto; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.whats-new { display: grid; gap: 14px; }
+.whats-new-entry { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.whats-new-entry:last-child { border-bottom: 0; }
+.whats-new-entry > p { margin: 0; }

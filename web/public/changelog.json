@@ -1,0 +1,45 @@
+[
+  {
+    "date": "2026-11-30",
+    "new": [
+      { "en": "The update screen now tells you what's new and what's fixed", "zh": "更新时会告诉你有什么新功能和修复" },
+      { "en": "What's new list in Settings", "zh": "设置里可以查看更新记录" }
+    ],
+    "fixed": [],
+    "ui": false
+  },
+  {
+    "date": "2026-11-30",
+    "new": [
+      { "en": "Other couples can create their own private space", "zh": "其他情侣可以创建自己的私密空间" }
+    ],
+    "fixed": [
+      { "en": "A daily to-do ticked today stays done until tomorrow", "zh": "每日待办打勾后，今天都保持完成，明天才再出现" }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-11-30",
+    "new": [
+      { "en": "Green dot on Moments when your partner is online", "zh": "另一半在线时，动态头像上会有绿点" },
+      { "en": "Bigger + to add a moment, and a New moment button", "zh": "更大的 + 发动态按钮，还有「发动态」按钮" }
+    ],
+    "fixed": [
+      { "en": "Notifications turn back on by themselves after an update", "zh": "更新后通知会自动恢复" }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-11-30",
+    "new": [
+      { "en": "Going on now & Do now on Us", "zh": "「我们」页新增：正在进行 & 现在要做" },
+      { "en": "Messages wait and send when you're back online", "zh": "没网时消息会等联网后自动发送" },
+      { "en": "Fix or add a poop you forgot to time", "zh": "可以修改或补记忘记计时的便便" },
+      { "en": "Reminders when each check-in opens", "zh": "每次打卡开始时会提醒" }
+    ],
+    "fixed": [
+      { "en": "To-do news only goes to whoever it's for", "zh": "待办通知只发给相关的人" }
+    ],
+    "ui": true
+  }
+]

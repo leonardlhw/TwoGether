@@ -2,7 +2,6 @@ package app.twogether.items;
 
 import app.twogether.common.ApiException;
 import app.twogether.common.Times;
-import app.twogether.chat.AiBot;
 import app.twogether.live.LiveHub;
 import app.twogether.push.Notifier;
 import app.twogether.space.MemberRepository;
@@ -35,25 +34,46 @@ public class ItemController {
     private static final Pattern KIND = Pattern.compile("[a-z_]{1,32}");
     private static final int MAX_DATA_CHARS = 20_000;
     private static final int MAX_LATEST = 500;
+    /** New items per person: far above real use, low enough that a script can't fill the free database. */
+    private static final int WRITES_PER_MINUTE = 120;
+    private static final int WRITES_PER_DAY = 5000;
 
     public record CreateRequest(@NotBlank String kind, String visibility, JsonNode data) {}
 
     public record UpdateRequest(JsonNode data, String visibility) {}
 
+    /** One list the app wants: like GET /api/items?kind=…&latest=…, plus `since` = the newest `updatedAt` it already has. */
+    public record Query(String kind, Integer latest, OffsetDateTime since) {}
+
+    public record QueryRequest(List<Query> queries) {}
+
+    /**
+     * Without `since`: `items` is the whole list and `ids` is null. With it: `ids` is the whole list's ids
+     * in order, and `items` only holds the ones changed since then (the app already has the rest).
+     */
+    public record QueryResult(String kind, Integer latest, List<UUID> ids, List<Item> items) {}
+
+    public record QueryResponse(List<QueryResult> results) {}
+
+    private static final int MAX_QUERIES = 60;
+    /** Notifications are worked out after the reply is sent, so adding something never waits for them. */
+    private final java.util.concurrent.ExecutorService background = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+
     private final ItemRepository items;
     private final LiveHub hub;
     private final Notifier notifier;
     private final JsonMapper json;
-    private final AiBot bot;
     private final MemberRepository members;
+    private final app.twogether.auth.AttemptLimiter limiter;
 
-    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json, AiBot bot, MemberRepository members) {
+    public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json, MemberRepository members,
+            app.twogether.auth.AttemptLimiter limiter) {
+        this.limiter = limiter;
         this.members = members;
         this.items = items;
         this.hub = hub;
         this.notifier = notifier;
         this.json = json;
-        this.bot = bot;
     }
 
     /** ?kind=mood for all, oldest first; add &latest=20 for the newest 20, newest first. */
@@ -70,19 +90,73 @@ public class ItemController {
         return Letters.sealForReader(items.latestVisible(kind, me, latest), me, json);
     }
 
+    /**
+     * Many lists in one request (the app asks for everything a screen shows at once). Lists without
+     * `latest` come from a single database query.
+     */
+    @PostMapping("/query")
+    public QueryResponse query(@RequestBody QueryRequest r, @AuthenticationPrincipal UUID me) {
+        List<Query> queries = r.queries() == null ? List.of() : r.queries();
+        if (queries.size() > MAX_QUERIES) {
+            throw ApiException.badRequest("Ask for at most " + MAX_QUERIES + " lists at once");
+        }
+        for (Query q : queries) {
+            checkKind(q.kind());
+            if (q.latest() != null && (q.latest() < 1 || q.latest() > MAX_LATEST)) {
+                throw ApiException.badRequest("latest must be between 1 and " + MAX_LATEST);
+            }
+        }
+        java.util.Set<String> allKinds = new java.util.LinkedHashSet<>();
+        queries.stream().filter(q -> q.latest() == null).forEach(q -> allKinds.add(q.kind()));
+        java.util.Map<String, List<Item>> byKind = new java.util.HashMap<>();
+        if (!allKinds.isEmpty()) {
+            for (Item item : items.listVisible(allKinds, me)) {
+                byKind.computeIfAbsent(item.kind(), k -> new java.util.ArrayList<>()).add(item);
+            }
+        }
+        // The few "newest N" lists run side by side, each in its own database trip.
+        java.util.Map<Query, java.util.concurrent.Future<List<Item>>> latest = new java.util.LinkedHashMap<>();
+        for (Query q : queries) {
+            if (q.latest() != null && !latest.containsKey(q)) {
+                latest.put(q, background.submit(() -> items.latestVisible(q.kind(), me, q.latest())));
+            }
+        }
+        List<QueryResult> results = new java.util.ArrayList<>();
+        for (Query q : queries) {
+            List<Item> list;
+            try {
+                list = q.latest() == null ? byKind.getOrDefault(q.kind(), List.of()) : latest.get(q).get();
+            } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+                throw new IllegalStateException("Could not load " + q.kind(), e);
+            }
+            list = Letters.sealForReader(list, me, json);
+            // Letters open by themselves at their time, without changing: always send them whole.
+            if (q.since() == null || Letters.KIND.equals(q.kind())) {
+                results.add(new QueryResult(q.kind(), q.latest(), null, list));
+            } else {
+                List<UUID> ids = list.stream().map(Item::id).toList();
+                List<Item> changed = list.stream().filter(i -> !i.updatedAt().isBefore(q.since())).toList();
+                results.add(new QueryResult(q.kind(), q.latest(), ids, changed));
+            }
+        }
+        return new QueryResponse(results);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Item create(@Valid @RequestBody CreateRequest r, @AuthenticationPrincipal UUID me) {
         checkKind(r.kind());
+        limiter.take("write:" + me, WRITES_PER_MINUTE, java.time.Duration.ofMinutes(1), "Slow down a little and try again in a minute.");
+        limiter.take("write-day:" + me, WRITES_PER_DAY, java.time.Duration.ofDays(1), "That's a lot for one day. Try again tomorrow.");
+        if ("chat".equals(r.kind()) && r.data() instanceof tools.jackson.databind.node.ObjectNode d) {
+            d.remove("bot"); // only the old @ai helper wrote these; nobody can post as it now
+        }
         String visibility = visibility(r.visibility(), Item.SHARED);
         OffsetDateTime now = Times.now();
         Item item = new Item(UUID.randomUUID(), r.kind(), me, visibility, json(r.data()), now, now, members.spaceOf(me));
         items.insert(item);
         announce(item, item.isShared());
-        notifier.itemCreated(item);
-        if ("chat".equals(item.kind())) {
-            bot.onChatMessage(item);
-        }
+        later(() -> notifier.itemCreated(item));
         return item;
     }
 
@@ -99,7 +173,7 @@ public class ItemController {
         Item updated = new Item(id, old.kind(), old.ownerId(), visibility, json(r.data()), old.createdAt(), Times.now(), old.spaceId());
         items.update(id, updated.visibility(), updated.data(), updated.updatedAt());
         announce(old, old.isShared() || updated.isShared());
-        notifier.itemUpdated(old, updated, me);
+        later(() -> notifier.itemUpdated(old, updated, me));
         return updated;
     }
 
@@ -109,6 +183,16 @@ public class ItemController {
         Item item = visibleItem(id, me);
         items.delete(id);
         announce(item, item.isShared());
+    }
+
+    private void later(Runnable work) {
+        background.submit(() -> {
+            try {
+                work.run();
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(ItemController.class).warn("Could not send a notification", e);
+            }
+        });
     }
 
     /** Shared changes go to both of us (in this space only); private ones only to their owner's devices. */

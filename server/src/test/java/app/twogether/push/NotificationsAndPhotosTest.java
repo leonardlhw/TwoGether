@@ -48,10 +48,10 @@ class NotificationsAndPhotosTest {
 
     @Test
     void partnerGetsAnEncryptedNotificationForASharedMoodOnly() throws Exception {
-        String alex = token("/api/auth/setup", "{\"username\":\"alex\",\"password\":\"password123\",\"displayName\":\"Alex\"}");
+        String alex = token("/api/auth/setup", "{\"username\":\"alex\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}");
         String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
         String sam = token("/api/auth/join",
-                "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"password123\",\"displayName\":\"Sam\"}");
+                "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}");
 
         // A stand-in for Apple's or Google's push service, listening on this machine.
         BlockingQueue<Received> inbox = new LinkedBlockingQueue<>();

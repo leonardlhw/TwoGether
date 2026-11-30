@@ -504,7 +504,6 @@ export const zh: Record<string, string> = {
   "typing…": "正在输入…",
   "online": "在线",
   "offline": "离线",
-  "Tip: write @ai to ask the AI helper": "提示：输入 @ai 可以问 AI 小助手",
   "Chat theme": "聊天主题",
   "Replying to {name}": "回复 {name}",
   "Recording… tap send when done": "录音中… 说完点发送",
@@ -1604,4 +1603,10 @@ export const zh: Record<string, string> = {
   "A private space just for the two of you. You'll get an invite code for your partner; nobody else can ever join or see it.": "只属于你们两个人的私密空间。你会得到一个邀请码给另一半，其他人都无法加入或看到。",
   "Done today · next: {day}": "今天已完成 · 下次 {day}",
   "Join": "加入",
+  "New": "新功能",
+  "Fixed": "修复",
+  "UI improvements": "界面优化",
+  "What’s new": "更新内容",
+  "Can’t load the update notes right now.": "暂时无法加载更新内容。",
+  "Latest": "最新",
 }

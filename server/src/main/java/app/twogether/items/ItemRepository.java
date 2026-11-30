@@ -74,6 +74,26 @@ public class ItemRepository {
                 .list();
     }
 
+    /** Shared chat messages in a space since `since`, written by someone else (or the old AI helper). */
+    public int countUnreadChats(UUID space, UUID member, OffsetDateTime since) {
+        return jdbc.sql("select count(*) from items where space_id = :space and kind = 'chat' and visibility = 'shared'"
+                        + " and created_at > :since and (owner_id <> :member or data like '%\"bot\":true%')")
+                .param("space", space)
+                .param("member", member)
+                .param("since", since)
+                .query(Integer.class)
+                .single();
+    }
+
+    /** All items of several kinds that `me` may see, oldest first, in one database trip. */
+    public List<Item> listVisible(java.util.Collection<String> kinds, UUID me) {
+        return jdbc.sql(SELECT + " where kind in (:kinds) and " + VISIBLE + " order by created_at, id")
+                .param("kinds", kinds)
+                .param("me", me)
+                .query(ItemRepository::map)
+                .list();
+    }
+
     public List<Item> allVisible(UUID me) {
         return jdbc.sql(SELECT + " where " + VISIBLE + " order by created_at, id")
                 .param("me", me)

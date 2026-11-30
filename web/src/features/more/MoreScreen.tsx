@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { WhatsNewButton } from '../../components/WhatsNew'
 import { Field } from '../../components/Field'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
@@ -191,6 +192,7 @@ function DataAndAccount({ space, partnerName }: { space: Space; partnerName?: st
         </button>
       )}
       {error && <p className="error">{error}</p>}
+      <WhatsNewButton />
       <p className="muted small version">{t('Version')} {__APP_VERSION__}</p>
     </section>
   )

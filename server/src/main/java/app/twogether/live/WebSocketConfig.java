@@ -21,4 +21,5 @@ public class WebSocketConfig implements WebSocketConfigurer {
         // and no cookies are involved, so another website cannot borrow a session.
         registry.addHandler(hub, "/ws").setAllowedOriginPatterns("*");
     }
+    // Message size: the server's default limit (8 KB per message) already refuses anything big.
 }

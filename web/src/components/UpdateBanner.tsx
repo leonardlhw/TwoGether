@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { t } from '../lib/i18n'
+import { fetchChangelog, type ChangeEntry } from '../lib/changelog'
+import { ChangeNotes } from './ChangeNotes'
 
 const CHECK_EVERY_MS = 30 * 60 * 1000
 
@@ -30,6 +32,11 @@ export function UpdateBanner() {
   }, [needRefresh])
 
   const [updating, setUpdating] = useState(false)
+  // What this update brings, read from the server (this screen runs the old version's code).
+  const [notes, setNotes] = useState<ChangeEntry | null>(null)
+  useEffect(() => {
+    if (needRefresh) fetchChangelog().then((list) => setNotes(list[0] ?? null))
+  }, [needRefresh])
 
   function update() {
     setUpdating(true)
@@ -44,7 +51,7 @@ export function UpdateBanner() {
       <div className="update-card">
         <span className="update-emoji" aria-hidden>✨</span>
         <h2 id="update-title">{t('A new version of TwoGether is ready')}</h2>
-        <p className="muted">{t('Please update to keep using the app. It only takes a second.')}</p>
+        {notes ? <ChangeNotes entry={notes} /> : <p className="muted">{t('Please update to keep using the app. It only takes a second.')}</p>}
         <button className="button primary big" onClick={update} disabled={updating}>
           {updating ? t('Updating…') : t('Update now')}
         </button>

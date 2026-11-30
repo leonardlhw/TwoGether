@@ -58,15 +58,15 @@ class TwoPartnersFlowTest {
 
         // A username can only be used once, across every couple.
         assertThat(call("POST", "/api/auth/setup", null, """
-                {"username":"alex","password":"password123","displayName":"Another Alex"}""").status()).isEqualTo(409);
+                {"username":"alex","password":"blue-teapot-sings","displayName":"Another Alex"}""").status()).isEqualTo(409);
 
         // Sam joins with the invite code, typed in lowercase with a dash.
         assertThat(call("POST", "/api/auth/join", null, """
-                {"inviteCode":"WRONG-123","username":"sam","password":"password123","displayName":"Sam"}""").status())
+                {"inviteCode":"WRONG-123","username":"sam","password":"blue-teapot-sings","displayName":"Sam"}""").status())
                 .isEqualTo(400);
         String typedCode = (code.substring(0, 4) + "-" + code.substring(4)).toLowerCase();
         Res join = call("POST", "/api/auth/join", null, """
-                {"inviteCode":"%s","username":"sam","password":"password123","displayName":"Sam"}""".formatted(typedCode));
+                {"inviteCode":"%s","username":"sam","password":"blue-teapot-sings","displayName":"Sam"}""".formatted(typedCode));
         assertThat(join.status()).isEqualTo(201);
         String sam = join.body().get("token").asString();
         // Alex's open app hears about it straight away.
@@ -78,7 +78,7 @@ class TwoPartnersFlowTest {
         assertThat(full.body().get("members").size()).isEqualTo(2);
         assertThat(full.body().get("inviteCode").isNull()).isTrue();
         assertThat(call("POST", "/api/auth/join", null, """
-                {"inviteCode":"%s","username":"eve","password":"password123","displayName":"Eve"}""".formatted(code))
+                {"inviteCode":"%s","username":"eve","password":"blue-teapot-sings","displayName":"Eve"}""".formatted(code))
                 .status()).isEqualTo(400);
 
         // Signing in.
