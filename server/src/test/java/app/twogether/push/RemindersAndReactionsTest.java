@@ -126,6 +126,12 @@ class RemindersAndReactionsTest {
             // A to-do for both of us due at 3:30 pm today: Sam (on UTC) is reminded at 4 pm, once.
             call("POST", "/api/items", alex, "{\"kind\":\"todo\",\"data\":{\"text\":\"Book the cinema\",\"done\":false,\"assignee\":\"both\",\"dueDate\":\""
                     + LocalDate.now(ZoneOffset.UTC) + "\",\"dueTime\":\"15:30\"}}");
+            // Only whoever a to-do is for hears about it: Alex's own to-do stays quiet for Sam; one for Sam reaches Sam.
+            call("POST", "/api/items", alex, "{\"kind\":\"todo\",\"data\":{\"text\":\"Dentist\",\"done\":false,\"assignee\":\"" + alexId + "\",\"dueDate\":\""
+                    + LocalDate.now(ZoneOffset.UTC) + "\",\"dueTime\":\"15:30\"}}");
+            String samId = call("GET", "/api/space", sam, null).get("me").asString();
+            call("POST", "/api/items", alex, "{\"kind\":\"todo\",\"data\":{\"text\":\"Buy flowers\",\"done\":false,\"assignee\":\"" + samId + "\",\"dueDate\":\""
+                    + LocalDate.now(ZoneOffset.UTC) + "\",\"dueTime\":\"15:30\"}}");
             Instant fourPm = LocalDate.now(ZoneOffset.UTC).atTime(16, 0).toInstant(ZoneOffset.UTC);
             reminders.run(fourPm);
             reminders.run(fourPm.plusSeconds(600)); // nothing twice
@@ -134,7 +140,7 @@ class RemindersAndReactionsTest {
                 String title = n.get("title").asString();
                 if (!title.startsWith("🎁")) titles.add(title); // the monthly recap, if this runs on the 1st to 3rd
             }
-            assertThat(titles).containsExactlyInAnyOrder("📝 Alex added a to-do for us", "💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema", "🌤️ Afternoon check-in");
+            assertThat(titles).containsExactlyInAnyOrder("📝 Alex added a to-do for us", "📝 Alex added a to-do for you", "💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema", "⏰ Buy flowers");
 
             // Monthly bills: one due on the 1st is added once, however often it's checked;
             // one due tomorrow reminds its owner (Sam, who lives on UTC).
@@ -163,7 +169,7 @@ class RemindersAndReactionsTest {
                 recaps.add(n.get("title").asString());
             }
             String monthName = thisMonth.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH);
-            assertThat(recaps).containsExactlyInAnyOrder("🎁 Our " + monthName + " together is ready", "☀️ Morning check-in");
+            assertThat(recaps).containsExactlyInAnyOrder("🎁 Our " + monthName + " together is ready", "☀️ Morning check-in is open", "☀️ Last call: morning check-in");
 
             // Everyday news about Alex reaches Sam: a meal, a finished poop.
             call("POST", "/api/items", alex, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-11-29\",\"slot\":\"lunch\",\"text\":\"Laksa\",\"who\":\"" + alexId + "\",\"place\":\"Kopitiam\",\"photoId\":null,\"rating\":3}}");

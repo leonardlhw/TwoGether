@@ -37,6 +37,7 @@ import { QuestionCard } from '../question/QuestionCard'
 import { MonthRecapBanner, monthName } from '../recap/MonthRecapScreen'
 import { previousMonth } from '../recap/monthLogic'
 import { TodayCard } from './TodayCard'
+import { NowCard } from './NowCard'
 import { MilestoneCelebration, NextMilestone } from './MilestoneCelebration'
 import { QuickAdd } from './QuickAdd'
 import { LoveCheckIn } from './LoveCheckIn'
@@ -63,6 +64,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const partnerAsleep = partner ? !!asleepNow([...(sleeps.data ?? [])].reverse(), partner.id) : false
 
   const sections: Record<string, React.ReactNode> = {
+    now: <NowCard space={space} goTo={goTo} />,
     status: partner && <StatusCard space={space} />,
     together: <TogetherCard space={space} today={today} goTo={goTo} />,
     today: <TodayCard space={space} goTo={goTo} />,

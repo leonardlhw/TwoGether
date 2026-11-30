@@ -5,6 +5,17 @@ export const INBOX_KINDS = ['chat', 'nudge', 'love_tap', 'chore_done', 'checkin'
 
 export const INBOX_DAYS = 7
 
+/**
+ * Is this news for me? A to-do only if it's for me or both of us (not one my partner wrote for
+ * themselves), and a poop only when timed live (not one added afterwards).
+ */
+export function isForMe(kind: string, item: Item<Record<string, unknown>>, me: string): boolean {
+  if (kind === 'nudge') return item.data.to === me
+  if (kind === 'todo') return item.data.assignee === 'both' || item.data.assignee === me
+  if (kind === 'poop') return !item.data.late
+  return true
+}
+
 export interface InboxSource {
   kind: string
   item: Item<Record<string, unknown>>
@@ -19,7 +30,7 @@ export function inboxItems(sources: { kind: string; items: Item<Record<string, u
   for (const { kind, items } of sources) {
     for (const item of items) {
       if (item.owner === me || item.data.bot || item.data.unsent) continue
-      if (kind === 'nudge' && item.data.to !== me) continue
+      if (!isForMe(kind, item, me)) continue
       const at = kind === 'poop' && typeof item.data.endAt === 'string' ? item.data.endAt : item.createdAt
       if (at < since) continue
       out.push({ kind, item, at })

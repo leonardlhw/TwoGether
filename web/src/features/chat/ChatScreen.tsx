@@ -20,6 +20,7 @@ import { sendTyping } from '../../lib/live'
 import { usePhotoUrl } from '../../lib/photos'
 import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
 import type { Item, Space } from '../../lib/types'
+import { discardOne, onOutboxSent, retryOne, sendChat, useNetworkOnline, useOutbox, type Outgoing } from '../../lib/outbox'
 import { bubbleColor, ChatThemeSheet, ChatWallpaper, DEFAULT_CHAT_THEME, type ChatThemeData } from './ChatTheme'
 import { markChat, statusOf, tickFor, type ChatStatusData, type Tick } from './chatStatus'
 import { DoodleSheet } from './DoodleSheet'
@@ -180,6 +181,10 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const themeItem = themes.data?.[0] ?? null
   const theme = themeItem?.data ?? DEFAULT_CHAT_THEME
   const partner = space.members.find((m) => m.id !== space.me)
+  const outbox = useOutbox()
+  const networkOnline = useNetworkOnline()
+  const onSent = props.onSent
+  useEffect(() => onOutboxSent(onSent), [onSent])
 
   // The server sends newest first; a chat reads oldest first.
   const list = [...(props.messages ?? [])].reverse()
@@ -266,12 +271,14 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     return replyTo ? { id: replyTo.id, owner: replyTo.data.bot ? 'bot' : replyTo.owner, preview: preview(replyTo.data) } : undefined
   }
 
+  /** Shown at once; without a connection it waits in the outbox and goes out when we're back. */
   async function sendData(data: ChatData) {
     playSound('send')
     const withReply = replyTo ? { ...data, replyTo: reply() } : data
     setReplyTo(null)
-    const ok = await run(() => api.addItem<ChatData>('chat', withReply))
-    props.onSent()
+    requestAnimationFrame(() => scrollToEnd(true))
+    const ok = await sendChat(withReply as Record<string, unknown>)
+    if (ok) props.onSent()
     return ok
   }
 
@@ -280,7 +287,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     const message = text.trim()
     if (!message) return
     setText('')
-    if (!(await sendData({ text: message }))) setText(message)
+    await sendData({ text: message })
   }
 
   async function sendSticker(sticker: string) {
@@ -400,6 +407,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
               {preview(shownPin.data)}
             </span>
           </button>
+        ) : !networkOnline ? (
+          <span className="chat-hint offline-hint small">📴 {t('No connection. Messages will send when you’re back online.')}</span>
         ) : (
           <span className="chat-hint muted small">{t('Tip: write @ai to ask the AI helper')}</span>
         )}
@@ -459,6 +468,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             </div>
           )
         })}
+        {outbox.map((o) => (
+          <div key={o.key} className="bubble-row mine outgoing">
+            <OutgoingMessage item={o} />
+          </div>
+        ))}
         {photos.status && <p className="chat-day">{photos.status}</p>}
         {partnerTyping && (
           <div className="bubble-row typing-row" aria-label={t('{name} is typing', { name: partner?.displayName ?? '' })}>
@@ -808,6 +822,31 @@ function Message(props: {
       {d.text && <p>{d.text}</p>}
       {meta}
       {reactions}
+    </div>
+  )
+}
+
+/** A message of mine still on this phone: sending, or waiting for a connection (tap to try now). */
+function OutgoingMessage({ item }: { item: Outgoing }) {
+  const d = item.data as ChatData
+  const sending = item.state === 'sending'
+  const label = sending ? t('Sending…') : item.state === 'failed' ? t('Not sent. Tap to try again') : t('Not sent yet. Will send when you’re online')
+  return (
+    <div className={sending ? 'outgoing-msg' : 'outgoing-msg not-sent'}>
+      <button type="button" className={d.sticker ? 'sticker-msg' : 'bubble'} onClick={() => retryOne(item.key)} disabled={sending}>
+        {d.sticker ? <Sticker code={d.sticker} size="big" /> : <p>{d.text ?? preview(d)}</p>}
+        <span className="bubble-time">
+          {clock(item.at)} {sending ? '🕓' : '❗'}
+        </span>
+      </button>
+      <p className="outgoing-state" role={sending ? undefined : 'alert'}>
+        {label}
+        {!sending && (
+          <button type="button" className="link-button" onClick={() => confirm(t('Delete this message?')) && discardOne(item.key)}>
+            {t('Delete')}
+          </button>
+        )}
+      </p>
     </div>
   )
 }

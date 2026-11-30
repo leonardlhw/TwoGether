@@ -1,5 +1,6 @@
 /** The cards on Us that can be hidden or moved. Moments, a partner's bad mood and banners always show. */
 export const US_SECTIONS: { id: string; emoji: string; label: string }[] = [
+  { id: 'now', emoji: '✅', label: 'Going on now & do now' },
   { id: 'status', emoji: '🙊', label: 'Status' },
   { id: 'together', emoji: '❤️', label: 'Days together & love check-in' },
   { id: 'closer', emoji: '🌍', label: 'Getting closer' },

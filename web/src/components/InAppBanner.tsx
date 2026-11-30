@@ -7,6 +7,7 @@ import { playSound } from '../lib/sound'
 import type { Item, Space } from '../lib/types'
 import { preview, requestChatJump, type ChatData } from '../features/chat/ChatScreen'
 import type { Tab } from '../features/Shell'
+import { isForMe } from '../features/inbox/inboxLogic'
 
 interface Banner {
   key: string
@@ -53,7 +54,7 @@ export function describe(kind: string, item: Item<Record<string, unknown>>, name
     case 'status':
       return s(d.text) ? { icon: s(d.emoji) || '🙊', title: name, body: getLang() === 'zh' ? s(d.textZh) || s(d.text) : s(d.text), tab: 'us' } : { icon: '🙌', title: name, body: t('is free now'), tab: 'us' }
     case 'todo':
-      return { icon: '📝', title: name, body: t('added a to-do: {text}', { text: s(d.text) }), tab: 'plan' }
+      return { icon: '📝', title: name, body: d.assignee === 'both' ? t('added a to-do for us: {text}', { text: s(d.text) }) : t('added a to-do for you: {text}', { text: s(d.text) }), tab: 'plan' }
     case 'expense':
       return d.split === 'personal' ? null : { icon: '💸', title: name, body: t('added spending: {note}', { note: s(d.note) || s(d.category) }), tab: 'money' }
     case 'poop':
@@ -113,7 +114,7 @@ export function InAppBanner({ space, tab, goTo }: { space: Space; tab: Tab; goTo
     const fresh = all.filter((x) => !seen.current!.has(x.item.id))
     fresh.forEach((x) => seen.current!.add(x.item.id))
     const mine = (x: { item: Item<Record<string, unknown>> }) => x.item.owner === space.me && !x.item.data.bot
-    const news = fresh.filter((x) => !mine(x) && (activityOn || !ACTIVITY.includes(x.kind)))
+    const news = fresh.filter((x) => !mine(x) && isForMe(x.kind, x.item, space.me) && (activityOn || !ACTIVITY.includes(x.kind)))
     if (!news.length || document.visibilityState !== 'visible') return
     const latest = news[news.length - 1]
     if (latest.kind === 'chat' && tab === 'chat' && !latest.item.data.reminder) return // already looking at it

@@ -117,6 +117,7 @@ export function NotificationsCard({ me }: { me: string }) {
         <>
           <p className="small">✅ {t('Notifications are on for this phone.')}</p>
           <WaterReminderToggle me={me} />
+          <CloserReminderToggle me={me} />
           <PartnerActivityToggle me={me} />
           <div className="row">
             <button className="button" onClick={test} disabled={busy}>
@@ -153,6 +154,29 @@ function WaterReminderToggle({ me }: { me: string }) {
         }
       />
       <span className="field-hint">{t('Around 3 pm, if you are under half your water goal.')}</span>
+    </div>
+  )
+}
+
+/** "Getting closer": a reminder when each check-in opens (8 am, 12 pm, 6 pm) and a last call. */
+function CloserReminderToggle({ me }: { me: string }) {
+  const prefs = useItems<PrefsData>('prefs')
+  const item = myPrefs(prefs.data, me)
+  const on = item?.data.closerReminder !== false
+  return (
+    <div className="field">
+      <span className="field-label">🌍 {t('Check-in reminders (getting closer)')}</span>
+      <Segmented
+        label={t('Check-in reminders (getting closer)')}
+        value={on ? 'on' : 'off'}
+        options={[{ value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
+        onChange={(v) =>
+          savePrefs(item, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...item?.data, closerReminder: v === 'on' })
+            .then(prefs.reload)
+            .catch(() => {})
+        }
+      />
+      <span className="field-hint">{t('When each check-in opens (8 am, 12 pm, 6 pm), and a last call if you haven’t checked in.')}</span>
     </div>
   )
 }

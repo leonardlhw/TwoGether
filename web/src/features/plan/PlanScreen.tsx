@@ -170,7 +170,16 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
             📅 {t('Add date, time or repeat')}
           </button>
         )}
-        {withDate && <p className="muted small">🔔 {t('You will both get a reminder at that time (or 9 am if no time).')}</p>}
+        {withDate && (
+          <p className="muted small">
+            🔔{' '}
+            {assignee === 'both'
+              ? t('You will both get a reminder at that time (or 9 am if no time).')
+              : assignee === space.me
+                ? t('Only you will get a reminder at that time (or 9 am if no time).')
+                : t('Only {name} will get a reminder at that time (or 9 am if no time).', { name: partner?.displayName ?? '' })}
+          </p>
+        )}
         <button className="button primary small" disabled={busy}>
           {t('Add')}
         </button>

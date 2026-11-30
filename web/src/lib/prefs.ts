@@ -11,6 +11,8 @@ export interface PrefsData {
   tz: string
   /** The afternoon "drink some water" nudge; on unless I turn it off. */
   waterReminder?: boolean
+  /** "Getting closer" check-in reminders (on unless false). */
+  closerReminder?: boolean
   /** My home screen icon, kept on the server so Safari (where "Add to Home Screen" happens) knows it too. */
   appIcon?: { id: string; photoId?: string | null }
   /** The "drink water" reminder I send my partner: a default ('d0'…) or one of my own messages. */

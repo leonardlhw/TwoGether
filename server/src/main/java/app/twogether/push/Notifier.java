@@ -246,7 +246,8 @@ public class Notifier {
                         text + where, "meal"));
             }
             case "poop" -> {
-                if (!data.path("endAt").isNull() && !data.path("endAt").asString("").isBlank()) {
+                // One logged afterwards ("I forgot to time it") isn't news.
+                if (!data.path("endAt").isNull() && !data.path("endAt").asString("").isBlank() && !data.path("late").asBoolean(false)) {
                     activity(from, poopDone(name, data));
                 }
             }
@@ -275,7 +276,9 @@ public class Notifier {
                     return; // their own to-do
                 }
                 String text = data.path("text").asString("");
-                activity(from, new PushService.Message("📝 " + name + " added a to-do for us", text, "📝 " + name + " 添加了一个待办", text, "todo"));
+                boolean both = "both".equals(assignee);
+                activity(from, new PushService.Message("📝 " + name + " added a to-do for " + (both ? "us" : "you"), text,
+                        "📝 " + name + (both ? " 添加了一个我们的待办" : " 给你添加了一个待办"), text, "todo"));
             }
             case "sleep" -> partners(from).forEach(id -> push.notify(id, new PushService.Message(
                     "🌙 " + name + " is going to sleep", "Good night 💤", "🌙 " + name + " 要睡觉了", "晚安 💤", "sleep")));
@@ -320,7 +323,7 @@ public class Notifier {
         String name = who.shortName();
         switch (after.kind()) {
             case "poop" -> {
-                if (blank(old, "endAt") && !blank(now, "endAt")) {
+                if (blank(old, "endAt") && !blank(now, "endAt") && !now.path("late").asBoolean(false)) {
                     activity(who, poopDone(name, now));
                 }
             }

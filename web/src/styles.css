@@ -5325,3 +5325,119 @@ body { background: transparent; }
 .closer-btn.done { background: var(--surface-2); color: var(--muted); }
 .closer-hint { margin: 0; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .closer-stage .earth::before, .closer-arc path, .closer-person, .closer-heart { animation: none; } }
+
+/* Chat outbox: my messages still on this phone. */
+.outgoing-msg {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  max-width: 78%;
+}
+.outgoing-msg > .bubble,
+.outgoing-msg > .sticker-msg {
+  max-width: 100%;
+  font: inherit;
+  text-align: left;
+  opacity: 0.75;
+}
+.outgoing-msg > .sticker-msg {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.outgoing-msg.not-sent > .bubble {
+  opacity: 0.9;
+  outline: 2px solid var(--danger, #d64545);
+  outline-offset: 1px;
+}
+.outgoing-state {
+  font-size: 0.72rem;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  text-align: right;
+}
+.outgoing-msg.not-sent .outgoing-state {
+  color: var(--danger, #d64545);
+}
+.outgoing-state .link-button {
+  font-size: inherit;
+}
+.offline-hint {
+  color: var(--danger, #d64545);
+  font-weight: 600;
+}
+
+/* Poop: fix a visit, or a timer left running. */
+.poop-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.poop-row > span:first-child { display: grid; }
+.poop-row-time { font-weight: 600; }
+.poop-add-late { justify-self: center; }
+.poop-forgotten {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #e8a33a 50%, var(--border));
+  background: color-mix(in srgb, #e8a33a 14%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.poop-forgotten > span:last-child { display: grid; gap: 2px; }
+
+/* Us: going on now & do now */
+.now-card { display: grid; gap: 8px; }
+.now-card .card-head h2 { display: flex; align-items: center; gap: 6px; }
+.now-dot {
+  width: 9px; height: 9px; border-radius: 50%; background: #e0533d;
+  box-shadow: 0 0 0 0 rgba(224, 83, 61, 0.6); animation: now-pulse 1.6s ease-out infinite;
+}
+@keyframes now-pulse { to { box-shadow: 0 0 0 9px rgba(224, 83, 61, 0); } }
+@media (prefers-reduced-motion: reduce) { .now-dot { animation: none; } }
+.now-live, .now-todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.now-live li {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+}
+.now-live li.warn { background: color-mix(in srgb, #e8a33a 14%, var(--surface)); border-color: color-mix(in srgb, #e8a33a 45%, var(--border)); }
+.now-live li > .button { flex: none; }
+.now-live + .card-head { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.now-live-main, .now-todo-row {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.now-live-main:disabled { cursor: default; opacity: 1; }
+.now-icon { font-size: 1.2rem; flex: none; }
+.now-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.now-time { font-variant-numeric: tabular-nums; font-weight: 700; flex: none; }
+.now-todo-row { width: 100%; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.now-todo-row:not(.done):active { transform: scale(0.98); }
+.now-todo-row.done { opacity: 1; background: transparent; border-style: dashed; }
+.now-todo-row.done .now-text { text-decoration: line-through; color: var(--muted); }
+.now-check {
+  width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--accent);
+  display: grid; place-items: center; font-size: 0.8rem; font-weight: 800; color: var(--accent-ink);
+}
+.now-todo-row.done .now-check { background: var(--accent); }
+.now-go { flex: none; color: var(--accent); font-weight: 700; font-size: 0.85rem; }
+.now-left { font-size: 0.8rem; font-weight: 700; color: var(--accent); }
+.now-left.all { color: var(--muted); }

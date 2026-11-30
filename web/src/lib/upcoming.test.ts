@@ -580,7 +580,9 @@ describe('bucket list days and Us layout', () => {
   it('keeps my order and slots new cards in where they belong', () => {
     const l = resolveLayout({ order: ['timeline', 'status'], hidden: ['recap', 'nope'] })
     expect(l.order.indexOf('timeline')).toBeLessThan(l.order.indexOf('status'))
-    expect(l.order[0]).toBe('timeline')
+    // "Going on now & do now" is new and belongs at the very top.
+    expect(l.order[0]).toBe('now')
+    expect(l.order[1]).toBe('timeline')
     expect(l.order).toContain('upcoming')
     expect(l.order.length).toBe(US_SECTIONS_COUNT)
     expect(l.hidden).toEqual(['recap'])
@@ -670,5 +672,29 @@ describe('getting closer', () => {
     const full = (d: string) => ['morning', 'afternoon', 'night'].flatMap((s, i) => [c(`${d}a${i}`, 'a', d, s as 'morning'), c(`${d}b${i}`, 'b', d, s as 'morning')])
     const items = [...full('2026-11-28'), ...full('2026-11-29'), ...half]
     expect(togetherStreak(items, ['a', 'b'], day)).toBe(2)
+  })
+})
+
+import { mustDos } from '../features/us/nowLogic'
+import { forgottenPoop, poopAt } from '../features/body/bodyLogic'
+
+describe('do now and fixing a poop', () => {
+  const it0 = <T,>(owner: string, data: T, createdAt = '2026-11-30T02:00:00Z') => ({ id: Math.random().toString(), owner, data, createdAt, updatedAt: createdAt, visibility: 'shared' as const, kind: 'x' })
+  it('lists what I still have to do today, and ticks off what is done', () => {
+    const list = mustDos({
+      me: 'a', hasPartner: true, today: '2026-11-30', closer: { day: '2026-11-30', slot: 'morning' },
+      taps: [it0('a', { day: '2026-11-30' })], checks: [it0('b', { day: '2026-11-30', slot: 'morning' as const })], moods: [], answers: [],
+    })
+    expect(list.map((x) => `${x.id}:${x.done}`)).toEqual(['love:true', 'closer:false', 'mood:false', 'question:false'])
+    expect(mustDos({ me: 'a', hasPartner: false, today: '2026-11-30', closer: { day: '2026-11-30', slot: 'night' }, taps: [], checks: [], moods: [], answers: [] }).map((x) => x.id)).toEqual(['love', 'mood'])
+  })
+  it('adds a visit afterwards and spots a timer left running', () => {
+    const p = poopAt('2026-11-30', '08:15', 7)
+    expect((new Date(p.endAt!).getTime() - new Date(p.startAt).getTime()) / 60_000).toBe(7)
+    expect(new Date(p.startAt).getHours()).toBe(8)
+    expect(p.late).toBe(true)
+    const old = it0('a', { startAt: '2026-11-30T01:00:00Z', endAt: null })
+    expect(forgottenPoop([old], 'a', new Date('2026-11-30T04:00:00Z'))?.id).toBe(old.id)
+    expect(forgottenPoop([old], 'a', new Date('2026-11-30T02:00:00Z'))).toBeNull()
   })
 })

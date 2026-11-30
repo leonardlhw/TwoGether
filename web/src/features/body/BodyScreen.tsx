@@ -13,7 +13,7 @@ import { playSound } from '../../lib/sound'
 import { WaterBottle } from './WaterBottle'
 import type { Item, Member, Space } from '../../lib/types'
 import {
-  fillWaterMessage, formatDuration, goalOf, WATER_MESSAGES, poopSeconds, poopsOn, runningPoop, waterOn, week,
+  fillWaterMessage, forgottenPoop, formatDuration, goalOf, poopAt, WATER_MESSAGES, poopSeconds, poopsOn, runningPoop, waterOn, week,
   type BodyGoalData, type PoopData, type WaterData,
 } from './bodyLogic'
 
@@ -36,6 +36,9 @@ export function BodyScreen({ space }: { space: Space }) {
   const poops = useItems<PoopData>('poop')
   const goals = useItems<BodyGoalData>('body_goal')
   const [editingGoal, setEditingGoal] = useState(false)
+  /** The visit being corrected, or 'new' for one I forgot to time. */
+  const [fixing, setFixing] = useState<Item<PoopData> | 'new' | null>(null)
+  const closeFix = useCallback(() => setFixing(null), [])
   const closeGoal = useCallback(() => setEditingGoal(false), [])
   const { busy, error, run } = useSubmit()
   const today = todayISO()
@@ -44,6 +47,7 @@ export function BodyScreen({ space }: { space: Space }) {
   const now = useNow(anyRunning)
   const goal = goalOf(goals.data, space.me)
   const running = runningPoop(all.poops, space.me, now)
+  const forgotten = running ? null : forgottenPoop(all.poops, space.me, now)
   const myWaterToday = all.water.filter((w) => w.owner === space.me && todayISO(new Date(w.createdAt)) === today)
   const myPoopsToday = poopsOn(all.poops, space.me, today)
   const partner = space.members.find((m) => m.id !== space.me)
@@ -71,7 +75,6 @@ export function BodyScreen({ space }: { space: Space }) {
     }
   }
   const cancelPoop = () => running && run(() => api.removeItem(running.id)).then(poops.reload)
-  const removePoop = (p: Item<PoopData>) => confirm(t('Delete this visit?')) && run(() => api.removeItem(p.id)).then(poops.reload)
 
   return (
     <div className="stack">
@@ -122,24 +125,41 @@ export function BodyScreen({ space }: { space: Space }) {
             <button className="button primary big" onClick={startPoop} disabled={busy}>▶︎ {t('Start')}</button>
           </>
         )}
+        {forgotten && (
+          <button className="poop-forgotten" onClick={() => setFixing(forgotten)}>
+            <span aria-hidden>⏱️</span>
+            <span>
+              <strong>{t('A timer from {time} is still running', { time: `${new Date(forgotten.data.startAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(forgotten.data.startAt)}` })}</strong>
+              <span className="small">{t('Forgot to stop it? Tap to fix how long it took.')}</span>
+            </span>
+          </button>
+        )}
         {myPoopsToday.length > 0 && (
           <ul className="list poop-list">
             {myPoopsToday.map((p) => (
               <li key={p.id}>
-                <div>
-                  <p>{clock(p.data.startAt)}</p>
-                  <p className="muted small">{t('{time} long', { time: formatDuration(poopSeconds(p.data)) })}</p>
-                </div>
-                <button className="icon-button" onClick={() => removePoop(p)} aria-label={t('Delete')}>×</button>
+                <button className="poop-row" onClick={() => setFixing(p)} aria-label={t('Edit')}>
+                  <span>
+                    <span className="poop-row-time">{clock(p.data.startAt)}</span>
+                    <span className="muted small">{t('{time} long', { time: formatDuration(poopSeconds(p.data)) })}{p.data.late ? ` · ${t('added later')}` : ''}</span>
+                  </span>
+                  <span className="muted small">✏️</span>
+                </button>
               </li>
             ))}
           </ul>
+        )}
+        {!running && (
+          <button className="link-button poop-add-late" onClick={() => setFixing('new')}>
+            ＋ {t('Forgot to time one? Add it')}
+          </button>
         )}
         {error && <p className="error">{error}</p>}
       </section>
 
       <WeekCard water={all.water} poops={all.poops} people={people} goals={goals.data} me={space.me} />
 
+      {fixing && <PoopSheet item={fixing === 'new' ? null : fixing} onClose={closeFix} onSaved={poops.reload} />}
       {editingGoal && <GoalSheet item={goals.data?.find((g) => g.owner === space.me) ?? null} onClose={closeGoal} onSaved={goals.reload} />}
     </div>
   )
@@ -349,6 +369,76 @@ function WeekCard(props: { water: Item<WaterData>[]; poops: Item<PoopData>[]; pe
       </div>
       <p className="muted small">{t('Bars show water; the line is the daily target.')}</p>
     </section>
+  )
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+/** Fix a visit (or a timer I forgot to stop), or add one I forgot to time. */
+function PoopSheet(props: { item: Item<PoopData> | null; onClose: () => void; onSaved: () => void }) {
+  const start = props.item ? new Date(props.item.data.startAt) : new Date(Date.now() - 10 * 60_000)
+  const open = props.item && !props.item.data.endAt
+  const [day, setDay] = useState(todayISO(start))
+  const [time, setTime] = useState(hhmm(start))
+  const [minutes, setMinutes] = useState(() => (props.item?.data.endAt ? Math.max(1, Math.round(poopSeconds(props.item.data) / 60)) : 5))
+  const { busy, error, run } = useSubmit()
+  const when = new Date(`${day}T${time || '00:00'}:00`)
+  const future = when.getTime() > Date.now()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (future || !time) return
+    const data = poopAt(day, time, minutes || 1)
+    if (await run(() => (props.item ? api.updateItem<PoopData>(props.item.id, data) : api.addItem<PoopData>('poop', data)))) {
+      props.onSaved()
+      props.onClose()
+    }
+  }
+
+  async function remove() {
+    if (props.item && confirm(t('Delete this visit?')) && (await run(() => api.removeItem(props.item!.id)))) {
+      props.onSaved()
+      props.onClose()
+    }
+  }
+
+  return (
+    <Sheet title={props.item ? `💩 ${open ? t('Fix the timer') : t('Edit visit')}` : `💩 ${t('Add a visit')}`} onClose={props.onClose}>
+      <form className="form" onSubmit={save}>
+        {open && <p className="muted small">{t('This timer was never stopped. Set when you started and how long it took.')}</p>}
+        <div className="due-fields">
+          <Field label={`📅 ${t('Date')}`} type="date" value={day} max={todayISO()} onChange={(e) => setDay(e.target.value)} required />
+          <Field label={`🕒 ${t('Started at')}`} type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+        </div>
+        <Field
+          label={t('How long (minutes)')}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={120}
+          value={minutes || ''}
+          onChange={(e) => setMinutes(Math.min(120, Number(e.target.value)))}
+        />
+        <div className="chips" role="group" aria-label={t('How long (minutes)')}>
+          {[2, 5, 10, 15, 20].map((m) => (
+            <button type="button" key={m} className={minutes === m ? 'chip selected' : 'chip'} onClick={() => setMinutes(m)}>
+              {t('{n} min', { n: m })}
+            </button>
+          ))}
+        </div>
+        {future && <p className="error">{t('That time hasn’t happened yet.')}</p>}
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" disabled={busy || future || !time}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+        {props.item && (
+          <button type="button" className="button danger-text" onClick={remove} disabled={busy}>
+            🗑 {t('Delete this visit')}
+          </button>
+        )}
+      </form>
+    </Sheet>
   )
 }
 

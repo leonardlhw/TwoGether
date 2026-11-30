@@ -78,29 +78,36 @@ public class Reminders {
     }
 
     /**
-     * "Getting closer": near the end of each window (10 am, 4 pm, 10 pm my time), a gentle nudge
-     * if I haven't checked in yet. Once per window.
+     * "Getting closer": when each part of the day opens (8 am, 12 pm, 6 pm my time) a reminder to
+     * check in, and near its end (11 am, 5 pm, 10 pm) one more nudge if I still haven't.
+     * Each once per window; off with prefs.closerReminder = false.
      */
     private void closerCheckIn(Member m, List<Member> all, JsonNode prefs, Instant now) {
-        if (all.size() < 2) {
+        if (all.size() < 2 || (prefs != null && !prefs.path("closerReminder").asBoolean(true))) {
             return;
         }
         ZonedDateTime local = now.atZone(zoneOf(prefs));
-        String slot = switch (local.getHour()) {
-            case 10, 11 -> "morning";
-            case 16, 17 -> "afternoon";
-            case 22, 23 -> "night";
+        String[] when = switch (local.getHour()) {
+            case 8, 9, 10 -> new String[] {"morning", "open"};
+            case 11 -> new String[] {"morning", "last"};
+            case 12, 13, 14 -> new String[] {"afternoon", "open"};
+            case 17 -> new String[] {"afternoon", "last"};
+            case 18, 19, 20 -> new String[] {"night", "open"};
+            case 22, 23 -> new String[] {"night", "last"};
             default -> null;
         };
-        if (slot == null) {
+        if (when == null) {
             return;
         }
+        String slot = when[0];
+        boolean opening = "open".equals(when[1]);
         String day = local.toLocalDate().toString();
         boolean done = items.allOfKind("daily_check").stream()
                 .filter(c -> c.ownerId().equals(m.id()))
                 .map(c -> json.readTree(c.data()))
                 .anyMatch(d -> day.equals(d.path("day").asString("")) && slot.equals(d.path("slot").asString("")));
-        if (done || !once.claim("close:" + m.id().toString().substring(0, 8) + ":" + day + ":" + slot)) {
+        String who = m.id().toString().substring(0, 8);
+        if (done || !once.claim("close" + (opening ? "open:" : ":") + who + ":" + day + ":" + slot)) {
             return;
         }
         String partner = all.stream().filter(x -> !x.id().equals(m.id())).map(Member::shortName).findFirst().orElse("");
@@ -109,9 +116,15 @@ public class Reminders {
             case "night" -> new String[] {"🌙", "Night", "晚上"};
             default -> new String[] {"☀️", "Morning", "早上"};
         };
-        push.notify(m.id(), new PushService.Message(
-                w[0] + " " + w[1] + " check-in", "Check in to get closer to " + partner + " 🌍",
-                w[0] + " " + w[2] + "打卡", "打卡就能离 " + partner + " 更近一点 🌍", "closer"));
+        if (opening) {
+            push.notify(m.id(), new PushService.Message(
+                    w[0] + " " + w[1] + " check-in is open", "Don't forget to check in. Every one brings you closer to " + partner + " 🌍",
+                    w[0] + " " + w[2] + "打卡开始啦", "别忘了打卡，每一次都离 " + partner + " 更近一点 🌍", "closer"));
+        } else {
+            push.notify(m.id(), new PushService.Message(
+                    w[0] + " Last call: " + w[1].toLowerCase(java.util.Locale.ROOT) + " check-in", "Check in before it ends to get closer to " + partner + " 🌍",
+                    w[0] + " " + w[2] + "打卡快结束啦", "趁还没结束快打卡，离 " + partner + " 更近一点 🌍", "closer"));
+        }
     }
 
     /** Early in a new month (1st to 3rd, from 9 am my time): "last month's recap is ready", once per month. */

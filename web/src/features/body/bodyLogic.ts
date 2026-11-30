@@ -10,6 +10,8 @@ export interface WaterData {
 export interface PoopData {
   startAt: string
   endAt: string | null
+  /** Added or corrected afterwards (forgot to time it): no "just pooped" news. */
+  late?: boolean
 }
 
 /** Each person's own daily targets (one "body_goal" item per person). */
@@ -40,6 +42,18 @@ export function runningPoop(poops: Item<PoopData>[], member: string, now: Date =
   return (
     poops.find((p) => p.owner === member && !p.data.endAt && now.getTime() - new Date(p.data.startAt).getTime() < 2 * 3_600_000) ?? null
   )
+}
+
+/** A timer I started and forgot to stop (running over 2 hours): it needs fixing. */
+export function forgottenPoop(poops: Item<PoopData>[], member: string, now: Date = new Date()): Item<PoopData> | null {
+  return poops.find((p) => p.owner === member && !p.data.endAt && now.getTime() - new Date(p.data.startAt).getTime() >= 2 * 3_600_000) ?? null
+}
+
+/** A visit from a day, a start time ('HH:MM', local) and how many minutes it took. */
+export function poopAt(day: string, time: string, minutes: number): PoopData {
+  const start = new Date(`${day}T${time}:00`)
+  const end = new Date(start.getTime() + Math.max(1, Math.round(minutes)) * 60_000)
+  return { startAt: start.toISOString(), endAt: end.toISOString(), late: true }
 }
 
 export function poopSeconds(p: PoopData, now: Date = new Date()): number {
