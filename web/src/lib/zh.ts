@@ -1677,4 +1677,10 @@ export const zh: Record<string, string> = {
   'Get the laksa, skip the drinks': '点叻沙，饮料不用点',
   'Smart spin: favourites more often': '智能转盘：多转到喜欢的',
   'Meals each day this week': '本周每天的餐数',
+  'Our year': '我们的一年',
+  'Previous year': '上一年',
+  'Next year': '下一年',
+  'Where it went': '钱花在哪',
+  'Download {year} as a spreadsheet': '下载 {year} 年账单表格',
+  'Nothing logged in {year}.': '{year} 年还没有记录。',
 }

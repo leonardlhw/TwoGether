@@ -5191,8 +5191,8 @@ body { background: transparent; }
 
 .avatar-editor .avatar-preview { width: 150px; height: 210px; margin: 0 auto; animation: idle-bob 3s ease-in-out infinite; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
-.swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; }
-.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent); }
+button.swatch { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; }
+button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent); }
 
 /* In chat: a little stage with our two avatars. */
 .avatar-msg { position: relative; display: grid; justify-items: center; gap: 2px; max-width: 260px; }
@@ -5571,3 +5571,9 @@ body { background: transparent; }
 .meal-chart-label { font-size: 0.72rem; color: var(--muted); }
 .meal-chart-day.today .meal-chart-label { color: var(--text); font-weight: 700; }
 .meal-chart-day.future { opacity: 0.4; }
+
+/* Money: our year. */
+.year-card .card-head .row { align-items: center; gap: 8px; }
+.year-card .sleep-stats strong { font-size: 0.85rem; }
+.year-categories li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
+.year-card > .button { width: 100%; margin-top: 10px; }

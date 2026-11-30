@@ -65,9 +65,11 @@ public class ItemController {
     private final JsonMapper json;
     private final MemberRepository members;
     private final app.twogether.auth.AttemptLimiter limiter;
+    private final BudgetWatch budget;
 
     public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json, MemberRepository members,
-            app.twogether.auth.AttemptLimiter limiter) {
+            app.twogether.auth.AttemptLimiter limiter, BudgetWatch budget) {
+        this.budget = budget;
         this.limiter = limiter;
         this.members = members;
         this.items = items;
@@ -142,6 +144,17 @@ public class ItemController {
         return new QueryResponse(results);
     }
 
+    /** Shared spending changed: tell us if we just reached 80% of the budget, or went over. */
+    private void watchBudget(Item item) {
+        if (!"expense".equals(item.kind()) || !item.isShared()) {
+            return;
+        }
+        String date = json.readTree(item.data()).path("date").asString("");
+        if (date.length() >= 7) {
+            later(() -> budget.check(item.spaceId(), date.substring(0, 7)));
+        }
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Item create(@Valid @RequestBody CreateRequest r, @AuthenticationPrincipal UUID me) {
@@ -157,6 +170,7 @@ public class ItemController {
         items.insert(item);
         announce(item, item.isShared());
         later(() -> notifier.itemCreated(item));
+        watchBudget(item);
         return item;
     }
 
@@ -174,6 +188,7 @@ public class ItemController {
         items.update(id, updated.visibility(), updated.data(), updated.updatedAt());
         announce(old, old.isShared() || updated.isShared());
         later(() -> notifier.itemUpdated(old, updated, me));
+        watchBudget(updated);
         return updated;
     }
 

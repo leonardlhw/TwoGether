@@ -38,8 +38,13 @@ public class Bills {
     private final LiveHub hub;
     private final PushService push;
     private final JsonMapper json;
+    private final app.twogether.space.MemberRepository members;
+    private final BudgetWatch budget;
 
-    public Bills(ItemRepository items, Once once, LiveHub hub, PushService push, JsonMapper json) {
+    public Bills(ItemRepository items, Once once, LiveHub hub, PushService push, JsonMapper json,
+            app.twogether.space.MemberRepository members, BudgetWatch budget) {
+        this.members = members;
+        this.budget = budget;
         this.items = items;
         this.once = once;
         this.hub = hub;
@@ -100,6 +105,20 @@ public class Bills {
                 var at = Times.now();
                 items.insert(new Item(UUID.randomUUID(), "expense", bill.ownerId(), bill.visibility(), json.writeValueAsString(e), at, at));
                 added.add(bill.spaceId());
+                // On the day: say it's been added (to both of us for a shared bill, else just its owner).
+                String money = String.format("%.2f", amount / 100.0);
+                boolean onTheDay = due.equals(today);
+                PushService.Message paid = onTheDay
+                        ? new PushService.Message("🔁 " + name + " is due today", money + " was added to Money.",
+                                "🔁 " + name + " 今天到期", money + " 已记入「钱」。", "bill")
+                        : new PushService.Message("🔁 " + name + " was added to Money", money + " for " + due + ".",
+                                "🔁 " + name + " 已记入「钱」", money + "（" + due + "）。", "bill");
+                if (bill.isShared()) {
+                    members.inSpace(bill.spaceId()).forEach(m -> push.notify(m.id(), paid));
+                    budget.check(bill.spaceId(), month.toString());
+                } else {
+                    push.notify(bill.ownerId(), paid);
+                }
             }
 
             LocalDate next = today.isBefore(due) ? due : YearMonth.from(today).plusMonths(1).atDay(Math.min(b.path("day").asInt(1), YearMonth.from(today).plusMonths(1).lengthOfMonth()));

@@ -34,6 +34,7 @@ import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoUrl } from '../../lib/photos'
 import { takeIntent } from '../../lib/intent'
 import { BillsCard } from './BillsCard'
+import { YearCard } from './YearCard'
 
 type Section = 'overview' | 'spending' | 'income'
 
@@ -95,6 +96,7 @@ export function MoneyScreen({ space }: { space: Space }) {
             <TrendChart data={monthlyTotals(list, incomeList, lastMonths(`${month}-01`, 6))} currency={budget.currency} />
           </section>
           <MonthCard month={month} list={list} budget={budget} budgetItem={budgetItem} onBudgetSaved={budgets.reload} />
+          <YearCard expenses={list} incomes={incomeList} currency={budget.currency} space={space} />
         </>
       )}
 

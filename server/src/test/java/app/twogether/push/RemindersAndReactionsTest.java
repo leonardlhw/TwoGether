@@ -156,8 +156,13 @@ class RemindersAndReactionsTest {
                 if ("Rent".equals(e.get("data").get("note").asString())) rents++;
             }
             assertThat(rents).isEqualTo(1);
-            JsonNode due = next(inbox, phone, auth);
-            assertThat(due.get("title").asString()).isEqualTo("🔁 Netflix is due tomorrow");
+            // The shared Rent added today tells both of us; Netflix (Sam's own) reminds Sam the day before.
+            List<String> billPushes = new ArrayList<>();
+            for (JsonNode n; (n = nextOrNull(inbox, phone, auth)) != null; ) {
+                billPushes.add(n.get("title").asString());
+            }
+            assertThat(billPushes).contains("🔁 Netflix is due tomorrow");
+            assertThat(billPushes).anyMatch(title -> title.startsWith("🔁 Rent "));
 
             // Early next month at 10 am: "last month's recap is ready", once.
             java.time.YearMonth thisMonth = java.time.YearMonth.now(ZoneOffset.UTC);
