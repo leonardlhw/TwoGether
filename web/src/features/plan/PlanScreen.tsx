@@ -12,7 +12,7 @@ import type { Item, Space } from '../../lib/types'
 import { Sheet } from '../../components/Sheet'
 import { todayISO } from '../../lib/dates'
 import { takeIntent } from '../../lib/intent'
-import { alignToRepeat, doneForNow, dueLabel, isDone, REPEATS, sortTodos, tickRepeating, untickRepeating, type Repeat, type TodoData } from './todoLogic'
+import { alignToRepeat, doneForNow, dueLabel, isDone, REPEATS, sortTodos, tickRepeating, untickRepeating, type Repeat, type TodoData, type TodoStep } from './todoLogic'
 import { Goals } from './Goals'
 import { Timetable } from './Timetable'
 
@@ -225,6 +225,11 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
                       </span>
                     )}
                     {todo.data.repeat && <span className="due-chip repeat">🔁 {t(REPEATS.find((r) => r.value === todo.data.repeat)?.label ?? '')}</span>}
+                    {!!todo.data.steps?.length && (
+                      <span className={todo.data.steps.every((x) => x.done) ? 'due-chip steps all' : 'due-chip steps'}>
+                        ☑️ {todo.data.steps.filter((x) => x.done).length}/{todo.data.steps.length}
+                      </span>
+                    )}
                   </span>
                 </button>
                 {partner && !done && (todo.data.assignee === partner.id || todo.data.assignee === 'both') && (
@@ -267,7 +272,16 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
   const [dueDate, setDueDate] = useState(d.dueDate ?? '')
   const [dueTime, setDueTime] = useState(d.dueTime ?? '')
   const [repeat, setRepeat] = useState<Repeat | ''>(d.repeat ?? '')
+  const [steps, setSteps] = useState<TodoStep[]>(d.steps ?? [])
+  const [newStep, setNewStep] = useState('')
   const { busy, error, run, setError } = useSubmit()
+
+  function addStep() {
+    const text = newStep.trim()
+    if (!text) return
+    setSteps((list) => [...list, { text: text.slice(0, 80), done: false }])
+    setNewStep('')
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -282,6 +296,7 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
       dueTime: start && dueTime ? dueTime : null,
       repeat: repeat || null,
       done: repeat ? false : d.done,
+      steps: steps.length ? steps : undefined,
     }
     if (await run(() => api.updateItem(props.item.id, data))) {
       props.onSaved()
@@ -304,6 +319,47 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
         <div className="due-fields">
           <Field label={`📅 ${t('Date')}`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           <Field label={`⏰ ${t('Time (optional)')}`} type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
+        </div>
+        <div className="field">
+          <span className="field-label">☑️ {t('Checklist')}</span>
+          {steps.length > 0 && (
+            <ul className="todo-steps">
+              {steps.map((step, i) => (
+                <li key={i}>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={step.done}
+                      onChange={(e) => setSteps((list) => list.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)))}
+                    />
+                    <span className={step.done ? 'step-done' : undefined}>{step.text}</span>
+                  </label>
+                  <button type="button" className="icon-button" onClick={() => setSteps((list) => list.filter((_, j) => j !== i))} aria-label={t('Remove {name}', { name: step.text })}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="todo-step-add">
+            <input
+              className="input"
+              value={newStep}
+              onChange={(e) => setNewStep(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addStep()
+                }
+              }}
+              placeholder={t('Add a step…')}
+              maxLength={80}
+              aria-label={t('Add a step')}
+            />
+            <button type="button" className="button small" onClick={addStep} disabled={!newStep.trim()}>
+              {t('Add')}
+            </button>
+          </div>
         </div>
         <RepeatPicker value={repeat} onChange={setRepeat} />
         {dueDate && (

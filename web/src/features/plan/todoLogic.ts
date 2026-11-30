@@ -14,6 +14,13 @@ export interface TodoData {
   repeat?: Repeat | null
   /** When a repeating to-do was last ticked off (ISO time). */
   lastDoneAt?: string | null
+  /** A checklist inside the to-do ("pack: passport, charger…"). */
+  steps?: TodoStep[]
+}
+
+export interface TodoStep {
+  text: string
+  done: boolean
 }
 
 export type Repeat = 'daily' | 'weekdays' | 'weekends' | 'weekly' | 'monthly'

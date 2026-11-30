@@ -9,6 +9,10 @@ import { eventsOn, freeTogether, toHHMM, toMinutes, type EventData } from '../..
 import { useItems } from '../../lib/hooks'
 import { getLang, t } from '../../lib/i18n'
 import type { ISODate, Item, Member, Space } from '../../lib/types'
+import { parseIcs } from '../../lib/ics'
+import type { BucketData } from '../bucket/BucketScreen'
+import type { SwipeData } from '../match/matchLogic'
+import { ideaFor } from './dateIdea'
 
 const HOUR_PX = 52
 
@@ -71,6 +75,21 @@ export function Timetable({ space }: { space: Space }) {
   const free = freeTogether(all.map((e) => e.data), date)
   const me = space.members.find((m) => m.id === space.me)!
   const partner = space.members.find((m) => m.id !== space.me) ?? null
+  const bucket = useItems<BucketData>('bucket')
+  const swipes = useItems<SwipeData>('swipe')
+  // Today, only what's left of the day (from the next half hour).
+  const nowNext = Math.ceil((new Date().getHours() * 60 + new Date().getMinutes()) / 30) * 30
+  const ahead = date === today ? free.map((f) => ({ ...f, start: toHHMM(Math.max(toMinutes(f.start), nowNext)) })).filter((f) => toMinutes(f.start) < toMinutes(f.end)) : free
+  const longSlot = partner && date >= today ? ahead.find((f) => toMinutes(f.end) - toMinutes(f.start) >= 120) : undefined
+  const idea = longSlot ? ideaFor(date, longSlot, bucket.data ?? [], swipes.data ?? [], space.me, partner?.id) : null
+  const { busy: planning, run: runPlan } = useSubmit()
+
+  async function planIdea() {
+    if (!idea || !longSlot) return
+    const end = toHHMM(Math.min(toMinutes(longSlot.start) + 120, toMinutes(longSlot.end)))
+    const data: EventData = { title: `${idea.emoji} ${t(idea.title)}`, date, start: longSlot.start, end, who: 'both', repeat: 'none', until: null }
+    if (await runPlan(() => api.addItem('event', data))) events.reload()
+  }
 
   return (
     <>
@@ -123,7 +142,22 @@ export function Timetable({ space }: { space: Space }) {
           onAdd={(start, who) => setDraft({ start, who, date })}
           onEdit={(item) => setDraft({ item, start: item.data.start, who: item.data.who, date })}
         />
+        {idea && longSlot && (
+          <div className="tt-idea">
+            <p className="small">
+              💡 {t('Free {from}–{to}. How about:', { from: longSlot.start, to: longSlot.end })} <strong>{idea.emoji} {t(idea.title)}</strong>
+              <span className="muted">
+                {' '}
+                · {idea.from === 'match' ? t('you both liked it') : idea.from === 'bucket' ? t('from our bucket list') : t('an idea')}
+              </span>
+            </p>
+            <button className="button small" onClick={planIdea} disabled={planning}>
+              {t('Plan it')}
+            </button>
+          </div>
+        )}
         <p className="muted small tt-hint">{t('Tap an empty spot to add a plan there. Tap a plan to change it.')}</p>
+        <IcsImport me={space.me} existing={all} onDone={events.reload} />
       </section>
 
       {draft && (
@@ -423,5 +457,49 @@ function EventForm({ space, draft, onDone }: { space: Space; draft: Draft; onDon
         </button>
       )}
     </form>
+  )
+}
+
+/** Import my classes or work shifts from a calendar file (.ics from Apple or Google Calendar). */
+function IcsImport({ me, existing, onDone }: { me: string; existing: Item<EventData>[]; onDone: () => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const { busy, run } = useSubmit()
+
+  async function read(file: File) {
+    const today = todayISO()
+    const list = parseIcs(await file.text(), me, today, addDays(today, 120))
+    const key = (e: EventData) => `${e.title}|${e.date}|${e.start}|${e.who}`
+    const have = new Set(existing.map((e) => key(e.data)))
+    const fresh = list.filter((e) => !have.has(key(e))).slice(0, 200)
+    if (!fresh.length) return setNote(list.length ? t('Everything in that file is already here.') : t('No timed plans found in that file.'))
+    if (!window.confirm(t('Add {n} plans from {file}?', { n: fresh.length, file: file.name }))) return
+    const ok = await run(async () => {
+      for (const e of fresh) await api.addItem('event', e)
+    })
+    if (ok) {
+      setNote(t('Added {n} plans ✓', { n: fresh.length }))
+      onDone()
+    }
+  }
+
+  return (
+    <div className="tt-import">
+      <button className="button small" onClick={() => input.current?.click()} disabled={busy}>
+        📥 {busy ? t('Adding…') : t('Import from a calendar file (.ics)')}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept=".ics,text/calendar"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void read(f)
+        }}
+      />
+      {note && <p className="muted small">{note}</p>}
+    </div>
   )
 }

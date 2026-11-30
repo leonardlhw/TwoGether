@@ -16,6 +16,17 @@ export interface GoalData {
   who?: string
   /** Who last moved it forward. */
   lastBy?: string
+  /** Where it stood at the end of each day it changed (for the progress chart). */
+  history?: { day: ISODate; value: number }[]
+}
+
+/** The history with today's value set (one point per day, at most the last 120 days it changed). */
+export function withHistory(g: GoalData, value: number, day: ISODate): { day: ISODate; value: number }[] {
+  const list = (g.history ?? []).filter((h) => h.day !== day)
+  // Older goals have no history: start from where they were before this change.
+  if (!g.history?.length && g.current !== value) list.push({ day: '', value: g.current })
+  list.push({ day, value })
+  return list.slice(-120)
 }
 
 export interface GoalIdea {

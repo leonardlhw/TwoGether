@@ -5577,3 +5577,29 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
 .year-card .sleep-stats strong { font-size: 0.85rem; }
 .year-categories li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
 .year-card > .button { width: 100%; margin-top: 10px; }
+
+/* To-do checklist. */
+.todo-steps { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 2px; }
+.todo-steps li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.todo-steps .check { flex: 1; min-width: 0; }
+.todo-steps .step-done { text-decoration: line-through; opacity: 0.6; }
+.todo-step-add { display: flex; gap: 8px; }
+.todo-step-add input { flex: 1; min-width: 0; }
+.due-chip.steps.all { opacity: 0.7; }
+
+/* Goal progress line. */
+.goal-chart { margin: 6px 0 2px; }
+.goal-chart-plot { position: relative; }
+.goal-chart-readout { margin: 0 0 2px; }
+.goal-chart svg { width: 100%; height: 70px; display: block; touch-action: pan-y; overflow: visible; }
+.goal-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.goal-chart-target { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; opacity: 0.6; }
+.goal-chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+
+/* Timetable: date idea and calendar import. */
+.tt-idea { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.tt-idea p { margin: 0; flex: 1; min-width: 0; }
+.tt-idea .button { flex: none; }
+.tt-import { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
+.tt-import p { margin: 0; }
+.field .todo-steps input[type='checkbox'] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; accent-color: var(--accent); -webkit-appearance: auto; appearance: auto; border-radius: 4px; background: none; display: inline-block; }

@@ -11,7 +11,7 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { DEFAULT_BUDGET, formatMoney, type BudgetData } from '../../lib/money'
 import type { Item, Space } from '../../lib/types'
-import { EMOJIS, IDEAS, isDone, pace, percent, type GoalData, type GoalIdea, type GoalKind } from './goalLogic'
+import { EMOJIS, IDEAS, isDone, pace, percent, withHistory, type GoalData, type GoalIdea, type GoalKind } from './goalLogic'
 
 export function Goals({ space }: { space: Space }) {
   const goals = useItems<GoalData>('goal')
@@ -128,7 +128,8 @@ function GoalCard(props: { goal: Item<GoalData>; space: Space; currency: string;
 
   async function step(by: number, el?: Element | null) {
     const current = Math.max(0, Math.round((g.current + by) * 100) / 100)
-    if (await run(() => api.updateItem<GoalData>(goal.id, { ...g, current: Math.min(current, g.target), lastBy: space.me }))) {
+    const next = Math.min(current, g.target)
+    if (await run(() => api.updateItem<GoalData>(goal.id, { ...g, current: next, lastBy: space.me, history: withHistory(g, next, todayISO()) }))) {
       setAdd('')
       if (g.current < g.target && current >= g.target) celebrate(['🎉', '🏆', '✨', '🥳'], null, 30)
       else if (by > 0) floatText(`+${by}`, el)
@@ -165,6 +166,8 @@ function GoalCard(props: { goal: Item<GoalData>; space: Space; currency: string;
           <CountUp value={pct} format={(n) => `${Math.round(n)}%`} />
         </strong>
       </div>
+
+      <GoalChart goal={g} currency={currency} />
 
       {p && (
         <p className={p.daysLeft < 0 ? 'small warn-text' : 'muted small'}>
@@ -327,5 +330,49 @@ function GoalForm(props: { space: Space; currency: string; goal?: Item<GoalData>
         </button>
       )}
     </form>
+  )
+}
+
+/** How the goal grew: one line from start to now, against the target (dashed). Shown after two changes. */
+function GoalChart({ goal, currency }: { goal: GoalData; currency: string }) {
+  const points = (goal.history ?? []).filter((h) => h.day)
+  const [hover, setHover] = useState<number | null>(null)
+  if (points.length < 2 || goal.target <= 0) return null
+  const W = 300
+  const H = 70
+  const pad = 4
+  const first = new Date(`${points[0].day}T12:00:00`).getTime()
+  const last = new Date(`${points[points.length - 1].day}T12:00:00`).getTime()
+  const span = Math.max(1, last - first)
+  const x = (day: string) => pad + ((new Date(`${day}T12:00:00`).getTime() - first) / span) * (W - pad * 2)
+  const y = (v: number) => H - pad - (Math.min(v, goal.target) / goal.target) * (H - pad * 2)
+  const line = points.map((p) => `${x(p.day).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
+  const shown = hover === null ? points[points.length - 1] : points[hover]
+  return (
+    <div className="goal-chart">
+      <p className="muted small goal-chart-readout">
+        {formatDate(shown.day)} · <strong>{amount(goal, shown.value, currency)}</strong>
+      </p>
+      <div className="goal-chart-plot">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={t('Progress from {from} to {to}', { from: amount(goal, points[0].value, currency), to: amount(goal, points[points.length - 1].value, currency) })}
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          const px = ((e.clientX - r.left) / r.width) * W
+          let best = 0
+          points.forEach((p, i) => Math.abs(x(p.day) - px) < Math.abs(x(points[best].day) - px) && (best = i))
+          setHover(best)
+        }}
+        onPointerLeave={() => setHover(null)}
+      >
+        <line x1={pad} x2={W - pad} y1={y(goal.target)} y2={y(goal.target)} className="goal-chart-target" />
+        <polyline points={line} className="goal-chart-line" />
+      </svg>
+      <span className="goal-chart-dot" style={{ left: `${(x(shown.day) / W) * 100}%`, top: `${(y(shown.value) / H) * 100}%` }} aria-hidden />
+      </div>
+    </div>
   )
 }
