@@ -4,6 +4,17 @@
     "new": [],
     "fixed": [
       {
+        "en": "Sending a chat message is smooth: no blink or jump",
+        "zh": "发送消息更顺滑：不再闪一下或跳动"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-11-30",
+    "new": [],
+    "fixed": [
+      {
         "en": "Names under the moment circles are easy to read on any sky",
         "zh": "动态圆圈下的名字在任何天空背景下都清楚"
       }

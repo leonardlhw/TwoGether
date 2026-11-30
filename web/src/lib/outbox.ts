@@ -11,8 +11,12 @@ export interface Outgoing {
   key: string
   data: Record<string, unknown>
   at: string
-  /** 'sending' now, 'waiting' for a connection, or 'failed' (the server said no: only a tap retries). */
-  state: 'sending' | 'waiting' | 'failed'
+  /**
+   * 'sending' now, 'waiting' for a connection, 'failed' (the server said no: only a tap retries), or
+   * 'sent': on the server, kept here (as `item`) until the chat list has it, so the bubble never blinks.
+   */
+  state: 'sending' | 'waiting' | 'failed' | 'sent'
+  item?: { id: string; owner: string; createdAt: string; updatedAt: string; visibility: string; kind: string; data: Record<string, unknown> }
 }
 
 const KEY = 'twogether.outbox'
@@ -23,8 +27,8 @@ const sentListeners = new Set<() => void>()
 function read(): Outgoing[] {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Outgoing[]
-    // Anything that was mid-send when the app closed is waiting now.
-    return Array.isArray(saved) ? saved.map((o) => (o.state === 'sending' ? { ...o, state: 'waiting' } : o)) : []
+    // Anything that was mid-send when the app closed is waiting now; sent ones are in the chat already.
+    return Array.isArray(saved) ? saved.filter((o) => o.state !== 'sent').map((o) => (o.state === 'sending' ? { ...o, state: 'waiting' } : o)) : []
   } catch {
     return []
   }
@@ -40,13 +44,31 @@ function set(next: Outgoing[]) {
   listeners.forEach((l) => l())
 }
 
+/** Server id -> the key the bubble had while sending, so it keeps its place on screen (no re-mount). */
+const localKeys = new Map<string, string>()
+export const keyFor = (id: string) => localKeys.get(id) ?? id
+export const wasSentFromHere = (id: string) => localKeys.has(id)
+
+/** The chat list now has these messages: their outbox copies can go. */
+export function settleSent(ids: string[]) {
+  const done = new Set(ids)
+  if (list.some((o) => o.state === 'sent' && o.item && done.has(o.item.id))) set(list.filter((o) => !(o.state === 'sent' && o.item && done.has(o.item.id))))
+}
+
 const patch = (key: string, state: Outgoing['state']) => set(list.map((o) => (o.key === key ? { ...o, state } : o)))
 
 async function attempt(o: Outgoing): Promise<boolean> {
   patch(o.key, 'sending')
   try {
-    await sendWrite('POST', '/api/items', { kind: 'chat', data: o.data, visibility: 'shared' })
-    set(list.filter((x) => x.key !== o.key))
+    const item = (await sendWrite('POST', '/api/items', { kind: 'chat', data: o.data, visibility: 'shared' })) as Outgoing['item']
+    if (item?.id) {
+      localKeys.set(item.id, o.key)
+      set(list.map((x) => (x.key === o.key ? { ...x, state: 'sent', item } : x)))
+      // In case the chat never shows it (closed meanwhile): let it go after a while.
+      setTimeout(() => settleSent([item.id]), 15_000)
+    } else {
+      set(list.filter((x) => x.key !== o.key))
+    }
     sentListeners.forEach((l) => l())
     return true
   } catch (e) {
@@ -71,7 +93,7 @@ export async function flushOutbox(includeFailed = false) {
   flushing = true
   try {
     for (const o of [...list]) {
-      if (o.state === 'sending' || (o.state === 'failed' && !includeFailed)) continue
+      if (o.state === 'sending' || o.state === 'sent' || (o.state === 'failed' && !includeFailed)) continue
       if (!(await attempt(o))) break
     }
   } finally {
@@ -81,7 +103,7 @@ export async function flushOutbox(includeFailed = false) {
 
 export function retryOne(key: string) {
   const o = list.find((x) => x.key === key)
-  if (o && o.state !== 'sending') void attempt(o)
+  if (o && o.state !== 'sending' && o.state !== 'sent') void attempt(o)
 }
 
 export function discardOne(key: string) {

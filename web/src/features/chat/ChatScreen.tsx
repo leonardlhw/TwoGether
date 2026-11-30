@@ -25,7 +25,7 @@ import type { MemoryData } from '../memories/MemoriesScreen'
 import type { ShoppingData } from '../shopping/ShoppingScreen'
 import type { TodoData } from '../plan/todoLogic'
 import type { Item, Space } from '../../lib/types'
-import { discardOne, onOutboxSent, retryOne, sendChat, useNetworkOnline, useOutbox, type Outgoing } from '../../lib/outbox'
+import { discardOne, keyFor, onOutboxSent, retryOne, sendChat, settleSent, useNetworkOnline, useOutbox, wasSentFromHere, type Outgoing } from '../../lib/outbox'
 import { bubbleColor, ChatThemeSheet, ChatWallpaper, DEFAULT_CHAT_THEME, type ChatThemeData } from './ChatTheme'
 import { markChat, statusOf, tickFor, type ChatStatusData, type Tick } from './chatStatus'
 import { DoodleSheet } from './DoodleSheet'
@@ -217,8 +217,16 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const onSent = props.onSent
   useEffect(() => onOutboxSent(onSent), [onSent])
 
-  // The server sends newest first; a chat reads oldest first.
-  const list = [...(props.messages ?? [])].reverse()
+  // The server sends newest first; a chat reads oldest first. Messages I just sent stay on screen
+  // (from the outbox) until the list from the server has them, so nothing blinks or jumps.
+  const serverList = [...(props.messages ?? [])].reverse()
+  const serverIds = new Set(serverList.map((m) => m.id))
+  const justSent = outbox.filter((o) => o.state === 'sent' && o.item && !serverIds.has(o.item.id)).map((o) => o.item as unknown as Item<ChatData>)
+  const list = justSent.length ? [...serverList, ...justSent] : serverList
+  const waiting = outbox.filter((o) => o.state !== 'sent')
+  useEffect(() => {
+    if (props.messages) settleSent(props.messages.map((m) => m.id))
+  }, [props.messages])
   // Changes to the chat (wallpaper, pins…), shown between the messages at the time they happened.
   const events = useItems<ChatEventData>('chat_event', 100)
   const oldest = list[0]?.createdAt ?? ''
@@ -259,10 +267,14 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     }
   }, [newest, latestFromPartner, statuses, myStatus])
 
+  const lastNewest = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
     // Only the message list scrolls, and the keyboard doesn't shrink it: leave room so the newest message clears it.
     document.documentElement.style.setProperty('--kb', `${keyboard}px`)
-    scrollToEnd()
+    // My own message that just went out was already on screen (and is being scrolled to smoothly): don't jump.
+    const ownJustArrived = !!newest && newest.id !== lastNewest.current && wasSentFromHere(newest.id)
+    lastNewest.current = newest?.id
+    if (!ownJustArrived) scrollToEnd()
   }, [newest?.id, keyboard, panel])
   useEffect(() => () => void document.documentElement.style.removeProperty('--kb'), [])
 
@@ -462,7 +474,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             <p className="muted">{partner ? t('Say hi to {name}!', { name: partner.displayName }) : t('Your partner has not joined yet.')}</p>
           </div>
         )}
-        {mergeTimeline(list, shownEvents).map((entry) => {
+        {[...mergeTimeline(list, shownEvents).map((entry) => {
           if (entry.kind === 'event') {
             const e = entry.item
             const look = describeEvent(e, nameOf(e.owner), e.owner === space.me)
@@ -485,13 +497,13 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           lastDay = day
           const mine = m.owner === space.me && !m.data.bot
           return (
-            <div key={m.id} id={`msg-${m.id}`}>
+            <div key={keyFor(m.id)} id={`msg-${m.id}`}>
               {showDay && <p className="chat-day">{dayLabel(m.createdAt)}</p>}
               <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash === m.id && 'flash'].filter(Boolean).join(' ')}>
                 <SwipeToReply onReply={() => startReply(m)}>
                   <Message
                     m={m}
-                    pop={m.id === newest?.id}
+                    pop={m.id === newest?.id && !wasSentFromHere(m.id)}
                     tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
                     nameOf={nameOf}
                     genderOf={genderOf}
@@ -506,12 +518,15 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
               </div>
             </div>
           )
-        })}
-        {outbox.map((o) => (
-          <div key={o.key} className="bubble-row mine outgoing">
-            <OutgoingMessage item={o} />
+        }),
+        // Still on its way: the same row it will keep once sent (same key), so it doesn't jump.
+        ...waiting.map((o) => (
+          <div key={o.key}>
+            <div className="bubble-row mine outgoing">
+              <OutgoingMessage item={o} />
+            </div>
           </div>
-        ))}
+        ))]}
         {photos.status && <p className="chat-day">{photos.status}</p>}
         {partnerTyping && (
           <div className="bubble-row typing-row" aria-label={t('{name} is typing', { name: partner?.displayName ?? '' })}>
@@ -917,18 +932,19 @@ function OutgoingMessage({ item }: { item: Outgoing }) {
     <div className={sending ? 'outgoing-msg' : 'outgoing-msg not-sent'}>
       <button type="button" className={d.sticker ? 'sticker-msg' : 'bubble'} onClick={() => retryOne(item.key)} disabled={sending}>
         {d.sticker ? <Sticker code={d.sticker} size="big" /> : <p>{d.text ?? preview(d)}</p>}
-        <span className="bubble-time">
+        <span className="bubble-time" aria-label={label}>
           {clock(item.at)} {sending ? '🕓' : '❗'}
         </span>
       </button>
-      <p className="outgoing-state" role={sending ? undefined : 'alert'}>
-        {label}
-        {!sending && (
+      {/* While it's simply sending, it looks like any sent message (a clock instead of the tick): no extra line. */}
+      {!sending && (
+        <p className="outgoing-state" role="alert">
+          {label}
           <button type="button" className="link-button" onClick={() => confirm(t('Delete this message?')) && discardOne(item.key)}>
             {t('Delete')}
           </button>
-        )}
-      </p>
+        </p>
+      )}
     </div>
   )
 }

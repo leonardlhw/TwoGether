@@ -5342,7 +5342,6 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
   max-width: 100%;
   font: inherit;
   text-align: left;
-  opacity: 0.75;
 }
 .outgoing-msg > .sticker-msg {
   background: none;
