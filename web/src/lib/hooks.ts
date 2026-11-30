@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { usePending, withPending } from './pending'
 import { api, getToken, onAuthChange } from './api'
 import { getLang, onLangChange, type Lang } from './i18n'
 import { getLiveStatus, isOnline, isTyping, onLiveStatus, onPresence, onTopic, type LiveStatus } from './live'
@@ -72,5 +73,9 @@ export function useSpace(): Loaded<Space> {
 /** Items of one kind. With `latest`, only the newest ones, newest first. */
 export function useItems<T>(kind: string, latest?: number): Loaded<Item<T>[]> {
   const key = `items.${kind}.${latest ?? 'all'}`
-  return useLiveData(kind, () => api.listItems<T>(kind, latest, readCache<Item<T>[]>(key)), key)
+  const loaded = useLiveData(kind, () => api.listItems<T>(kind, latest, readCache<Item<T>[]>(key)), key)
+  // Our offline changes, on top of what the server has, until they're sent.
+  const pending = usePending()
+  const data = useMemo(() => withPending(kind, loaded.data, latest !== undefined), [kind, loaded.data, latest, pending])
+  return data === loaded.data ? loaded : { ...loaded, data }
 }

@@ -14,6 +14,7 @@ import { markChat, statusOf, type ChatStatusData } from './chat/chatStatus'
 import { LeaveBanner } from './more/LeaveBanner'
 import { InAppBanner } from '../components/InAppBanner'
 import { PermissionBanner } from '../components/PermissionBanner'
+import { PendingPill } from '../components/PendingPill'
 import { FloatingPets } from './pets/FloatingPet'
 import { TouchOverlay } from './touch/LiveTouch'
 import { NotificationBell } from './inbox/NotificationBell'
@@ -258,6 +259,7 @@ export function Shell({ space }: { space: Space }) {
       <TouchOverlay space={space} />
       <InAppBanner space={space} tab={tab} goTo={setTab} />
       <PermissionBanner />
+      <PendingPill />
       <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>

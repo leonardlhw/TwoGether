@@ -5504,3 +5504,11 @@ body { background: transparent; }
   color: var(--success, #2f9e66);
   margin: 0;
 }
+
+/* Offline changes still on this phone. */
+.pending-pill {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 850; top: calc(env(safe-area-inset-top) + 6px);
+  border: 0; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.8rem; max-width: calc(100% - 24px);
+  background: var(--surface); color: var(--text); box-shadow: 0 6px 18px rgb(0 0 0 / 0.16), 0 0 0 1px var(--border);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}

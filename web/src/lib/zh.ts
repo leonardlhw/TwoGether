@@ -1637,4 +1637,6 @@ export const zh: Record<string, string> = {
   "That username is taken. Pick another one.": "这个用户名已被使用，请换一个。",
   "Please sign in again.": "请重新登录。",
   "Tip: tap a message to react, reply or pin it": "提示：点一下消息可以回应、回复或置顶",
+  '1 change saves when you’re online': '1 项更改会在联网后保存',
+  '{n} changes save when you’re online': '{n} 项更改会在联网后保存',
 }

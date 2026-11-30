@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { api, ApiError } from './api'
+import { ApiError, sendWrite } from './api'
 import { onLiveStatus } from './live'
 
 /**
@@ -45,7 +45,7 @@ const patch = (key: string, state: Outgoing['state']) => set(list.map((o) => (o.
 async function attempt(o: Outgoing): Promise<boolean> {
   patch(o.key, 'sending')
   try {
-    await api.addItem('chat', o.data)
+    await sendWrite('POST', '/api/items', { kind: 'chat', data: o.data, visibility: 'shared' })
     set(list.filter((x) => x.key !== o.key))
     sentListeners.forEach((l) => l())
     return true

@@ -1,4 +1,5 @@
 import { setCacheOwner } from './cache'
+import { clearPending, isOffline, queueAdd, queueRemove, queueUpdate, rememberKinds } from './pending'
 import { t } from './i18n'
 import type { ISODate, Item, Space, SpaceState, Visibility } from './types'
 
@@ -26,6 +27,7 @@ export function getToken(): string | null {
 }
 
 export function setToken(next: string | null): void {
+  if (next !== token) clearPending() // offline changes belong to whoever made them
   token = next
   setCacheOwner(next) // another account (or signed out): never show the old saved data
   try {
@@ -78,6 +80,19 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
+}
+
+/** A write straight to the server (no offline queue). */
+export const sendWrite = (method: string, path: string, body?: unknown) => request<unknown>(method, path, body)
+
+/** Try now; with no connection, keep it on this phone (shown straight away) and send it later. */
+async function orLater<T>(now: () => Promise<T>, later: () => T): Promise<T> {
+  try {
+    return await now()
+  } catch (e) {
+    if (isOffline(e)) return later()
+    throw e
+  }
 }
 
 export interface SetUpInput {
@@ -142,6 +157,7 @@ async function listItems<T>(kind: string, latest?: number, have?: Item<T>[] | nu
   for (const item of have ?? []) if (!since || item.updatedAt > since) since = item.updatedAt
   const result = await queryList({ kind, latest, since })
   const fresh = result.items as Item<T>[]
+  rememberKinds(fresh)
   if (!result.ids) return fresh
   const byId = new Map<string, Item<T>>()
   for (const item of have ?? []) byId.set(item.id, item)
@@ -216,8 +232,22 @@ export const api = {
    */
   listItems,
   addItem: <T>(kind: string, data: T, visibility: Visibility = 'shared') =>
-    request<Item<T>>('POST', '/api/items', { kind, data, visibility }),
+    orLater(
+      () => request<Item<T>>('POST', '/api/items', { kind, data, visibility }),
+      () => queueAdd(kind, data, visibility),
+    ),
   updateItem: <T>(id: string, data: T, visibility?: Visibility) =>
-    request<Item<T>>('PUT', `/api/items/${id}`, { data, visibility }),
-  removeItem: (id: string) => request<void>('DELETE', `/api/items/${id}`),
+    id.startsWith('local-')
+      ? Promise.resolve(queueUpdate(id, data, visibility))
+      : orLater(
+          () => request<Item<T>>('PUT', `/api/items/${id}`, { data, visibility }),
+          () => queueUpdate(id, data, visibility),
+        ),
+  removeItem: (id: string) =>
+    id.startsWith('local-')
+      ? Promise.resolve(queueRemove(id))
+      : orLater(
+          () => request<void>('DELETE', `/api/items/${id}`),
+          () => queueRemove(id),
+        ),
 }
