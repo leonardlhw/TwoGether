@@ -176,6 +176,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const [themeOpen, setThemeOpen] = useState(false)
   const [acting, setActing] = useState<Item<ChatData> | null>(null)
   const [mediaOpen, setMediaOpen] = useState(false)
+  /** Reactions I just tapped, shown until the chat list from the server has them. */
+  const [myReactions, setMyReactions] = useState<Record<string, Record<string, string>>>({})
   const [savedNote, setSavedNote] = useState<string | null>(null)
   /** Turn a message into a to-do, a shopping item or a memory. */
   async function saveAs(m: Item<ChatData>, as: 'todo' | 'shopping' | 'memory') {
@@ -222,10 +224,22 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const serverList = [...(props.messages ?? [])].reverse()
   const serverIds = new Set(serverList.map((m) => m.id))
   const justSent = outbox.filter((o) => o.state === 'sent' && o.item && !serverIds.has(o.item.id)).map((o) => o.item as unknown as Item<ChatData>)
-  const list = justSent.length ? [...serverList, ...justSent] : serverList
+  const merged = justSent.length ? [...serverList, ...justSent] : serverList
+  const list = Object.keys(myReactions).length
+    ? merged.map((m) => (myReactions[m.id] && !sameReactions(myReactions[m.id], m.data.reactions) ? { ...m, data: { ...m.data, reactions: myReactions[m.id] } } : m))
+    : merged
   const waiting = outbox.filter((o) => o.state !== 'sent')
   useEffect(() => {
-    if (props.messages) settleSent(props.messages.map((m) => m.id))
+    if (!props.messages) return
+    settleSent(props.messages.map((m) => m.id))
+    // The server has caught up with reactions I tapped: stop overriding them.
+    setMyReactions((all) => {
+      const done = props.messages!.filter((m) => all[m.id] && sameReactions(all[m.id], m.data.reactions)).map((m) => m.id)
+      if (!done.length) return all
+      const next = { ...all }
+      for (const id of done) delete next[id]
+      return next
+    })
   }, [props.messages])
   // Changes to the chat (wallpaper, pins…), shown between the messages at the time they happened.
   const events = useItems<ChatEventData>('chat_event', 100)
@@ -358,11 +372,24 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }
 
   /** Tapping my current reaction again takes it away. */
+  /** Shown straight away (before the server answers); if saving fails, it goes back and says so. */
   async function react(m: Item<ChatData>, emoji: string) {
-    const reactions = { ...m.data.reactions }
+    const current = myReactions[m.id] ?? m.data.reactions
+    const reactions = { ...current }
     if (reactions[space.me] === emoji) delete reactions[space.me]
     else reactions[space.me] = emoji
-    await api.updateItem(m.id, { ...m.data, reactions }).catch(() => {})
+    setMyReactions((all) => ({ ...all, [m.id]: reactions }))
+    try {
+      await api.updateItem(m.id, { ...m.data, reactions })
+    } catch {
+      setMyReactions((all) => {
+        const next = { ...all }
+        delete next[m.id]
+        return next
+      })
+      setSavedNote(t('Couldn’t add the reaction. Try again.'))
+      setTimeout(() => setSavedNote(null), 2500)
+    }
     props.onSent()
   }
 
@@ -855,6 +882,12 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
 
 const PAGE = 40
 
+function sameReactions(a: Record<string, string> | undefined, b: Record<string, string> | undefined) {
+  const x = a ?? {}
+  const y = b ?? {}
+  return Object.keys(x).length === Object.keys(y).length && Object.keys(x).every((k) => x[k] === y[k])
+}
+
 interface RowActions {
   reply: (m: Item<ChatData>) => void
   tap: (m: Item<ChatData>) => void
@@ -905,7 +938,7 @@ const ChatRow = memo(
   // Lists come back as fresh objects after each reload: compare what's shown, not object identity.
   (a, b) =>
     a.m.id === b.m.id &&
-    a.m.updatedAt === b.m.updatedAt &&
+    (a.m === b.m || (a.m.updatedAt === b.m.updatedAt && JSON.stringify(a.m.data) === JSON.stringify(b.m.data))) &&
     a.showDay === b.showDay &&
     a.mine === b.mine &&
     a.flash === b.flash &&

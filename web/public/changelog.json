@@ -4,6 +4,17 @@
     "new": [],
     "fixed": [
       {
+        "en": "Reactions in chat show up straight away",
+        "zh": "聊天回应会立刻显示"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-11-30",
+    "new": [],
+    "fixed": [
+      {
         "en": "Chat is faster: smoother typing and scrolling; older messages load as you scroll up",
         "zh": "聊天更快：打字和滑动更顺，往上滑会加载更早的消息"
       }
