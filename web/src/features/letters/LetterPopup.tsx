@@ -6,7 +6,7 @@ import { t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import type { Tab } from '../Shell'
-import { autoReason, markOpened, OPEN_LETTER_KEY, openedIds, type LetterData } from './LettersScreen'
+import { autoReason, markOpened, OPEN_LETTER_KEY, openedIds, reportOpenedEarlier, type LetterData } from './LettersScreen'
 
 const SEEN_KEY = 'twogether.lettersPopped'
 
@@ -37,6 +37,9 @@ export function LetterPopup({ space, goTo }: { space: Space; goTo: (tab: Tab) =>
   const [opened, setOpened] = useState(false)
   /** The letter on screen once its envelope is opened (it then counts as read, but stays shown here). */
   const [showing, setShowing] = useState<Item<LetterData> | null>(null)
+
+  // Letters read here before the app kept track: let the writer know they were opened.
+  useEffect(() => reportOpenedEarlier(letters.data, space.me), [letters.data, space.me])
 
   // First time on this phone: only letters from now on pop up, not every old one.
   useEffect(() => {

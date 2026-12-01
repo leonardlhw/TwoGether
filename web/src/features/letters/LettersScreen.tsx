@@ -3,9 +3,9 @@ import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { daysBetween, daysLeftLabel, formatLongDate, timeAgo, todayISO } from '../../lib/dates'
+import { daysBetween, daysLeftLabel, formatLongDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { getLang, t } from '../../lib/i18n'
 import type { ISODate, Item, Space } from '../../lib/types'
 import { Segmented } from '../../components/Segmented'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -35,6 +35,8 @@ export interface LetterData {
   fromAuto?: string
   /** When the person it's for first opened it (set by the server). */
   openedAt?: string
+  /** Opened before the app kept track (we don't know exactly when). */
+  openedEarlier?: boolean
 }
 
 /** Why an automatic letter reached me: it answers something I just did. */
@@ -99,9 +101,28 @@ export function MiniEnvelope({ open }: { open: boolean }) {
   )
 }
 
+/**
+ * Letters this phone opened before the server kept track (only this phone knew): tell it now, once,
+ * so the writer sees them as opened. No "opened your letter" notification for these.
+ */
+const reported = new Set<string>()
+export function reportOpenedEarlier(letters: Item<LetterData>[] | null | undefined, me: string) {
+  if (!letters) return
+  const mine = new Set(openedIds())
+  for (const l of letters) {
+    if (l.data.to !== me || l.owner === me || l.data.openedAt || !mine.has(l.id) || reported.has(l.id)) continue
+    reported.add(l.id)
+    api.letterOpened(l.id, true).catch(() => reported.delete(l.id))
+  }
+}
+
 /** "Opened · 2h ago" / "Not opened yet", for letters I sent. */
 export function openedLabel(d: LetterData): string {
-  return d.openedAt ? `💌 ${t('Opened · {ago}', { ago: timeAgo(d.openedAt) })}` : `🕊️ ${t('Not opened yet')}`
+  if (!d.openedAt) return `🕊️ ${t('Not opened yet')}`
+  const at = new Date(d.openedAt)
+  const day = at.toLocaleDateString(getLang() === 'zh' ? 'zh-CN' : [], { day: 'numeric', month: 'short' })
+  const time = at.toLocaleTimeString(getLang() === 'zh' ? 'zh-CN' : [], { hour: 'numeric', minute: '2-digit' })
+  return `💌 ${t('Opened · {date}, {time}', { date: day, time })}`
 }
 
 export function LettersScreen({ space }: { space: Space }) {

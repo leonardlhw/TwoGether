@@ -1366,6 +1366,8 @@ export const zh: Record<string, string> = {
   "Answered, hidden": "已回答，先保密",
   "Waiting for {name}…": "等待 {name}…",
   "Let me think a moment…": "让我想一想…",
+  "Opened · before {date}": "已打开 · {date} 之前",
+  "Opened · {date}, {time}": "已打开 · {date} {time}",
   "Something went wrong. Try again.": "出了点问题，请再试一次。",
   "You can change or remove it until {name} opens it.": "在 {name} 打开之前，你可以修改或删除它。",
   "Edit letter": "修改信",

@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-01",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Letters your partner read before today now show as opened too (from last night), and every opened letter shows the date and time",
+        "zh": "对方在今天之前读过的信也会显示已打开（记为昨晚），每封已打开的信都会显示日期和时间"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
     "new": [
       {
         "en": "Letters you sent show whether your partner opened them (open or sealed envelope), and you get a notification when they do. Automatic letters show it too",

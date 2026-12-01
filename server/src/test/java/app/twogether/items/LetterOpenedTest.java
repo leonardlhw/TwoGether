@@ -52,6 +52,12 @@ class LetterOpenedTest {
         assertThat(status("PUT", "/api/items/" + id, alex, data)).isEqualTo(403);
         assertThat(status("DELETE", "/api/items/" + id, alex, null)).isEqualTo(403);
         assertThat(call("GET", "/api/items?kind=letter", alex, null).get(0).get("data").get("title").asString()).isEqualTo("Hi again");
+
+        // A letter read before the app kept track: Sam's phone reports it, marked "earlier".
+        JsonNode old = call("POST", "/api/items", alex, "{\"kind\":\"letter\",\"data\":{\"to\":\"" + samId + "\",\"title\":\"Old one\",\"body\":\"x\",\"openOn\":\"2026-01-01\",\"openAt\":\"\"}}");
+        JsonNode reported = call("POST", "/api/items/" + old.get("id").asString() + "/opened?earlier=true", sam, null);
+        assertThat(reported.get("data").get("openedEarlier").asBoolean()).isTrue();
+        assertThat(reported.get("data").get("openedAt").asString()).isNotBlank();
     }
 
     private int status(String method, String path, String token, String body) throws Exception {

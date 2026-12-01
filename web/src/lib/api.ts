@@ -209,7 +209,7 @@ export const api = {
   runBills: () => request<void>('POST', '/api/bills/run'),
   /** A shop page's picture and title (read by the server), for the wishlist. */
   /** I opened a letter written to me: the writer can see it was opened. */
-  letterOpened: (id: string) => request<unknown>('POST', `/api/items/${id}/opened`),
+  letterOpened: (id: string, earlier = false) => request<unknown>('POST', `/api/items/${id}/opened${earlier ? '?earlier=true' : ''}`),
   linkPreview: (url: string) => request<{ title: string; image: string }>('GET', `/api/link-preview?url=${encodeURIComponent(url)}`),
   exportData: () => request<unknown>('GET', '/api/export'),
 
