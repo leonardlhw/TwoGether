@@ -91,18 +91,21 @@ export function StatusCard({ space }: { space: Space }) {
         )}
       </div>
       {error && <p className="error">{error}</p>}
-      {editing && <StatusSheet onClose={() => setEditing(false)} onSaved={statuses.reload} />}
+      {editing && <StatusSheet current={mine?.data ?? null} onClose={() => setEditing(false)} onSaved={statuses.reload} />}
     </section>
   )
 }
 
-function StatusSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [preset, setPreset] = useState<number | null>(0)
-  const [custom, setCustom] = useState('')
-  const [emoji, setEmoji] = useState('🙊')
-  const [minutes, setMinutes] = useState(60)
+/** Opens on what I chose last time (my current status), so changing one thing keeps the rest. */
+function StatusSheet({ current, onClose, onSaved }: { current: StatusData | null; onClose: () => void; onSaved: () => void }) {
+  const presetIndex = current ? STATUS_PRESETS.findIndex((p) => p.text === current.text) : 0
+  const [preset, setPreset] = useState<number | null>(presetIndex >= 0 ? presetIndex : null)
+  const [custom, setCustom] = useState(current && presetIndex < 0 ? current.text : '')
+  const [emoji, setEmoji] = useState(current && presetIndex < 0 ? current.emoji : '🙊')
+  // Its end: the exact time I picked (shown as "Until…"), or "until I change it".
+  const [minutes, setMinutes] = useState(current ? (current.until ? -1 : 0) : 60)
   /** A chosen end ("until Friday 6 pm"), as a local date-time; used when minutes is -1. */
-  const [pickUntil, setPickUntil] = useState(() => localInput(new Date(Date.now() + 3 * 3_600_000)))
+  const [pickUntil, setPickUntil] = useState(() => localInput(current?.until ? new Date(current.until) : new Date(Date.now() + 3 * 3_600_000)))
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
