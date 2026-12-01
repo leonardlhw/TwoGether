@@ -35,6 +35,10 @@
       {
         "en": "Fewer accidental double taps and deletes",
         "zh": "减少误点两次和误删"
+      },
+      {
+        "en": "The top bar stays sharp while switching pages and scrolling",
+        "zh": "切换页面和滑动时，顶部栏保持清晰"
       }
     ],
     "ui": true

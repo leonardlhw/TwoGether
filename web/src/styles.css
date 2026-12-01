@@ -5770,3 +5770,15 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 /* Bigger photo × (finger-sized), and a note instead of a blank screen while loading. */
 .thumb-remove { width: 32px; height: 32px; font-size: 1.1rem; }
 .loading-note { text-align: center; padding: 32px 0; }
+
+/* The top bar stays sharp: no cross-fade between pages (the two copies overlapped and looked blurry),
+   and a solid background instead of a see-through blur (iPhone could draw its text fuzzy while scrolling). */
+::view-transition-group(topbar) { animation: none; }
+::view-transition-old(topbar) { display: none; }
+::view-transition-new(topbar) { animation: none; }
+.topbar {
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
+}
