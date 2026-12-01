@@ -42,3 +42,18 @@ export function nextMilestone(today: ISODate, startDate: ISODate): { days: numbe
   for (let d = now + 1; d < now + 400; d++) if (isMilestoneDay(d)) return { days: d, inDays: d - now }
   return null
 }
+
+/**
+ * A month-versary: today is the same day of the month we got together (on a short month, its last
+ * day stands in for the 29th to 31st). Only on that exact date, and from one month on.
+ * 13 months is { years: 1, months: 1 }.
+ */
+export function monthsTogetherOn(startDate: ISODate | null, today: ISODate): { total: number; years: number; months: number } | null {
+  if (!startDate) return null
+  const [sy, sm, sd] = startDate.split('-').map(Number)
+  const [ty, tm, td] = today.split('-').map(Number)
+  const total = (ty - sy) * 12 + (tm - sm)
+  const lastDay = new Date(Date.UTC(ty, tm, 0)).getUTCDate()
+  if (total < 1 || td !== Math.min(sd, lastDay)) return null
+  return { total, years: Math.floor(total / 12), months: total % 12 }
+}

@@ -44,6 +44,7 @@ import { previousMonth } from '../recap/monthLogic'
 import { TodayCard } from './TodayCard'
 import { NowCard } from './NowCard'
 import { MilestoneCelebration, NextMilestone } from './MilestoneCelebration'
+import { MonthsaryCard } from './MonthsaryCard'
 import { QuickAdd } from './QuickAdd'
 import { LoveCheckIn } from './LoveCheckIn'
 import { MomentsBar } from '../moments/MomentsBar'
@@ -114,6 +115,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
       {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
       <MonthRecapBanner goTo={goTo} />
+      <MonthsaryCard space={space} today={today} />
       {!partner && space.inviteCode && <InviteCard code={space.inviteCode} space={space} />}
       {layout.order
         .filter((id) => !layout.hidden.includes(id))

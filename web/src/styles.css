@@ -5854,3 +5854,47 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 /* Recurring money: the seven weekdays in one even row. */
 .weekday-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
 .weekday-picker .chip { padding: 8px 0; min-width: 0; min-height: 40px; justify-content: center; text-align: center; font-size: 0.85rem; }
+
+/* Month-versary on Us: a happy, glowing card with our avatars being lovey and hearts floating up. */
+.card.monthsary {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  padding-top: 18px;
+  border: 2px solid color-mix(in srgb, #ff6fa0 55%, transparent);
+  background:
+    radial-gradient(circle at 15% 10%, color-mix(in srgb, #ffd36e 35%, transparent), transparent 45%),
+    radial-gradient(circle at 85% 15%, color-mix(in srgb, #ff8ab4 40%, transparent), transparent 50%),
+    linear-gradient(160deg, color-mix(in srgb, #ff7aa8 26%, var(--surface)), color-mix(in srgb, #ffb36b 18%, var(--surface)));
+  box-shadow: 0 0 0 4px color-mix(in srgb, #ff6fa0 14%, transparent), 0 10px 30px color-mix(in srgb, #ff6fa0 28%, transparent);
+  animation: monthsary-glow 2.4s ease-in-out infinite;
+}
+.monthsary-eyebrow { margin: 0; font-weight: 800; letter-spacing: 0.04em; color: color-mix(in srgb, #e23d78 80%, var(--text)); }
+.monthsary-title {
+  margin: 4px 0 0;
+  font-size: clamp(1.45rem, 7vw, 2rem);
+  line-height: 1.15;
+  background: linear-gradient(90deg, #ff4f8b, #ff8a3d, #ff4f8b);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: monthsary-shine 3s linear infinite;
+}
+.monthsary-stage { display: block; width: 100%; padding: 0; margin: 4px 0 0; border: 0; background: none; cursor: pointer; }
+.monthsary-note { margin: 2px 0 0; font-weight: 600; }
+.monthsary-hearts { position: absolute; inset: 0; pointer-events: none; }
+.monthsary-hearts span { position: absolute; bottom: -24px; font-size: 1.1rem; opacity: 0; animation: monthsary-float 4.5s ease-in infinite; }
+.monthsary > :not(.monthsary-hearts) { position: relative; }
+@keyframes monthsary-float {
+  0% { transform: translateY(0) scale(0.7) rotate(-8deg); opacity: 0; }
+  15% { opacity: 0.95; }
+  100% { transform: translateY(-260px) scale(1.15) rotate(10deg); opacity: 0; }
+}
+@keyframes monthsary-shine { to { background-position: 200% center; } }
+@keyframes monthsary-glow {
+  50% { box-shadow: 0 0 0 7px color-mix(in srgb, #ff6fa0 20%, transparent), 0 12px 36px color-mix(in srgb, #ff6fa0 38%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.monthsary, .monthsary-title, .monthsary-hearts span { animation: none; }
+}

@@ -3,6 +3,17 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Month-versary: every month on the date you got together, Us celebrates \"6 months together!\" or \"1 year 1 month together!\" with your avatars being lovey. Only on that day",
+        "zh": "月纪念日：每个月在一起的那一天，“我们”页会庆祝“在一起 6 个月啦！”或“在一起 1 年 1 个月啦！”，还有你们甜蜜的头像。只在当天出现"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Recurring spending and income: every month on a date, or every week on the days you pick (every day, weekdays, weekends, Sundays…), each with a category",
         "zh": "固定支出和收入：每月某一天，或每周你选的日子（每天、工作日、周末、星期日…），都可以选类别"
       }
