@@ -229,10 +229,20 @@ public class LiveHub extends TextWebSocketHandler {
 
     /** Tells `onlyFor` (or both of us in this space, if null) that something under `topic` changed. */
     public void changed(UUID space, String topic, UUID onlyFor) {
+        changed(space, topic, onlyFor, null);
+    }
+
+    /**
+     * Same, carrying the changed item itself (already serialised JSON) so the app can show it at once
+     * instead of asking for the list again. Only for items both of us may see.
+     */
+    public void changed(UUID space, String topic, UUID onlyFor, String itemJson) {
         if (!TOPIC.matcher(topic).matches()) {
             throw new IllegalArgumentException("Bad topic: " + topic);
         }
-        String message = "{\"type\":\"changed\",\"topic\":\"" + topic + "\"}";
+        String message = itemJson == null
+                ? "{\"type\":\"changed\",\"topic\":\"" + topic + "\"}"
+                : "{\"type\":\"changed\",\"topic\":\"" + topic + "\",\"item\":" + itemJson + "}";
         for (Client client : clients.values()) {
             if (client.in(space) && (onlyFor == null || onlyFor.equals(client.memberId()))) {
                 send(client, message);

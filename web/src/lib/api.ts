@@ -58,11 +58,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
+  // On a shaky connection a request can stall for minutes: give up after 12 s so it can be retried.
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), 12_000)
   let res: Response
   try {
-    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: abort.signal })
   } catch {
     throw new ApiError(t("Can't reach TwoGether right now. Check your connection and try again."), 0)
+  } finally {
+    clearTimeout(timer)
   }
 
   if (res.status === 401 && token && !path.startsWith('/api/auth/')) {

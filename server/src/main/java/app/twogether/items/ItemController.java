@@ -163,6 +163,16 @@ public class ItemController {
         limiter.take("write-day:" + me, WRITES_PER_DAY, java.time.Duration.ofDays(1), "That's a lot for one day. Try again tomorrow.");
         if ("chat".equals(r.kind()) && r.data() instanceof tools.jackson.databind.node.ObjectNode d) {
             d.remove("bot"); // only the old @ai helper wrote these; nobody can post as it now
+            // Sent again because the reply got lost on a shaky connection? Give back the saved one.
+            String cid = d.path("cid").asString("");
+            if (cid.matches("out-[a-z0-9-]{1,40}")) {
+                var saved = items.recentChatWithCid(me, cid, Times.now().minusHours(1));
+                if (saved.isPresent()) {
+                    return saved.get();
+                }
+            } else {
+                d.remove("cid");
+            }
         }
         String visibility = visibility(r.visibility(), Item.SHARED);
         OffsetDateTime now = Times.now();
@@ -186,7 +196,7 @@ public class ItemController {
         }
         Item updated = new Item(id, old.kind(), old.ownerId(), visibility, json(r.data()), old.createdAt(), Times.now(), old.spaceId());
         items.update(id, updated.visibility(), updated.data(), updated.updatedAt());
-        announce(old, old.isShared() || updated.isShared());
+        announce(updated, old.isShared() || updated.isShared());
         later(() -> notifier.itemUpdated(old, updated, me));
         watchBudget(updated);
         return updated;
@@ -197,7 +207,7 @@ public class ItemController {
     public void delete(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
         Item item = visibleItem(id, me);
         items.delete(id);
-        announce(item, item.isShared());
+        hub.changed(item.spaceId(), item.kind(), item.isShared() ? null : item.ownerId()); // deleted: the app reloads
     }
 
     private void later(Runnable work) {
@@ -211,8 +221,19 @@ public class ItemController {
     }
 
     /** Shared changes go to both of us (in this space only); private ones only to their owner's devices. */
+    /** Chat messages travel inside the live update (both of us can see them), so they appear instantly. */
+    private static final java.util.Set<String> LIVE_ITEMS = java.util.Set.of("chat", "chat_status");
+
     private void announce(Item item, boolean shared) {
-        hub.changed(item.spaceId(), item.kind(), shared ? null : item.ownerId());
+        String payload = null;
+        if (shared && item.isShared() && LIVE_ITEMS.contains(item.kind())) {
+            try {
+                payload = json.writeValueAsString(item);
+            } catch (RuntimeException e) {
+                payload = null; // the app just reloads the list
+            }
+        }
+        hub.changed(item.spaceId(), item.kind(), shared ? null : item.ownerId(), payload);
     }
 
     /** Someone else's private item, or another couple's, answers "not found", so its existence is not revealed. */

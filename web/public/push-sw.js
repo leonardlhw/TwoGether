@@ -12,8 +12,12 @@ self.addEventListener('push', (event) => {
     typeof data.badge === 'number' && self.navigator.setAppBadge
       ? (data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()).catch(() => {})
       : Promise.resolve()
+  // If the app is open, tell it too, so the new message shows even if its live connection dropped.
+  const tellApp = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    for (const w of windows) w.postMessage({ type: 'push', tag: data.tag || '' })
+  })
   event.waitUntil(
-    badge.then(() => self.registration.showNotification(data.title || 'TwoGether', {
+    Promise.all([tellApp.catch(() => {}), badge]).then(() => self.registration.showNotification(data.title || '💕', {
       body: data.body || '',
       tag: data.tag || 'twogether',
       renotify: true,

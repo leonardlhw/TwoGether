@@ -73,6 +73,9 @@ export function queueUpdate<T>(id: string, data: T, visibility?: Visibility): It
   if (isLocalId(id)) {
     // Not on the server yet: just change what we'll send.
     set(ops.map((o) => (o.op === 'add' && o.key === id ? { ...o, data, visibility: visibility ?? o.visibility } : o)))
+  } else if (ops.some((o) => o.op === 'update' && o.id === id)) {
+    // Already waiting to change this item: only the newest version needs to go (an update sends the whole item).
+    set(ops.map((o) => (o.op === 'update' && o.id === id ? { ...o, data, visibility: visibility ?? o.visibility, at } : o)))
   } else {
     set([...ops, { op: 'update', key: newKey(), kind, id, data, visibility, at }])
   }
@@ -156,9 +159,16 @@ function subscribe(l: () => void) {
   }
 }
 
+/** Saved quietly in the background (read receipts, "seen", settings): never worth a "waiting" note. */
+const BACKGROUND = new Set(['chat_status', 'moment_seen', 'prefs'])
+export const isBackground = (o: PendingOp) => !!o.kind && BACKGROUND.has(o.kind)
+
 export function usePending(): PendingOp[] {
   return useSyncExternalStore(subscribe, () => ops)
 }
+
+/** Everything waiting, oldest first. */
+export const pendingOps = () => ops
 
 export function clearPending() {
   set([])

@@ -50,9 +50,9 @@ public class Notifier {
                 String note = data.path("note").asString("");
                 var message = new PushService.Message(
                         name + " is feeling " + FACES[i] + " " + EN[i],
-                        note.isBlank() ? "Open TwoGether to reply" : note,
+                        note.isBlank() ? "Tap to reply" : note,
                         name + " 现在心情：" + FACES[i] + " " + ZH[i],
-                        note.isBlank() ? "打开 TwoGether 回复 TA" : note,
+                        note.isBlank() ? "点开回复 TA" : note,
                         "mood");
                 partners(from).forEach(id -> push.notify(id, message));
             }
@@ -100,7 +100,7 @@ public class Notifier {
                 if (data.path("bot").asBoolean(false)) {
                     // The AI's answer goes to both of us, under its own name.
                     bothOf(from).forEach(id -> push.notify(id,
-                            new PushService.Message("🤖 TwoGether AI", shorten(body), "🤖 TwoGether AI", shorten(bodyZh), "chat", unreadChats(id))));
+                            new PushService.Message("🤖 AI", shorten(body), "🤖 AI", shorten(bodyZh), "chat", unreadChats(id))));
                 } else {
                     partners(from).forEach(id -> push.notify(id, new PushService.Message(name, shorten(body), name, shorten(bodyZh), "chat", unreadChats(id))));
                 }
@@ -196,8 +196,8 @@ public class Notifier {
                 boolean theyAnswered = items.allOfKind(from.spaceId(), "answer").stream()
                         .anyMatch(a -> !a.ownerId().equals(from.id()) && day.equals(json.readTree(a.data()).path("day").asString("")));
                 partners(from).forEach(id -> push.notify(id, theyAnswered
-                        ? new PushService.Message("💬 " + name + " answered too!", "Open TwoGether to see each other's answers 💕",
-                                "💬 " + name + " 也回答了！", "打开 TwoGether 看看彼此的答案 💕", "question")
+                        ? new PushService.Message("💬 " + name + " answered too!", "Tap to see each other's answers 💕",
+                                "💬 " + name + " 也回答了！", "点开看看彼此的答案 💕", "question")
                         : new PushService.Message("💬 " + name + " answered today's question", "Answer it to see theirs 👀",
                                 "💬 " + name + " 回答了今天的问题", "回答后就能看到 TA 的答案 👀", "question")));
             }

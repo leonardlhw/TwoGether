@@ -61,7 +61,7 @@ public class PushController {
     /** Sends a test notification to my own phones. */
     @PostMapping("/test")
     public Map<String, Integer> test(@AuthenticationPrincipal UUID me) {
-        push.notify(me, new PushService.Message("TwoGether", "Notifications are on 🎉", "TwoGether", "通知已开启 🎉", "test"));
+        push.notify(me, new PushService.Message("🔔 Notifications are on", "You’ll hear from your partner here 🎉", "🔔 通知已开启", "另一半的消息会在这里提醒你 🎉", "test"));
         return Map.of("phones", push.countFor(me));
     }
 }

@@ -10,7 +10,7 @@ import { getToken, setToken } from './api'
 
 export type LiveStatus = 'connecting' | 'live' | 'offline'
 
-type TopicListener = (topic: string) => void
+type TopicListener = (topic: string, item?: unknown) => void
 
 const topicListeners = new Set<TopicListener>()
 const statusListeners = new Set<(status: LiveStatus) => void>()
@@ -27,8 +27,48 @@ function setStatus(next: LiveStatus) {
   statusListeners.forEach((listener) => listener(next))
 }
 
-function emit(topic: string) {
-  topicListeners.forEach((listener) => listener(topic))
+function emit(topic: string, item?: unknown) {
+  topicListeners.forEach((listener) => listener(topic, item))
+}
+
+/** When we last heard anything from the server on this connection (a dead one goes quiet). */
+let lastHeard = 0
+let probeTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Drop the current connection (it may be dead without knowing it) and open a fresh one now. */
+function reconnectNow() {
+  const old = socket
+  socket = null // first, so the old connection's close event is ignored
+  clearInterval(pingTimer)
+  clearTimeout(probeTimer)
+  try {
+    old?.close()
+  } catch {
+    // already gone
+  }
+  attempts = 0
+  if (wanted) connect()
+}
+
+/**
+ * Is the connection really alive? Phones freeze web apps in the background and the socket can die
+ * without telling us. Ask the server (PING) and reconnect if it doesn't answer within 3 seconds.
+ */
+function checkAlive() {
+  if (!wanted) return
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    if (!socket) reconnectNow()
+    return
+  }
+  const asked = Date.now()
+  try {
+    socket.send('PING')
+  } catch {
+    reconnectNow()
+    return
+  }
+  clearTimeout(probeTimer)
+  probeTimer = setTimeout(() => lastHeard < asked && reconnectNow(), 3000)
 }
 
 function connect() {
@@ -43,8 +83,10 @@ function connect() {
   ws.onopen = () => ws.send(`AUTH ${token}`)
 
   ws.onmessage = (event) => {
-    if (socket !== ws || event.data === 'PONG') return
-    let message: { type?: string; topic?: string; from?: string; online?: string[]; data?: Record<string, unknown> }
+    if (socket !== ws) return
+    lastHeard = Date.now()
+    if (event.data === 'PONG') return
+    let message: { type?: string; topic?: string; from?: string; online?: string[]; data?: Record<string, unknown>; item?: unknown }
     try {
       message = JSON.parse(String(event.data))
     } catch {
@@ -54,11 +96,15 @@ function connect() {
       attempts = 0
       setStatus('live')
       clearInterval(pingTimer)
-      // Hosting proxies close quiet connections; a ping every 25 s keeps this one open.
-      pingTimer = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('PING'), 25_000)
+      // Hosting proxies close quiet connections; a ping every 20 s keeps this one open, and if
+      // nothing at all comes back for 45 s the connection is dead: open a new one.
+      pingTimer = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) ws.send('PING')
+        if (Date.now() - lastHeard > 45_000) reconnectNow()
+      }, 20_000)
       emit('*')
     } else if (message.type === 'changed' && message.topic) {
-      emit(message.topic)
+      emit(message.topic, message.item)
     } else if (message.type === 'presence' && message.online) {
       online = message.online
       presenceListeners.forEach((l) => l())
@@ -82,19 +128,34 @@ function connect() {
       return
     }
     if (wanted) {
-      // Try again after 1 s, 2 s, 4 s ... up to 30 s.
-      const delay = Math.min(30_000, 1000 * 2 ** attempts++)
+      // Try again after 1 s, 2 s, 4 s ... up to 10 s (a shaky connection comes back quickly).
+      const delay = Math.min(10_000, 1000 * 2 ** attempts++)
       retryTimer = setTimeout(connect, delay)
     }
   }
 }
 
-/** Phones pause web apps in the background; reconnect straight away when it comes back. */
+/**
+ * Phones pause web apps in the background. Coming back: catch up on anything missed straight away,
+ * and make sure the live connection still works (reconnecting if it silently died).
+ */
+let lastWake = 0
 function onWake() {
-  if (wanted && !socket && document.visibilityState === 'visible') {
+  if (!wanted || document.visibilityState !== 'visible') return
+  const now = Date.now()
+  if (now - lastWake < 1000) return // visibility, focus and pageshow often fire together
+  lastWake = now
+  emit('*')
+  if (!socket) {
     attempts = 0
     connect()
-  }
+  } else checkAlive()
+}
+
+/** A notification arrived while the app is open: whatever it's about, show it now. */
+export function nudgeLive(topic?: string) {
+  emit(topic || '*')
+  checkAlive()
 }
 
 export function startLive(): void {
@@ -102,6 +163,13 @@ export function startLive(): void {
   wanted = true
   document.addEventListener('visibilitychange', onWake)
   window.addEventListener('online', onWake)
+  window.addEventListener('focus', onWake)
+  window.addEventListener('pageshow', onWake)
+  // Notifications reach the phone even when the socket is dead: the service worker tells us.
+  navigator.serviceWorker?.addEventListener('message', (e) => {
+    const d = e.data as { type?: string; tag?: string } | null
+    if (d?.type === 'push') nudgeLive(d.tag === 'chat' ? 'chat' : '*')
+  })
   connect()
 }
 
@@ -111,6 +179,8 @@ export function stopLive(): void {
   clearInterval(pingTimer)
   document.removeEventListener('visibilitychange', onWake)
   window.removeEventListener('online', onWake)
+  window.removeEventListener('focus', onWake)
+  window.removeEventListener('pageshow', onWake)
   const old = socket
   socket = null // set first, so the old connection's close event is ignored
   old?.close()

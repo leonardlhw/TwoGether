@@ -82,9 +82,10 @@ async function attempt(o: Outgoing): Promise<boolean> {
     sentListeners.forEach((l) => l())
     return true
   } catch (e) {
-    // No connection (status 0) or the server is waking up / busy: wait and try again later.
+    // No connection (status 0) or the server is waking up / busy: wait and try again soon.
     const offline = !(e instanceof ApiError) || e.status === 0 || e.status >= 500
     patch(o.key, offline ? 'waiting' : 'failed')
+    if (offline) retrySoon()
     return false
   }
 }
@@ -107,6 +108,21 @@ export function sendChat(data: Record<string, unknown>): Promise<boolean> {
   return done
 }
 let chain: Promise<unknown> = Promise.resolve()
+
+/** Shaky connection: try again after 2, 4, 8… up to 15 seconds (not just every 30 s). */
+let retryDelay = 2000
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+function retrySoon() {
+  clearTimeout(retryTimer)
+  retryTimer = setTimeout(() => {
+    void flushOutbox().then(() => {
+      if (list.some((o) => o.state === 'waiting')) {
+        retryDelay = Math.min(15_000, retryDelay * 2)
+        retrySoon()
+      } else retryDelay = 2000
+    })
+  }, retryDelay)
+}
 
 let flushing = false
 /** Try everything still waiting, oldest first (so they arrive in order). */

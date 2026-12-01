@@ -120,6 +120,19 @@ public class ItemRepository {
     }
 
     /** Saved into its owner's space. */
+    /**
+     * My chat message sent with this tag (cid) in the last hour, if any: a resend after a dropped reply
+     * returns the one already saved instead of adding a copy.
+     */
+    public java.util.Optional<Item> recentChatWithCid(UUID owner, String cid, OffsetDateTime since) {
+        return jdbc.sql(SELECT + " where kind = 'chat' and owner_id = :owner and created_at > :since and data like :pattern order by created_at desc limit 1")
+                .param("owner", owner)
+                .param("since", since)
+                .param("pattern", "%\"cid\":\"" + cid + "\"%")
+                .query(ItemRepository::map)
+                .optional();
+    }
+
     public void insert(Item item) {
         jdbc.sql("insert into items (" + COLUMNS + ", space_id) values (?, ?, ?, ?, ?, ?, ?, (select m.space_id from members m where m.id = ?))")
                 .params(item.id(), item.kind(), item.ownerId(), item.visibility(), item.data(), item.createdAt(),

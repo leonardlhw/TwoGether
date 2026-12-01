@@ -131,7 +131,9 @@ class TwoCouplesTest {
             // And the other way round: Finn's message reaches Eve (and her app), never Alex.
             alexLive.clear();
             call("POST", "/api/items", finn, "{\"kind\":\"chat\",\"data\":{\"text\":\"Hello Eve\"}}");
-            assertThat(eveLive.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"changed\",\"topic\":\"chat\"}");
+            // The live update carries the message itself, so it shows at once.
+            String live = eveLive.poll(5, TimeUnit.SECONDS);
+            assertThat(live).startsWith("{\"type\":\"changed\",\"topic\":\"chat\",\"item\":").contains("Hello Eve");
             assertThat(alexLive.poll(1000, TimeUnit.MILLISECONDS)).isNull();
             assertThat(call("GET", "/api/items?kind=chat", alex, null).body().size()).isEqualTo(1);
 

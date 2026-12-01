@@ -1,9 +1,10 @@
 import { actionOf, avatarOf, type AvatarData } from '../avatar/avatarLogic'
 import { AvatarScene } from '../avatar/AvatarScene'
 import { describeEvent, logChatEvent, type ChatEventData } from './chatEvents'
-import { nearBottom, scroller, scrollToBottom } from '../../lib/scroll'
+import { nearBottom, onAnyScroll, scroller, scrollToBottom } from '../../lib/scroll'
 import { currentStatus, type StatusData } from '../status/statusLogic'
 import { StatusLine, useNowTick } from '../status/StatusCard'
+import { createPortal } from 'react-dom'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { popReaction } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
@@ -14,7 +15,7 @@ import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { formatDate, todayISO } from '../../lib/dates'
-import { useItems, usePresence } from '../../lib/hooks'
+import { useItems, useLiveStatus, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { sendTyping } from '../../lib/live'
 import { usePhotoUrl } from '../../lib/photos'
@@ -288,14 +289,43 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     }
   }, [newest, latestFromPartner, statuses, myStatus])
 
+  // While the live connection is down (shaky signal), look for new messages every 5 seconds instead.
+  const liveStatus = useLiveStatus()
+  useEffect(() => {
+    if (liveStatus === 'live') return
+    const id = setInterval(() => document.visibilityState === 'visible' && onSent(), 5000)
+    return () => clearInterval(id)
+  }, [liveStatus, onSent])
+
+  // Am I reading older messages (scrolled up)? Then new ones don't pull me down: a ↓ button
+  // shows how many arrived, and takes me to the latest.
+  const atBottom = useRef(true)
+  const [awaySince, setAwaySince] = useState<string | null>(null)
+  const newestAt = useRef('')
+  newestAt.current = newest?.createdAt ?? ''
+  useEffect(
+    () =>
+      onAnyScroll(() => {
+        const bottomNow = nearBottom(160)
+        if (bottomNow === atBottom.current) return
+        atBottom.current = bottomNow
+        setAwaySince(bottomNow ? null : newestAt.current)
+      }),
+    [],
+  )
+  const newWhileAway = awaySince === null ? 0 : list.filter((m) => m.owner !== space.me && m.createdAt > awaySince).length
+
   const lastNewest = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
     // Only the message list scrolls, and the keyboard doesn't shrink it: leave room so the newest message clears it.
     document.documentElement.style.setProperty('--kb', `${keyboard}px`)
+    const arrived = !!newest && newest.id !== lastNewest.current
     // My own message that just went out was already on screen (and is being scrolled to smoothly): don't jump.
-    const ownJustArrived = !!newest && newest.id !== lastNewest.current && (wasSentFromHere(newest.id) || isFromHere(newest.data.cid))
+    const ownJustArrived = arrived && (wasSentFromHere(newest!.id) || isFromHere(newest!.data.cid))
+    // Someone else's new message while I'm reading further up: stay where I am (the ↓ button counts it).
+    const readingUp = arrived && lastNewest.current !== undefined && !atBottom.current && !ownJustArrived
     lastNewest.current = newest?.id
-    if (!ownJustArrived) scrollToEnd()
+    if (!ownJustArrived && !readingUp) scrollToEnd()
   }, [newest?.id, keyboard, panel])
   useEffect(() => () => void document.documentElement.style.removeProperty('--kb'), [])
 
@@ -340,6 +370,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     playSound('send')
     const withReply = replyTo ? { ...data, replyTo: reply() } : data
     setReplyTo(null)
+    atBottom.current = true
+    setAwaySince(null)
     requestAnimationFrame(() => scrollToEnd(true))
     const ok = await sendChat(withReply as Record<string, unknown>)
     if (ok) props.onSent()
@@ -619,6 +651,23 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           </div>
         )}
         <div ref={bottom} />
+        {awaySince !== null && createPortal(
+          <button
+            type="button"
+            className={newWhileAway ? 'chat-latest has-new' : 'chat-latest'}
+            onClick={() => {
+              // A long way up: skip most of it at once, then glide the last bit.
+              const el = scroller()
+              if (el.scrollHeight - el.clientHeight - el.scrollTop > 1500) el.scrollTop = el.scrollHeight - el.clientHeight - 600
+              scrollToEnd(true)
+            }}
+            aria-label={newWhileAway ? t('{n} new messages, go to the latest', { n: newWhileAway }) : t('Go to the latest message')}
+          >
+            {newWhileAway > 0 && <span className="chat-latest-count">{newWhileAway > 99 ? '99+' : newWhileAway}</span>}
+            <span aria-hidden>↓</span>
+          </button>,
+          document.body,
+        )}
       </div>
 
       <div

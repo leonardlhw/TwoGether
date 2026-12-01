@@ -1,5 +1,41 @@
 [
   {
+    "date": "2026-12-01",
+    "new": [
+      {
+        "en": "Chat: a ↓ button takes you back to the latest message, with how many new ones arrived",
+        "zh": "聊天：↓ 按钮一键回到最新消息，还会显示有几条新消息"
+      },
+      {
+        "en": "Tap the “changes save when you’re online” note to see what's waiting",
+        "zh": "点「联网后保存」提示可以看到在等什么"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "New messages show up right away, even after the app was in the background",
+        "zh": "新消息会马上出现，即使 App 刚从后台回来"
+      },
+      {
+        "en": "Faster sending and receiving, and safer on a weak connection (no lost or doubled messages)",
+        "zh": "收发更快，信号差时也更稳（不丢也不重复）"
+      },
+      {
+        "en": "Reading older messages no longer gets pulled down when a new one arrives",
+        "zh": "看旧消息时，新消息不会再把你拉到底部"
+      },
+      {
+        "en": "Read receipts no longer pile up as hundreds of “changes”",
+        "zh": "已读回执不会再堆成几百条「更改」"
+      },
+      {
+        "en": "Notifications no longer say “TwoGether” in the text",
+        "zh": "通知内容不再写「TwoGether」"
+      }
+    ],
+    "ui": true
+  },
+  {
     "date": "2026-11-30",
     "new": [],
     "fixed": [
