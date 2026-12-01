@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-01",
+    "new": [
+      {
+        "en": "When your partner opens your letter you get a phone notification and an in-app one, and it's listed in 🔔",
+        "zh": "对方打开你的信时，手机和 App 里都会通知你，🔔 列表里也会显示"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "While using the app, the same news no longer shows as two banners",
+        "zh": "使用 App 时，同一条消息不会再出现两个横幅"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
     "new": [],
     "fixed": [
       {

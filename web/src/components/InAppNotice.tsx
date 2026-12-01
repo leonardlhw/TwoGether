@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getLang } from '../lib/i18n'
+import { bannerRecently, markBanner } from '../lib/bannerClock'
 import { onNotice, type Notice } from '../lib/live'
 import type { Tab } from '../features/Shell'
 
@@ -30,7 +31,13 @@ export function InAppNotice({ tab, goTo }: { tab: Tab; goTo: (tab: Tab) => void 
     () =>
       onNotice((n) => {
         if (n.tag === 'chat' && tab === 'chat') return
-        setNotice({ ...n, id: Date.now() })
+        // The banner for my partner's new item usually shows the same thing a moment later: let it.
+        window.setTimeout(() => {
+          if (!bannerRecently(5000)) {
+            markBanner()
+            setNotice({ ...n, id: Date.now() })
+          }
+        }, 1200)
       }),
     [tab],
   )

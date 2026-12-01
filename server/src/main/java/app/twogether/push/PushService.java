@@ -89,6 +89,15 @@ public class PushService {
      * now, it shows inside the app instead (no buzz on the phone for something they can already see).
      */
     public void notify(UUID memberId, Message message) {
+        notify(memberId, message, false);
+    }
+
+    /** Like notify, but some news (my letter was opened) goes to the phone even while I'm in the app. */
+    public void notifyEverywhere(UUID memberId, Message message) {
+        notify(memberId, message, true);
+    }
+
+    private void notify(UUID memberId, Message message, boolean alsoPhone) {
         if (hub != null && hub.usingApp(memberId)) {
             Map<String, Object> event = new java.util.LinkedHashMap<>();
             event.put("type", "notice");
@@ -98,7 +107,9 @@ public class PushService {
             event.put("bodyZh", message.bodyZh());
             event.put("tag", message.tag());
             hub.notice(memberId, json.writeValueAsString(event));
-            return;
+            if (!alsoPhone) {
+                return;
+            }
         }
         List<Subscription> subs = jdbc.sql("select endpoint, member_id, p256dh, auth, lang, origin from push_subscriptions where member_id = ?")
                 .param(memberId)

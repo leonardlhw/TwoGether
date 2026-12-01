@@ -31,6 +31,7 @@ function useInbox(space: Space) {
     poop: useItems<Any>('poop', 30),
     answer: useItems<Any>('answer', 20),
     sleep: useItems<Any>('sleep', 20),
+    letter: useItems<Any>('letter'),
   }
   const sources = Object.entries(feeds).map(([kind, f]) => ({ kind, items: (f.data ?? []) as Item<Any>[] }))
   return inboxItems(sources, space.me)

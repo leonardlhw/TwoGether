@@ -29,6 +29,12 @@ export function inboxItems(sources: { kind: string; items: Item<Record<string, u
   const out: InboxSource[] = []
   for (const { kind, items } of sources) {
     for (const item of items) {
+      // A letter I wrote that my partner opened (not ones counted from before the app kept track).
+      if (kind === 'letter') {
+        const at = item.data.openedAt
+        if (item.owner === me && typeof at === 'string' && !item.data.openedEarlier && at >= since) out.push({ kind: 'letter_opened', item, at })
+        continue
+      }
       if (item.owner === me || item.data.bot || item.data.unsent) continue
       if (!isForMe(kind, item, me)) continue
       const at = kind === 'poop' && typeof item.data.endAt === 'string' ? item.data.endAt : item.createdAt

@@ -8,6 +8,7 @@ import type { Item, Space } from '../lib/types'
 import { preview, requestChatJump, type ChatData } from '../features/chat/ChatScreen'
 import type { Tab } from '../features/Shell'
 import { isForMe } from '../features/inbox/inboxLogic'
+import { markBanner } from '../lib/bannerClock'
 
 interface Banner {
   key: string
@@ -64,6 +65,8 @@ export function describe(kind: string, item: Item<Record<string, unknown>>, name
       return { icon: '🗨️', title: name, body: t('answered today’s question'), tab: 'questions' }
     case 'sleep':
       return { icon: '🌙', title: name, body: t('is going to sleep'), tab: 'sleep' }
+    case 'letter_opened':
+      return { icon: '💌', title: name, body: t('opened your letter “{title}”', { title: s(d.title) }), tab: 'letters' }
     default:
       return null
   }
@@ -120,6 +123,7 @@ export function InAppBanner({ space, tab, goTo }: { space: Space; tab: Tab; goTo
     if (latest.kind === 'chat' && tab === 'chat' && !latest.item.data.reminder) return // already looking at it
     const look = describe(latest.kind, latest.item, partnerName)
     if (!look) return
+    markBanner()
     setBanner((b) => ({
       ...look,
       key: latest.item.id,

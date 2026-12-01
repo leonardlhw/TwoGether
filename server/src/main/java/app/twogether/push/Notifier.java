@@ -409,7 +409,7 @@ public class Notifier {
     public void letterOpened(Item letter, UUID reader) {
         String name = members.findById(reader).map(Member::shortName).orElse("");
         String title = json.readTree(letter.data()).path("title").asString("");
-        push.notify(letter.ownerId(), new PushService.Message("💌 " + name + " opened your letter", title,
+        push.notifyEverywhere(letter.ownerId(), new PushService.Message("💌 " + name + " opened your letter", title,
                 "💌 " + name + " 打开了你的信", title, "letter"));
     }
 
