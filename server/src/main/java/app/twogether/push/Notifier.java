@@ -398,6 +398,10 @@ public class Notifier {
             int begs = now.path("begs").asInt(0);
             push.notify(asked, new PushService.Message("🥺 " + askerName + " is begging" + (begs > 1 ? " (×" + begs + ")" : ""), title + " · pleeease?",
                     "🥺 " + askerName + " 在撒娇" + (begs > 1 ? "（第 " + begs + " 次）" : ""), title + " · 求求你嘛？", "ask"));
+        } else if (answer.isBlank() && !now.path("thinkingAt").asString("").isBlank() && old.path("thinkingAt").asString("").isBlank()) {
+            // "Let me think a moment…": the asker knows it was seen.
+            push.notify(asker, new PushService.Message("🤔 " + askedName + " is thinking about it", title,
+                    "🤔 " + askedName + " 正在考虑中", title, "ask"));
         }
     }
 

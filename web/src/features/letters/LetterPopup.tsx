@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useItems } from '../../lib/hooks'
+import { popupSlot } from '../../lib/popupSlot'
 import { t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
@@ -135,6 +136,6 @@ export function LetterPopup({ space, goTo }: { space: Space; goTo: (tab: Tab) =>
         )}
       </div>
     </div>,
-    document.body,
+    popupSlot('letter'),
   )
 }

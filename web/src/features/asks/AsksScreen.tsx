@@ -266,7 +266,7 @@ function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; o
   const { busy, run } = useSubmit()
 
   async function beg(el: Element) {
-    if (await run(() => api.updateItem(ask.id, { ...d, answer: null, reason: '', counter: '', answeredAt: null, begs: (d.begs ?? 0) + 1 }))) {
+    if (await run(() => api.updateItem(ask.id, { ...d, answer: null, reason: '', counter: '', answeredAt: null, thinkingAt: null, begs: (d.begs ?? 0) + 1 }))) {
       props.onAct(null, 'left', t('Pleeease? 🥺'))
       celebrate(['🥺', '🙏', '💕'], el, 12)
       props.onDone()
@@ -283,7 +283,7 @@ function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; o
       </h3>
       {!a ? (
         <p className="muted small">
-          ⏳ {t('Waiting for {name}…', { name: props.theirName })}
+          {d.thinkingAt ? `🤔 ${t('{name} is thinking about it…', { name: props.theirName })}` : `⏳ ${t('Waiting for {name}…', { name: props.theirName })}`}
           {d.begs ? ` · 🥺×${d.begs}` : ''}
         </p>
       ) : (

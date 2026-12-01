@@ -5793,6 +5793,9 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 
 /* "Can I?" answered: a pop-up with our avatars acting it out. */
 .ask-popup-backdrop { display: grid; place-items: center; padding: 20px; z-index: 1050; }
+/* One pop-up at a time, in priority order (letter, then a request, then an answer): a slot after
+   one that is showing waits until that one is closed. */
+.popup-slot:has(.ask-popup-backdrop) ~ .popup-slot .ask-popup-backdrop { display: none; }
 .ask-popup {
   width: min(360px, 100%); background: var(--surface); color: var(--text); border-radius: 24px; padding: 18px 18px 14px;
   box-shadow: var(--shadow); display: grid; gap: 8px; text-align: center; animation: bubble-pop 0.35s cubic-bezier(.3,1.5,.6,1) both;
@@ -5837,3 +5840,8 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .chore-score-actions { justify-content: center; gap: 8px; margin-top: 6px; }
 .points-history .chore-log li { grid-template-columns: 1fr auto; }
 .points-history .chore-log li > .muted { grid-column: 1; }
+
+/* A new request for me: answer right in the pop-up. */
+.ask-popup.incoming { border-color: var(--accent); }
+.ask-popup-reason { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
+.ask-popup .ask-answers { width: 100%; }

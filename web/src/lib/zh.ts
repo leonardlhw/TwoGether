@@ -1364,6 +1364,8 @@ export const zh: Record<string, string> = {
   "{name} hasn’t answered yet. Answers show once you both reply.": "{name} 还没回答。你们都回答后才会显示。",
   "Answered, hidden": "已回答，先保密",
   "Waiting for {name}…": "等待 {name}…",
+  "Let me think a moment…": "让我想一想…",
+  "{name} is thinking about it…": "{name} 正在考虑中…",
   "Our answers": "我们的回答",
   "Sent you a touch 💞": "给你一个触碰 💞",
   "{name} isn’t in the app, so they’ll get it as a notification 💌": "{name} 不在应用里，会以通知收到 💌",
@@ -1952,4 +1954,5 @@ export const zh: Record<string, string> = {
   'What for? (optional)': '为什么？（可选）',
   'Cleaned the car without being asked': '主动洗了车',
   'Give +{n}': '加 {n} 分',
+  'Maybe, or suggest something else…': '再想想，或提个别的建议…',
 }

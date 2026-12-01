@@ -3,6 +3,26 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "A new Can I? request pops up with your avatars: answer it right there",
+        "zh": "收到“可以吗？”请求时会弹出你们的头像，直接就能回答"
+      },
+      {
+        "en": "\"Let me think a moment…\": answer later, and your partner sees you're thinking about it",
+        "zh": "“让我想一想…”：稍后再回答，对方会看到你正在考虑"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Pop-ups no longer pile up: one at a time, a love letter always first, then Can I? requests",
+        "zh": "弹窗不再叠在一起：一个一个出现，情书总是最先，然后才是“可以吗？”请求"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "A letter for you pops up as an envelope: tap to open and read",
         "zh": "收到信时会弹出信封，点开就能读"
       },

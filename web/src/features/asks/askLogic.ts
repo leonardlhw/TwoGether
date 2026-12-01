@@ -17,6 +17,8 @@ export interface AskData {
   /** "Silence means yes": not answered by then → YES (set by the server). */
   silenceYesAt?: string | null
   auto?: boolean
+  /** "Let me think a moment…": the person asked saw it and will answer later. */
+  thinkingAt?: string | null
 }
 
 export type Answer = 'yes' | 'no' | 'maybe' | 'counter'

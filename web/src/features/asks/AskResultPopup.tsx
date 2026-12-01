@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { useItems } from '../../lib/hooks'
+import { popupSlot } from '../../lib/popupSlot'
 import { t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
@@ -78,7 +79,7 @@ export function AskResultPopup({ space, goTo }: { space: Space; goTo: (tab: Tab)
     setSeen(all)
   }
   async function beg(el: Element) {
-    if (await run(() => api.updateItem(next.id, { ...d, answer: null, reason: '', counter: '', answeredAt: null, begs: (d.begs ?? 0) + 1 }))) {
+    if (await run(() => api.updateItem(next.id, { ...d, answer: null, reason: '', counter: '', answeredAt: null, thinkingAt: null, begs: (d.begs ?? 0) + 1 }))) {
       celebrate(['🥺', '🙏', '💕'], el, 12)
       done()
     }
@@ -126,6 +127,6 @@ export function AskResultPopup({ space, goTo }: { space: Space; goTo: (tab: Tab)
         </div>
       </div>
     </div>,
-    document.body,
+    popupSlot('ask-result'),
   )
 }
