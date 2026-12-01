@@ -208,6 +208,8 @@ export const api = {
   newInviteCode: () => request<Space>('POST', '/api/space/invite'),
   runBills: () => request<void>('POST', '/api/bills/run'),
   /** A shop page's picture and title (read by the server), for the wishlist. */
+  /** I opened a letter written to me: the writer can see it was opened. */
+  letterOpened: (id: string) => request<unknown>('POST', `/api/items/${id}/opened`),
   linkPreview: (url: string) => request<{ title: string; image: string }>('GET', `/api/link-preview?url=${encodeURIComponent(url)}`),
   exportData: () => request<unknown>('GET', '/api/export'),
 

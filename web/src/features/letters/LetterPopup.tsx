@@ -51,7 +51,7 @@ export function LetterPopup({ space, goTo }: { space: Space; goTo: (tab: Tab) =>
   const next =
     showing ??
     letters.data
-    .filter((l) => l.data.to === space.me && l.owner !== space.me && !l.data.sealed && !seen.has(l.id) && !already.has(l.id))
+    .filter((l) => l.data.to === space.me && l.owner !== space.me && !l.data.sealed && !seen.has(l.id) && !already.has(l.id) && !l.data.openedAt)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
   if (!next) return null
 

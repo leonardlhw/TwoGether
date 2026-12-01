@@ -227,6 +227,9 @@ public class ItemController {
         if (Letters.KIND.equals(old.kind()) && !old.ownerId().equals(me)) {
             throw ApiException.forbidden("Only the person who wrote this letter can change it.");
         }
+        if (Letters.KIND.equals(old.kind()) && letterOpened(old)) {
+            throw ApiException.forbidden("This letter has been opened already, so it can't be changed.");
+        }
         String visibility = visibility(r.visibility(), old.visibility());
         if (!visibility.equals(old.visibility()) && !old.ownerId().equals(me)) {
             throw ApiException.forbidden("Only the person who added this can change who sees it.");
@@ -244,8 +247,17 @@ public class ItemController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
         Item item = visibleItem(id, me);
+        if (Letters.KIND.equals(item.kind()) && (!item.ownerId().equals(me) || letterOpened(item))) {
+            throw ApiException.forbidden(item.ownerId().equals(me)
+                    ? "This letter has been opened already, so it can't be removed."
+                    : "Only the person who wrote this letter can remove it.");
+        }
         items.delete(id);
         hub.changed(item.spaceId(), item.kind(), item.isShared() ? null : item.ownerId()); // deleted: the app reloads
+    }
+
+    private boolean letterOpened(Item letter) {
+        return !json.readTree(letter.data()).path("openedAt").asString("").isBlank();
     }
 
     private void later(Runnable work) {
@@ -272,6 +284,31 @@ public class ItemController {
             }
         }
         hub.changed(item.spaceId(), item.kind(), shared ? null : item.ownerId(), payload);
+    }
+
+    /**
+     * I opened a letter written to me: it's marked opened (once), so the writer can see it, and
+     * they get a little "opened your letter" notification. Anyone else's, or a sealed one: nothing.
+     */
+    @PostMapping("/{id}/opened")
+    public Item letterOpened(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
+        Item old = visibleItem(id, me);
+        if (!Letters.KIND.equals(old.kind())) {
+            throw ApiException.badRequest("Only letters can be opened.");
+        }
+        JsonNode d = json.readTree(old.data());
+        if (!me.toString().equals(d.path("to").asString("")) || old.ownerId().equals(me)
+                || Letters.isSealedPublic(d.path("openAt").asString("")) || !d.path("openedAt").asString("").isBlank()) {
+            return Letters.sealForReader(old, me, json);
+        }
+        var next = (tools.jackson.databind.node.ObjectNode) d.deepCopy();
+        next.put("openedAt", Times.now().toString());
+        OffsetDateTime now = Times.now();
+        items.update(id, old.visibility(), next.toString(), now);
+        Item updated = new Item(id, old.kind(), old.ownerId(), old.visibility(), next.toString(), old.createdAt(), now, old.spaceId());
+        announce(updated, true);
+        later(() -> notifier.letterOpened(updated, me));
+        return updated;
     }
 
     /** Someone else's private item, or another couple's, answers "not found", so its existence is not revealed. */

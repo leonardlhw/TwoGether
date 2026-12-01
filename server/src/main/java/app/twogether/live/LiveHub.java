@@ -89,6 +89,12 @@ public class LiveHub extends TextWebSocketHandler {
     }
 
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
+    /** Phones whose app is in the background (it says "HIDDEN"/"VISIBLE" as it changes). */
+    private final java.util.Set<String> hidden = ConcurrentHashMap.newKeySet();
+    /** When each phone last said anything (it pings every 25 s while the app is open). */
+    private final Map<String, Long> lastHeard = new ConcurrentHashMap<>();
+    /** Quiet this long and the app is probably closed or asleep: notifications go to the phone again. */
+    static final long IN_USE_WITHIN_MS = 45_000;
     private final TokenService tokens;
     private final tools.jackson.databind.json.JsonMapper json;
     private final MemberRepository members;
@@ -116,6 +122,15 @@ public class LiveHub extends TextWebSocketHandler {
             return;
         }
         String text = message.getPayload();
+        lastHeard.put(session.getId(), System.currentTimeMillis());
+        if ("HIDDEN".equals(text)) {
+            hidden.add(session.getId());
+            return;
+        }
+        if ("VISIBLE".equals(text)) {
+            hidden.remove(session.getId());
+            return;
+        }
         if (client.memberId() == null) {
             Optional<UUID> member = text.startsWith("AUTH ") ? tokens.resolve(text.substring(5).trim()) : Optional.empty();
             UUID space = member.map(members::spaceOf).orElse(null);
@@ -200,8 +215,27 @@ public class LiveHub extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Client gone = clients.remove(session.getId());
+        hidden.remove(session.getId());
+        lastHeard.remove(session.getId());
         if (gone != null && gone.memberId() != null) {
             broadcastPresence(gone.spaceId());
+        }
+    }
+
+    /** Is `member` looking at the app right now (open, on screen, and heard from in the last 45 s)? */
+    public boolean usingApp(UUID member) {
+        long now = System.currentTimeMillis();
+        return clients.entrySet().stream().anyMatch(e -> member.equals(e.getValue().memberId())
+                && !hidden.contains(e.getKey())
+                && now - lastHeard.getOrDefault(e.getKey(), e.getValue().connectedAt()) < IN_USE_WITHIN_MS);
+    }
+
+    /** Shows a notification inside the open app instead of on the phone (`json` is the whole event). */
+    public void notice(UUID member, String event) {
+        for (Client c : clients.values()) {
+            if (member.equals(c.memberId())) {
+                send(c, event);
+            }
         }
     }
 

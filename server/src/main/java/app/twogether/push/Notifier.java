@@ -405,6 +405,14 @@ public class Notifier {
         }
     }
 
+    /** My partner opened the letter I wrote them. */
+    public void letterOpened(Item letter, UUID reader) {
+        String name = members.findById(reader).map(Member::shortName).orElse("");
+        String title = json.readTree(letter.data()).path("title").asString("");
+        push.notify(letter.ownerId(), new PushService.Message("💌 " + name + " opened your letter", title,
+                "💌 " + name + " 打开了你的信", title, "letter"));
+    }
+
     /** An automatic letter: say what it answers ("you were thinking of Sam, so this found you"). */
     static PushService.Message autoLetterMessage(String trigger, String name, String title) {
         String why = switch (trigger) {

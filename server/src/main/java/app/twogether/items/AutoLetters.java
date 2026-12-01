@@ -145,6 +145,7 @@ public class AutoLetters {
             letter.put("openOn", LocalDate.now(ZONE).toString());
             letter.put("openAt", "");
             letter.put("auto", trigger);
+            letter.put("fromAuto", template.id().toString());
             if (t.has("photoIds")) {
                 letter.set("photoIds", t.get("photoIds"));
             }

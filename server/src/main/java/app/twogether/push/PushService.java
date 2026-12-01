@@ -48,8 +48,12 @@ public class PushService {
     private final ExecutorService background = Executors.newVirtualThreadPerTaskExecutor();
     private volatile KeyPair vapid;
 
+    private final app.twogether.live.LiveHub hub;
+
     public PushService(JdbcClient jdbc, JsonMapper json,
-            @Value("${twogether.push.allow-http-endpoints:false}") boolean allowHttp) {
+            @Value("${twogether.push.allow-http-endpoints:false}") boolean allowHttp,
+            @org.springframework.context.annotation.Lazy app.twogether.live.LiveHub hub) {
+        this.hub = hub;
         this.jdbc = jdbc;
         this.json = json;
         this.allowHttp = allowHttp;
@@ -80,8 +84,22 @@ public class PushService {
         return jdbc.sql("select count(*) from push_subscriptions where member_id = ?").param(memberId).query(Integer.class).single();
     }
 
-    /** Sends `message` to every phone of `memberId`, in the background. */
+    /**
+     * Sends `message` to every phone of `memberId`, in the background. If they're using the app right
+     * now, it shows inside the app instead (no buzz on the phone for something they can already see).
+     */
     public void notify(UUID memberId, Message message) {
+        if (hub != null && hub.usingApp(memberId)) {
+            Map<String, Object> event = new java.util.LinkedHashMap<>();
+            event.put("type", "notice");
+            event.put("titleEn", message.titleEn());
+            event.put("bodyEn", message.bodyEn());
+            event.put("titleZh", message.titleZh());
+            event.put("bodyZh", message.bodyZh());
+            event.put("tag", message.tag());
+            hub.notice(memberId, json.writeValueAsString(event));
+            return;
+        }
         List<Subscription> subs = jdbc.sql("select endpoint, member_id, p256dh, auth, lang, origin from push_subscriptions where member_id = ?")
                 .param(memberId)
                 .query((rs, row) -> new Subscription(rs.getString(1), rs.getObject(2, UUID.class), rs.getString(3),

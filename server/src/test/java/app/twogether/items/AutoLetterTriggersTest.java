@@ -63,6 +63,7 @@ class AutoLetterTriggersTest {
         for (JsonNode l : letters) {
             autos.add(l.get("data").get("auto").asString());
             assertThat(l.get("owner").asString()).isEqualTo(alexId);
+            assertThat(l.get("data").get("fromAuto").asString()).isNotBlank();
         }
         assertThat(autos).containsExactlyInAnyOrder("kiss", "yes", "chore", "bedtime", "back");
     }

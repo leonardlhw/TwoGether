@@ -9,6 +9,7 @@ import { useSyncTimeZone } from '../lib/prefs'
 import { PullToRefresh } from '../components/PullToRefresh'
 import { t } from '../lib/i18n'
 import type { Space } from '../lib/types'
+import { InAppNotice } from '../components/InAppNotice'
 import { ChatFace, ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
 import { markChat, statusOf, type ChatStatusData } from './chat/chatStatus'
 import { LeaveBanner } from './more/LeaveBanner'
@@ -273,6 +274,7 @@ export function Shell({ space }: { space: Space }) {
       <AskResultPopup space={space} goTo={setTab} />
       <AskIncomingPopup space={space} goTo={setTab} />
       <LetterPopup space={space} goTo={setTab} />
+      <InAppNotice tab={tab} goTo={setTab} />
       <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>

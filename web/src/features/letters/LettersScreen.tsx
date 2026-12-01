@@ -3,7 +3,7 @@ import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { daysBetween, daysLeftLabel, formatLongDate, todayISO } from '../../lib/dates'
+import { daysBetween, daysLeftLabel, formatLongDate, timeAgo, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { ISODate, Item, Space } from '../../lib/types'
@@ -31,6 +31,10 @@ export interface LetterData {
   seconds?: number
   /** Sent by itself (an automatic letter): what my partner's letter answered. */
   auto?: AutoLetterData['trigger']
+  /** Which automatic letter sent it. */
+  fromAuto?: string
+  /** When the person it's for first opened it (set by the server). */
+  openedAt?: string
 }
 
 /** Why an automatic letter reached me: it answers something I just did. */
@@ -56,7 +60,7 @@ export const OPEN_WHEN = ['you’re sad', 'you miss me', 'you can’t sleep', 'w
 /** Letters for me that are still sealed, or that I have not opened yet. */
 export function unopenedLetters(letters: Item<LetterData>[] | null, me: string): number {
   if (!letters) return 0
-  return letters.filter((l) => l.data.to === me && !openedIds().includes(l.id)).length
+  return letters.filter((l) => l.data.to === me && !l.data.openedAt && !openedIds().includes(l.id)).length
 }
 
 const OPENED_KEY = 'twogether.lettersOpened'
@@ -78,12 +82,33 @@ export function markOpened(id: string) {
   } catch {
     // not important
   }
+  // Let the writer know (the server only takes it from the person the letter is for, the first time).
+  api.letterOpened(id).catch(() => {})
+}
+
+/** A little envelope: sealed with a heart until my partner opens it, then open with the letter peeking out. */
+export function MiniEnvelope({ open }: { open: boolean }) {
+  return (
+    <span className={open ? 'mini-env open' : 'mini-env'} aria-hidden>
+      <span className="me-back" />
+      <span className="me-paper" />
+      <span className="me-front" />
+      <span className="me-flap" />
+      {!open && <span className="me-seal">♥</span>}
+    </span>
+  )
+}
+
+/** "Opened · 2h ago" / "Not opened yet", for letters I sent. */
+export function openedLabel(d: LetterData): string {
+  return d.openedAt ? `💌 ${t('Opened · {ago}', { ago: timeAgo(d.openedAt) })}` : `🕊️ ${t('Not opened yet')}`
 }
 
 export function LettersScreen({ space }: { space: Space }) {
   const letters = useItems<LetterData>('letter')
   const [writing, setWriting] = useState(false)
   const [reading, setReading] = useState<Item<LetterData> | null>(null)
+  const [editingLetter, setEditingLetter] = useState<Item<LetterData> | null>(null)
   // Opened from the "you've got a letter" pop-up: show that letter straight away.
   const [wantOpen] = useState(() => {
     try {
@@ -107,6 +132,17 @@ export function LettersScreen({ space }: { space: Space }) {
   const received = all.filter((l) => l.data.to === space.me)
   const sent = all.filter((l) => l.owner === space.me)
   const today = todayISO()
+
+  async function removeLetter(letter: Item<LetterData>) {
+    if (!window.confirm(t('Remove this letter? {name} won’t get it.', { name: partner?.displayName ?? '' }))) return
+    try {
+      await api.removeItem(letter.id)
+      setReading(null)
+      letters.reload()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : t('Something went wrong. Try again.'))
+    }
+  }
 
   function open(letter: Item<LetterData>) {
     if (letter.data.sealed) return
@@ -133,6 +169,7 @@ export function LettersScreen({ space }: { space: Space }) {
             {reading.owner !== space.me && <p className="muted small">{t('{name} wrote it ahead of time, just for this moment.', { name: partner?.displayName ?? '' })}</p>}
           </div>
         )}
+        {reading.owner === space.me && <p className={reading.data.openedAt ? 'small letter-opened yes' : 'small letter-opened'}>{openedLabel(reading.data)}</p>}
         <article className="letter-paper">
           <p className="letter-date">{reading.data.openWhen ? t('Open when {when}', { when: t(reading.data.openWhen) }) : formatLongDate(reading.data.openOn)}</p>
           <h2>{reading.data.title}</h2>
@@ -141,6 +178,30 @@ export function LettersScreen({ space }: { space: Space }) {
           {!!reading.data.photoIds?.length && <LetterPhotos ids={reading.data.photoIds} />}
           <p className="letter-sign">— {from} ♥</p>
         </article>
+        {reading.owner === space.me && !reading.data.openedAt && (
+          <div className="letter-actions">
+            <button className="button" onClick={() => setEditingLetter(reading)}>
+              ✏️ {t('Edit')}
+            </button>
+            <button className="button danger" onClick={() => removeLetter(reading)}>
+              🗑️ {t('Remove')}
+            </button>
+            <p className="muted small">{t('You can change or remove it until {name} opens it.', { name: partner?.displayName ?? '' })}</p>
+          </div>
+        )}
+        {editingLetter && partner && (
+          <Sheet title={t('Edit letter')} onClose={() => setEditingLetter(null)}>
+            <LetterForm
+              to={partner.id}
+              item={editingLetter}
+              onSaved={() => {
+                setEditingLetter(null)
+                setReading(null)
+                letters.reload()
+              }}
+            />
+          </Sheet>
+        )}
       </>
     )
   }
@@ -198,9 +259,7 @@ export function LettersScreen({ space }: { space: Space }) {
               return (
                 <li key={l.id}>
                   <button className="letter-row" onClick={() => setReading(l)}>
-                    <span className="envelope" aria-hidden>
-                      ✉️
-                    </span>
+                    <MiniEnvelope open={!!l.data.openedAt} />
                     <span className="letter-row-text">
                       <strong>{l.data.title}</strong>
                       <span className="muted small">
@@ -210,6 +269,7 @@ export function LettersScreen({ space }: { space: Space }) {
                           ? t('{name} can open it {when}', { name: partner?.displayName ?? '', when: daysLeftLabel(days).toLowerCase() })
                           : t('{name} can read it now', { name: partner?.displayName ?? '' })}
                       </span>
+                      {days <= 0 && <span className={l.data.openedAt ? 'small letter-opened yes' : 'small letter-opened'}>{openedLabel(l.data)}</span>}
                     </span>
                   </button>
                 </li>
@@ -242,14 +302,15 @@ function startOfDay(date: ISODate): string {
   return new Date(y, m - 1, d).toISOString()
 }
 
-function LetterForm({ to, onSaved }: { to: string; onSaved: () => void }) {
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [openOn, setOpenOn] = useState(todayISO())
-  const [mode, setMode] = useState<'date' | 'when'>('date')
-  const [when, setWhen] = useState(OPEN_WHEN[0])
-  const [photoIds, setPhotoIds] = useState<string[]>([])
-  const [voice, setVoice] = useState<{ id: string; seconds: number } | null>(null)
+function LetterForm({ to, item, onSaved }: { to: string; item?: Item<LetterData>; onSaved: () => void }) {
+  const d = item?.data
+  const [title, setTitle] = useState(d?.title ?? '')
+  const [body, setBody] = useState(d?.body ?? '')
+  const [openOn, setOpenOn] = useState(d && !d.openWhen ? d.openOn : todayISO())
+  const [mode, setMode] = useState<'date' | 'when'>(d?.openWhen ? 'when' : 'date')
+  const [when, setWhen] = useState(d?.openWhen ?? OPEN_WHEN[0])
+  const [photoIds, setPhotoIds] = useState<string[]>(d?.photoIds ?? [])
+  const [voice, setVoice] = useState<{ id: string; seconds: number } | null>(d?.audioId ? { id: d.audioId, seconds: d.seconds ?? 0 } : null)
   const recorder = useRecorder()
   const upload = usePhotoPicker((ids) => setPhotoIds((current) => [...current, ...ids].slice(0, 6)), { limit: 6 - photoIds.length })
   const { busy, error, run } = useSubmit()
@@ -261,7 +322,9 @@ function LetterForm({ to, onSaved }: { to: string; onSaved: () => void }) {
       mode === 'when'
         ? { to, title: title.trim(), body: body.trim(), openOn: todayISO(), openAt: '', openWhen: when.trim().slice(0, 60), ...extras }
         : { to, title: title.trim(), body: body.trim(), openOn, openAt: startOfDay(openOn), ...extras }
-    if (await run(() => api.addItem('letter', data))) onSaved()
+    // Editing: keep where it came from (an automatic letter).
+    const kept = d ? { ...(d.auto ? { auto: d.auto } : {}), ...(d.fromAuto ? { fromAuto: d.fromAuto } : {}) } : {}
+    if (await run(() => (item ? api.updateItem(item.id, { ...data, ...kept }) : api.addItem('letter', data)))) onSaved()
   }
 
   async function toggleVoice() {
@@ -325,7 +388,7 @@ function LetterForm({ to, onSaved }: { to: string; onSaved: () => void }) {
           value={openOn}
           onChange={(e) => setOpenOn(e.target.value)}
           required
-          min={todayISO()}
+          min={item ? undefined : todayISO()}
           hint={t('Pick today to let it be read straight away. Until then, only the title shows.')}
         />
       ) : (
@@ -344,7 +407,7 @@ function LetterForm({ to, onSaved }: { to: string; onSaved: () => void }) {
       )}
       {error && <p className="error">{error}</p>}
       <button className="button primary" disabled={busy}>
-        {busy ? t('Sending…') : t('Seal and send 💌')}
+        {busy ? (item ? t('Saving…') : t('Sending…')) : item ? t('Save changes') : t('Seal and send 💌')}
       </button>
     </form>
   )
@@ -409,6 +472,7 @@ export const AUTO_TRIGGER_LABELS = TRIGGERS.map((x) => x.label)
 
 function AutoLetters({ partner }: { partner: { id: string; displayName: string } }) {
   const autos = useItems<AutoLetterData>('letter_auto')
+  const letters = useItems<LetterData>('letter')
   const [editing, setEditing] = useState<Item<AutoLetterData> | 'new' | null>(null)
   const list = autos.data ?? []
   return (
@@ -425,6 +489,8 @@ function AutoLetters({ partner }: { partner: { id: string; displayName: string }
           {list.map((a) => {
             const trig = TRIGGERS.find((x) => x.value === a.data.trigger)
             const used = a.data.once && (a.data.sentCount ?? 0) > 0
+            // The newest letter this one sent, to show whether it was opened.
+            const latest = (letters.data ?? []).filter((l) => l.data.fromAuto === a.id).sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1))[0]
             return (
               <li key={a.id}>
                 <button className="row-button" onClick={() => setEditing(a)}>
@@ -437,6 +503,12 @@ function AutoLetters({ partner }: { partner: { id: string; displayName: string }
                       {' · '}
                       {used ? `✓ ${t('sent')}` : a.data.sentCount ? t('sent {n}×', { n: a.data.sentCount }) : t('waiting')}
                     </p>
+                    {latest && (
+                      <p className={latest.data.openedAt ? 'small letter-opened yes' : 'small letter-opened'}>
+                        {(a.data.sentCount ?? 0) > 1 ? `${t('Latest one')}: ` : ''}
+                        {openedLabel(latest.data)}
+                      </p>
+                    )}
                   </div>
                   <span className="chevron" aria-hidden>
                     ✏️

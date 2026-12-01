@@ -95,6 +95,7 @@ function connect() {
     if (message.type === 'ready') {
       attempts = 0
       setStatus('live')
+      sendVisibility()
       clearInterval(pingTimer)
       // Hosting proxies close quiet connections; a ping every 20 s keeps this one open, and if
       // nothing at all comes back for 45 s the connection is dead: open a new one.
@@ -111,6 +112,9 @@ function connect() {
     } else if (message.type === 'relay' && message.from && message.data) {
       const { from, data } = message
       relayListeners.forEach((l) => l(from, data))
+    } else if (message.type === 'notice') {
+      // A notification that would have buzzed the phone, but I'm using the app: shown in here instead.
+      noticeListeners.forEach((l) => l(message as unknown as Notice))
     } else if (message.type === 'typing' && message.from) {
       typingUntil[message.from] = Date.now() + 4000
       presenceListeners.forEach((l) => l())
@@ -158,9 +162,44 @@ export function nudgeLive(topic?: string) {
   checkAlive()
 }
 
+/** Tell the server whether I'm looking at the app, so it doesn't send phone notifications while I am. */
+function sendVisibility() {
+  if (socket?.readyState !== WebSocket.OPEN) return
+  try {
+    socket.send(document.visibilityState === 'visible' ? 'VISIBLE' : 'HIDDEN')
+  } catch {
+    // reconnecting anyway
+  }
+}
+
+/** Leaving the page (closing the app): definitely not looking any more. */
+function sendHidden() {
+  try {
+    if (socket?.readyState === WebSocket.OPEN) socket.send('HIDDEN')
+  } catch {
+    // gone anyway
+  }
+}
+
+export interface Notice {
+  titleEn: string
+  bodyEn: string
+  titleZh: string
+  bodyZh: string
+  tag: string
+}
+const noticeListeners = new Set<(n: Notice) => void>()
+/** Notifications that arrive while the app is open (instead of on the phone). */
+export function onNotice(listener: (n: Notice) => void): () => void {
+  noticeListeners.add(listener)
+  return () => void noticeListeners.delete(listener)
+}
+
 export function startLive(): void {
   if (wanted) return
   wanted = true
+  document.addEventListener('visibilitychange', sendVisibility)
+  window.addEventListener('pagehide', sendHidden)
   document.addEventListener('visibilitychange', onWake)
   window.addEventListener('online', onWake)
   window.addEventListener('focus', onWake)
@@ -177,6 +216,8 @@ export function stopLive(): void {
   wanted = false
   clearTimeout(retryTimer)
   clearInterval(pingTimer)
+  document.removeEventListener('visibilitychange', sendVisibility)
+  window.removeEventListener('pagehide', sendHidden)
   document.removeEventListener('visibilitychange', onWake)
   window.removeEventListener('online', onWake)
   window.removeEventListener('focus', onWake)
