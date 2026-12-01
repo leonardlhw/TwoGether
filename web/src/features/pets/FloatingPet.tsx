@@ -115,6 +115,26 @@ function clamp(p: { x: number; y: number }) {
   return { x: Math.min(Math.max(EDGE_GAP, p.x), innerWidth - SIZE - EDGE_GAP), y: Math.min(Math.max(50, p.y), innerHeight - SIZE - 70) }
 }
 
+/** Where every floating pet is right now (this phone), so none lands on top of another. */
+const spots = new Map<string, { x: number; y: number }>()
+
+function overlaps(a: { x: number; y: number }, b: { x: number; y: number }) {
+  return Math.abs(a.x - b.x) < SIZE + 4 && Math.abs(a.y - b.y) < SIZE + 4
+}
+
+/** `want`, or the nearest spot up or down the same side where it doesn't touch another pet. */
+export function freeSpot(id: string, want: { x: number; y: number }, others: { x: number; y: number }[] = [...spots.entries()].filter(([k]) => k !== id).map(([, v]) => v)) {
+  const step = SIZE + 10
+  for (let i = 0; i < 40; i++) {
+    const dy = i === 0 ? 0 : Math.ceil(i / 2) * step * (i % 2 ? 1 : -1)
+    const p = clamp({ x: want.x, y: want.y + dy })
+    if (!others.some((o) => overlaps(p, o))) return p
+  }
+  // The whole side is full: try the other side.
+  const other = clamp({ x: want.x + SIZE / 2 < innerWidth / 2 ? innerWidth : 0, y: want.y })
+  return others.some((o) => overlaps(other, o)) ? clamp(want) : other
+}
+
 let audio: AudioContext | null = null
 
 /** A tiny made-up animal sound, so every pet "talks" even without a recording. */
@@ -211,7 +231,16 @@ function FloatingPet({ floater, index, faded, meal }: { floater: Floater; index:
   const customImage = usePhotoUrl(floater.imageId)
   const petPhoto = usePhotoUrl(floater.imageId ? null : floater.petPhotoId)
   const voice = usePhotoUrl(floater.voiceId)
-  const [pos, setPos] = useState(() => savedPos(floater.id, index))
+  // Starts where it was left, moved along if another pet is already there.
+  const [pos, setPos] = useState(() => {
+    const p = freeSpot(floater.id, savedPos(floater.id, index))
+    spots.set(floater.id, p)
+    return p
+  })
+  useEffect(() => {
+    spots.set(floater.id, pos)
+  }, [floater.id, pos])
+  useEffect(() => () => void spots.delete(floater.id), [floater.id])
   const [bubble, setBubble] = useState<string | null>(null)
   const [bounce, setBounce] = useState(0)
   const [settling, setSettling] = useState(false)
@@ -250,7 +279,7 @@ function FloatingPet({ floater, index, faded, meal }: { floater: Floater; index:
   }
 
   useEffect(() => {
-    const onResize = () => setPos((p) => clamp(p))
+    const onResize = () => setPos((p) => freeSpot(floater.id, clamp(p)))
     addEventListener('resize', onResize)
     return () => removeEventListener('resize', onResize)
   }, [])
@@ -308,7 +337,8 @@ function FloatingPet({ floater, index, faded, meal }: { floater: Floater; index:
     if (!d) return
     if (!d.moved) return speak()
     // Snap to the nearest side, like chat bubbles on a phone, so it stays out of the middle.
-    const snapped = clamp({ x: pos.x + SIZE / 2 < innerWidth / 2 ? 0 : innerWidth, y: pos.y })
+    // …and never on top of another pet: slide to the nearest free spot on that side.
+    const snapped = freeSpot(floater.id, clamp({ x: pos.x + SIZE / 2 < innerWidth / 2 ? 0 : innerWidth, y: pos.y }))
     setSettling(true)
     setPos(snapped)
     setTimeout(() => setSettling(false), 320)

@@ -31,6 +31,10 @@
       {
         "en": "Notifications no longer say “TwoGether” in the text",
         "zh": "通知内容不再写「TwoGether」"
+      },
+      {
+        "en": "Floating pets never sit on top of each other",
+        "zh": "漂浮宠物不会再叠在一起"
       }
     ],
     "ui": true
