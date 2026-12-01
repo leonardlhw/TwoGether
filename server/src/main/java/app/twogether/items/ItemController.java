@@ -153,6 +153,32 @@ public class ItemController {
         return new QueryResponse(results);
     }
 
+    /**
+     * A meal we logged (shared) also shows up in our chat, as a little card from whoever logged it.
+     * No push for the card: the meal's own notification already says it.
+     */
+    private void shareMealInChat(Item meal) {
+        if (!"meal_log".equals(meal.kind()) || !meal.isShared()) {
+            return;
+        }
+        JsonNode m = json.readTree(meal.data());
+        var card = json.createObjectNode();
+        card.put("id", meal.id().toString());
+        for (String f : new String[] {"date", "slot", "text", "who", "place"}) {
+            card.put(f, m.path(f).asString(""));
+        }
+        if (!m.path("photoId").asString("").isBlank()) {
+            card.put("photoId", m.path("photoId").asString(""));
+        }
+        card.put("rating", m.path("rating").asInt(0));
+        var chat = json.createObjectNode();
+        chat.set("meal", card);
+        OffsetDateTime now = Times.now();
+        Item message = new Item(UUID.randomUUID(), "chat", meal.ownerId(), Item.SHARED, json.writeValueAsString(chat), now, now, meal.spaceId());
+        items.insert(message);
+        announce(message, true);
+    }
+
     /** Shared spending changed: tell us if we just reached 80% of the budget, or went over. */
     private void watchBudget(Item item) {
         if (!"expense".equals(item.kind()) || !item.isShared()) {
@@ -188,6 +214,7 @@ public class ItemController {
         Item item = new Item(UUID.randomUUID(), r.kind(), me, visibility, json(r.data()), now, now, members.spaceOf(me));
         items.insert(item);
         announce(item, item.isShared());
+        shareMealInChat(item);
         later(() -> notifier.itemCreated(item));
         later(() -> autoLetters.onCreated(item));
         watchBudget(item);

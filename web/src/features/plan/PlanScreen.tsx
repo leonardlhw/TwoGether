@@ -13,7 +13,7 @@ import type { Item, Space } from '../../lib/types'
 import { Sheet } from '../../components/Sheet'
 import { formatDate, todayISO } from '../../lib/dates'
 import { takeIntent } from '../../lib/intent'
-import { EARLY, earlyLabel, inHistory, todoHistory, type HistoryEntry, alignToRepeat, doneForNow, dueLabel, isDone, REPEATS, sortTodos, tickRepeating, untickRepeating, type Repeat, type TodoData, type TodoStep } from './todoLogic'
+import { canEditTodo, canTick, EARLY, earlyLabel, inHistory, todoHistory, type HistoryEntry, alignToRepeat, doneForNow, dueLabel, isDone, REPEATS, sortTodos, tickRepeating, untickRepeating, type Repeat, type TodoData, type TodoStep } from './todoLogic'
 import { Goals } from './Goals'
 import { Timetable } from './Timetable'
 
@@ -216,22 +216,25 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
           {list.map((todo) => {
             const forNow = doneForNow(todo.data, today)
             const done = todo.data.done || forNow
+            const tickable = canTick(todo.data, space.me)
             // Ticked for today: say when it comes back, instead of showing tomorrow's as due.
             const due = forNow ? { text: t('Done today · next: {day}', { day: dueLabel(todo.data, today)?.text ?? '' }), overdue: false, soon: false } : dueLabel(todo.data, today)
             return (
               <li key={todo.id} className={done ? 'done swipeable' : 'swipeable'}>
                <SwipeRow
-                right={done ? { icon: '↩️', label: t('Not done') } : { icon: '✅', label: t('Done') }}
-                left={{ icon: '🗑', label: t('Delete') }}
-                onRight={() => toggle(todo, null)}
-                onLeft={() => removeWithUndo(todo)}
+                right={tickable ? (done ? { icon: '↩️', label: t('Not done') } : { icon: '✅', label: t('Done') }) : undefined}
+                left={canEditTodo(todo, space.me) ? { icon: '🗑', label: t('Delete') } : undefined}
+                onRight={tickable ? () => toggle(todo, null) : undefined}
+                onLeft={canEditTodo(todo, space.me) ? () => removeWithUndo(todo) : undefined}
                >
                 <input
                   type="checkbox"
                   className="todo-check"
                   checked={done}
-                  onChange={(e) => toggle(todo, e.currentTarget)}
-                  aria-label={todo.data.text}
+                  disabled={!tickable}
+                  onChange={(e) => tickable && toggle(todo, e.currentTarget)}
+                  aria-label={tickable ? todo.data.text : t('Only {name} can tick this', { name: whoName(space, todo.data.assignee) })}
+                  title={tickable ? undefined : t('Only {name} can tick this', { name: whoName(space, todo.data.assignee) })}
                 />
                 <button className="todo-text" onClick={() => setEditing(todo)}>
                   <span>{todo.data.text}</span>
@@ -294,6 +297,9 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
 /** Change a to-do: its words, who it's for, and its date and time (or remove them). */
 function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => void; onSaved: () => void }) {
   const d = props.item.data
+  /** Someone else's to-do (theirs, written by them): I can look, not change or tick it. */
+  const viewOnly = !canEditTodo(props.item, props.space.me)
+  const tickable = canTick(d, props.space.me)
   const [text, setText] = useState(d.text)
   const [assignee, setAssignee] = useState(d.assignee)
   const [dueDate, setDueDate] = useState(d.dueDate ?? '')
@@ -339,8 +345,10 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
   }
 
   return (
-    <Sheet title={t('Edit to-do')} onClose={props.onClose}>
+    <Sheet title={viewOnly ? t('To-do') : t('Edit to-do')} onClose={props.onClose}>
       <form className="form" onSubmit={save}>
+        {viewOnly && <p className="note-box small">👀 {t('This one is for {name}. You can see it, but only {name} can change or tick it.', { name: whoName(props.space, d.assignee) })}</p>}
+        <fieldset className="plain-fieldset" disabled={viewOnly}>
         <Field label={t('To-do')} value={text} onChange={(e) => setText(e.target.value)} maxLength={80} />
         <Segmented label={t('Who')} value={assignee} onChange={setAssignee} options={whoOptions(props.space)} />
         <div className="due-fields">
@@ -358,6 +366,7 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
                     <input
                       type="checkbox"
                       checked={step.done}
+                      disabled={!tickable}
                       onChange={(e) => setSteps((list) => list.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)))}
                     />
                     <span className={step.done ? 'step-done' : undefined}>{step.text}</span>
@@ -390,18 +399,27 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
           </div>
         </div>
         <RepeatPicker value={repeat} onChange={setRepeat} />
-        {dueDate && (
+        {dueDate && !viewOnly && (
           <button type="button" className="link-button" onClick={() => { setDueDate(''); setDueTime(''); setRepeat('') }}>
             {t('Remove date & time')}
           </button>
         )}
+        </fieldset>
         {error && <p className="error">{error}</p>}
-        <button className="button primary" disabled={busy}>
-          {busy ? t('Saving…') : t('Save')}
-        </button>
-        <button type="button" className="button danger" onClick={remove} disabled={busy}>
-          {t('Delete')}
-        </button>
+        {viewOnly ? (
+          <button type="button" className="button" onClick={props.onClose}>
+            {t('Close')}
+          </button>
+        ) : (
+          <>
+            <button className="button primary" disabled={busy}>
+              {busy ? t('Saving…') : t('Save')}
+            </button>
+            <button type="button" className="button danger" onClick={remove} disabled={busy}>
+              {t('Delete')}
+            </button>
+          </>
+        )}
       </form>
     </Sheet>
   )

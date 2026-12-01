@@ -70,7 +70,7 @@ export function SavingsCard(props: {
               <CountUp value={now.saved} format={(n) => formatMoney(Math.round(n), currency)} />
             </strong>{' '}
             <span className="muted">
-              {t('saved of {goal} this month', { goal: formatMoney(goal, currency) })}
+              {now.saved < 0 ? t('this month · more spent than came in') : t('saved of {goal} this month', { goal: formatMoney(goal, currency) })}
             </span>
           </p>
           <div className="progress savings-bar">
@@ -79,12 +79,14 @@ export function SavingsCard(props: {
           <p className="small">
             {now.status === 'hit'
               ? `🎉 ${t('Goal reached this month!')}`
-              : t('{amount} to go · {n} days left', { amount: formatMoney(Math.max(0, goal - now.saved), currency), n: daysLeft })}
+              : now.income === 0 && now.spent > 0
+                ? `💡 ${t('No income added this month yet. Add it in Income to see what you saved.')}`
+                : t('{amount} to go · {n} days left', { amount: formatMoney(Math.max(0, goal - now.saved), currency), n: daysLeft })}
           </p>
 
           <div className="savings-months" role="list" aria-label={t('Last 6 months')}>
             {history.map((m) => (
-              <div key={m.month} role="listitem" className={`savings-month ${m.status}`} title={`${monthLabel(m.month, true)}: ${formatMoney(m.saved, currency)}`}>
+              <div key={m.month} role="listitem" className={`savings-month is-${m.status}`} title={`${monthLabel(m.month, true)}: ${formatMoney(m.saved, currency)}`}>
                 <span className="savings-mark" aria-hidden>
                   {m.status === 'hit' ? '✅' : m.status === 'missed' ? '❌' : m.status === 'progress' ? '⏳' : '·'}
                 </span>

@@ -5,10 +5,12 @@ const TRIGGER = 56
 const MAX = 80
 
 /**
- * Drag a message to the right to reply to it, like WhatsApp. Up-and-down drags are left to the
+ * Drag a message to reply to it, like WhatsApp: my partner's to the right, mine (on the right edge)
+ * to the left. Up-and-down drags are left to the
  * page so the chat still scrolls; a tap still reaches the message (to open its menu).
  */
-export function SwipeToReply({ onReply, children }: { onReply: () => void; children: ReactNode }) {
+export function SwipeToReply({ onReply, mine = false, children }: { onReply: () => void; mine?: boolean; children: ReactNode }) {
+  const dir = mine ? -1 : 1
   const [dx, setDx] = useState(0)
   const [settling, setSettling] = useState(false)
   const start = useRef<{ x: number; y: number; id: number } | null>(null)
@@ -28,7 +30,7 @@ export function SwipeToReply({ onReply, children }: { onReply: () => void; child
   function move(e: React.PointerEvent<HTMLDivElement>) {
     const s = start.current
     if (!s || s.id !== e.pointerId || mode.current === 'scroll') return
-    const x = e.clientX - s.x
+    const x = (e.clientX - s.x) * dir
     const y = e.clientY - s.y
     if (mode.current === 'idle') {
       if (Math.abs(y) > 10 && Math.abs(y) > Math.abs(x)) {
@@ -72,7 +74,7 @@ export function SwipeToReply({ onReply, children }: { onReply: () => void; child
 
   return (
     <div
-      className="swipe-reply"
+      className={mine ? 'swipe-reply mine' : 'swipe-reply'}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -93,7 +95,7 @@ export function SwipeToReply({ onReply, children }: { onReply: () => void; child
       >
         ↩︎
       </span>
-      <div className={settling ? 'swipe-reply-body settling' : 'swipe-reply-body'} style={dx ? { transform: `translateX(${dx}px)` } : undefined}>
+      <div className={settling ? 'swipe-reply-body settling' : 'swipe-reply-body'} style={dx ? { transform: `translateX(${dx * dir}px)` } : undefined}>
         {children}
       </div>
     </div>

@@ -158,3 +158,12 @@ export function todoHistory(list: Item<TodoData>[]): HistoryEntry[] {
   }
   return out.sort((a, b) => b.at.localeCompare(a.at))
 }
+
+/** Only the person a to-do is for ticks it (either of us for "both"); the other one can just look. */
+export function canTick(d: { assignee: string }, me: string): boolean {
+  return !d.assignee || d.assignee === 'both' || d.assignee === me
+}
+/** Change or delete it: whoever wrote it, or whoever it's for. */
+export function canEditTodo(item: { owner: string; data: { assignee: string } }, me: string): boolean {
+  return item.owner === me || canTick(item.data, me)
+}

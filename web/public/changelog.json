@@ -1,6 +1,34 @@
 [
   {
     "date": "2026-12-01",
+    "new": [
+      {
+        "en": "Meals you log in Food also appear in chat as a little card",
+        "zh": "在“吃饭”里记录的餐点也会以小卡片出现在聊天里"
+      },
+      {
+        "en": "Reply to your own messages: swipe them to the left",
+        "zh": "可以回复自己的消息：向左滑"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Chat: a \"Load 40 earlier messages\" button instead of loading while you scroll, so scrolling stays smooth",
+        "zh": "聊天：改成“加载更早的 40 条消息”按钮，不再边滑边加载，滑动更顺"
+      },
+      {
+        "en": "Savings goal: no more \"−RM saved\" or a squashed month when you spent but had no income yet",
+        "zh": "存钱目标：有支出没收入时，不再显示“存了 −RM”，月份格也不会被挤扁"
+      },
+      {
+        "en": "A to-do for one of you can only be ticked or changed by that person; the other can still see it",
+        "zh": "给某人的待办只有那个人能打勾或修改，另一个人只能查看"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
     "new": [],
     "fixed": [
       {

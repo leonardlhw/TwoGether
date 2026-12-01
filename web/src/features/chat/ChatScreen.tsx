@@ -19,6 +19,7 @@ import { useItems, useLiveStatus, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { sendTyping } from '../../lib/live'
 import { usePhotoUrl } from '../../lib/photos'
+import { RATING_LABELS, RATINGS, SLOTS } from '../meals/mealLogic'
 import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
 import { startTranscribing } from '../../lib/transcribe'
 import { showToast } from '../../lib/toast'
@@ -62,6 +63,8 @@ export interface ChatData {
   cid?: string
   /** A moment shared from Moments (shown as a little story card). */
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
+  /** A meal logged in Food, shared here automatically (a little card). */
+  meal?: { id: string; date: string; slot: string; text: string; who: string; place: string; photoId?: string; rating: number }
   /** Changed after sending (within 15 minutes). */
   edited?: boolean
   /** Taken back by the sender (within 15 minutes): shown as "Message unsent". */
@@ -135,6 +138,7 @@ export function preview(d: ChatData): string {
   if (d.viewOnce) return `📸 ${t('View-once photo')}`
   if (d.photoId) return `📷 ${t('Photo')}`
   if (d.moment) return `📸 ${t('Shared a moment')}`
+  if (d.meal) return `${SLOTS.find((x) => x.id === d.meal!.slot)?.emoji ?? '🍽️'} ${d.meal.text}`
   if (d.avatar) return `${actionOf(d.avatar.action).emoji} ${t(actionOf(d.avatar.action).label)}`
   return ''
 }
@@ -541,10 +545,10 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     const before = i > 0 ? todayISO(new Date(arr[i - 1].item.createdAt)) : older > 0 ? todayISO(new Date(timeline[older - 1].item.createdAt)) : ''
     return { entry, showDay: day !== before }
   })
-  const topSentinel = useRef<HTMLDivElement>(null)
   const keepAnchor = useRef<number | null>(null)
   const fetching = useRef(false)
   const [olderError, setOlderError] = useState(false)
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const olderState = useRef({ older, moreOnServer, oldest: serverList[0] as Item<ChatData> | undefined, full: (props.messages?.length ?? 0) >= CHAT_WINDOW })
   olderState.current = { older, moreOnServer, oldest: serverList[0], full: (props.messages?.length ?? 0) >= CHAT_WINDOW }
   const showOlder = useCallback(async () => {
@@ -557,6 +561,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     // Everything we have is on screen: fetch the page before the oldest one.
     if (!st.full || !st.moreOnServer || !st.oldest || fetching.current) return
     fetching.current = true
+    setLoadingOlder(true)
     setOlderError(false)
     try {
       const page = await api.olderItems<ChatData>('chat', st.oldest, PAGE)
@@ -569,6 +574,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       setOlderError(true)
     } finally {
       fetching.current = false
+      setLoadingOlder(false)
     }
   }, [])
   const canLoadOlder = older > 0 || (moreOnServer && (props.messages?.length ?? 0) >= CHAT_WINDOW)
@@ -579,13 +585,6 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     el.scrollTop = el.scrollHeight - keepAnchor.current
     keepAnchor.current = null
   }, [shown])
-  useEffect(() => {
-    const el = topSentinel.current
-    if (!el) return
-    const io = new IntersectionObserver((entries) => entries.some((x) => x.isIntersecting) && showOlder(), { rootMargin: '400px 0px 0px 0px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [canLoadOlder, older, showOlder])
 
   // Handlers for the rows, stable across renders so unchanged rows can skip redrawing.
   const live = useRef({ startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen })
@@ -668,9 +667,9 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           </div>
         )}
         {canLoadOlder && (
-          <div ref={topSentinel} className="chat-older">
-            <button type="button" className="link-button" onClick={showOlder}>
-              {olderError ? `⚠️ ${t('Couldn’t load. Tap to try again')}` : `↑ ${t('Earlier messages')}`}
+          <div className="chat-older">
+            <button type="button" className="button small chat-older-button" onClick={showOlder} disabled={loadingOlder}>
+              {loadingOlder ? t('Loading…') : olderError ? `⚠️ ${t('Couldn’t load. Tap to try again')}` : `↑ ${t('Load {n} earlier messages', { n: PAGE })}`}
             </button>
           </div>
         )}
@@ -753,7 +752,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         {replyTo && (
           <div className="reply-bar">
             <div>
-              <span className="small accent">{t('Replying to {name}', { name: nameOf(replyTo.data.bot ? 'bot' : replyTo.owner) })}</span>
+              <span className="small accent">{replyTo.owner === space.me && !replyTo.data.bot ? t('Replying to yourself') : t('Replying to {name}', { name: nameOf(replyTo.data.bot ? 'bot' : replyTo.owner) })}</span>
               <span className="small muted reply-snippet">{preview(replyTo.data)}</span>
             </div>
             <button className="icon-button" onClick={() => setReplyTo(null)} aria-label={t('Cancel')}>
@@ -1061,7 +1060,7 @@ const ChatRow = memo(
       <div id={`msg-${m.id}`}>
         {showDay && <p className="chat-day">{dayLabel(m.createdAt)}</p>}
         <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash && 'flash'].filter(Boolean).join(' ')}>
-          <SwipeToReply onReply={() => actions.reply(m)}>
+          <SwipeToReply mine={mine} onReply={() => actions.reply(m)}>
             <Message
               m={m}
               pop={pop}
@@ -1203,6 +1202,7 @@ function Message(props: {
       {quote}
       {d.photoId && <ChatPhoto photoId={d.photoId} onOpen={props.onOpenPhoto} />}
       {d.moment && <MomentCard moment={d.moment} onOpen={() => props.onOpenMoment(d.moment!.id)} />}
+      {d.meal && <MealCard meal={d.meal} nameOf={props.nameOf} />}
       {d.audioId && <VoiceNote audioId={d.audioId} seconds={d.seconds} transcript={d.transcript} />}
       {d.text && <p>{d.text}</p>}
       {meta}
@@ -1289,6 +1289,32 @@ function useKeyboard(): { covered: number; top: number | null } {
     }
   }, [])
   return state
+}
+
+/** A meal from Food: "🍲 Dinner · Ramen 📍 Ichiran · 😋 Loved it", with its photo if there is one. */
+function MealCard({ meal, nameOf }: { meal: NonNullable<ChatData['meal']>; nameOf: (id: string) => string }) {
+  const photo = usePhotoUrl(meal.photoId ?? null)
+  const slot = SLOTS.find((x) => x.id === meal.slot)
+  return (
+    <div className="meal-card">
+      {meal.photoId && (photo ? <img src={photo} alt="" className="meal-card-photo" /> : <div className="meal-card-photo loading" />)}
+      <p className="meal-card-slot">
+        {slot?.emoji ?? '🍽️'} {t(slot?.label ?? 'Meal')}
+        <span className="meal-card-who">
+          {' · '}
+          {meal.who === 'both' ? `💕 ${t('Both of us')}` : nameOf(meal.who)}
+        </span>
+      </p>
+      <p className="meal-card-text">{meal.text}</p>
+      {(meal.place || meal.rating > 0) && (
+        <p className="meal-card-meta">
+          {meal.place && `📍 ${meal.place}`}
+          {meal.place && meal.rating > 0 && ' · '}
+          {meal.rating > 0 && `${RATINGS[meal.rating]} ${t(RATING_LABELS[meal.rating])}`}
+        </p>
+      )}
+    </div>
+  )
 }
 
 /** A moment shared into the chat: a small story card; tap to watch it. */
