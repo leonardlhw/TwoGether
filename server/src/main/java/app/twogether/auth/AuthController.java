@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class AuthController {
 
-    public record StatusResponse(SpaceService.State state) {}
+    public record StatusResponse(SpaceService.State state, String upSince) {}
 
     public record SetUpRequest(
             @NotBlank @Size(max = 40) String username,
@@ -71,9 +71,12 @@ public class AuthController {
     }
 
     /** Public: tells the app whether to show "Set up", "Join with a code" or "Sign in". */
+    /** When this server process started (to see that the keep-awake works: it stays the same while awake). */
+    private static final java.time.Instant STARTED = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+
     @GetMapping("/status")
     public StatusResponse status() {
-        return new StatusResponse(space.state());
+        return new StatusResponse(space.state(), STARTED.toString());
     }
 
     @PostMapping("/auth/setup")

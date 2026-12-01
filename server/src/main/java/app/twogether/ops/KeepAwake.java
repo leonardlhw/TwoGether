@@ -37,7 +37,12 @@ public class KeepAwake {
             http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build(),
                     HttpResponse.BodyHandlers.discarding());
         } catch (Exception e) {
-            log.debug("Keep-awake visit failed", e);
+            log.info("Keep-awake visit failed (tries again in 10 minutes): {}", e.toString());
         }
+    }
+
+    /** For tests: where it visits, or null when switched off or not on Render. */
+    String target() {
+        return url;
     }
 }
