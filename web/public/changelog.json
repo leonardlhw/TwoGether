@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-01",
+    "new": [],
+    "fixed": [
+      {
+        "en": "The voice message bar now moves smoothly as it plays, instead of jumping",
+        "zh": "语音消息的进度条播放时会顺滑移动，不再一跳一跳"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
     "new": [
       {
         "en": "Voice messages you haven't played are bright with a dot; played ones turn quiet. The sender sees 🎧 once you've listened",

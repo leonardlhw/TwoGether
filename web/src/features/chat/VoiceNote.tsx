@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
 import { formatSeconds } from '../../lib/recorder'
@@ -61,6 +61,29 @@ export function VoiceNote({
     }
   }
 
+  // The bar follows the sound every frame (the player only reports its time ~4 times a second,
+  // which made it jump). It's moved directly, without redrawing the message.
+  const bar = useRef<HTMLSpanElement>(null)
+  const show = (at: number) => {
+    if (bar.current) bar.current.style.transform = `scaleX(${length ? Math.min(1, at / length) : 0})`
+  }
+  // Paused or stopped: put the bar where the sound is (playing, the frame loop below moves it).
+  useLayoutEffect(() => {
+    if (!playing) show(position)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, position, length])
+  useEffect(() => {
+    if (!playing) return
+    let frame = 0
+    const step = () => {
+      if (audio.current) show(audio.current.currentTime)
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, length])
+
   useEffect(() => {
     const a = audio.current
     if (!a) return
@@ -69,6 +92,7 @@ export function VoiceNote({
     const end = () => {
       setPlaying(false)
       setPosition(0)
+      if (bar.current) bar.current.style.transform = 'scaleX(0)'
     }
     a.addEventListener('timeupdate', tick)
     a.addEventListener('loadedmetadata', meta)
@@ -105,6 +129,8 @@ export function VoiceNote({
     if (!a || !length) return
     const rect = e.currentTarget.getBoundingClientRect()
     a.currentTime = ((e.clientX - rect.left) / rect.width) * length
+    setPosition(a.currentTime)
+    show(a.currentTime)
   }
 
   return (
@@ -114,7 +140,7 @@ export function VoiceNote({
         {playing ? '❚❚' : '▶'}
       </button>
       <div className="voice-track" onClick={seek}>
-        <span style={{ width: `${length ? Math.min(100, (position / length) * 100) : 0}%` }} />
+        <span ref={bar} />
       </div>
       <span className="voice-time">
         {formatSeconds(playing || position ? position : length)}
