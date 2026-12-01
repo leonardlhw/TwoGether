@@ -3,6 +3,21 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Quick add (+ on Us): Going to bed / Good morning and the poop timer, one tap each",
+        "zh": "快捷添加（“我们”页的 +）：新增“去睡觉 / 早安”和便便计时，一键完成"
+      },
+      {
+        "en": "Customise your + : choose which actions show and their order (just for you)",
+        "zh": "自定义你的 +：选择显示哪些项目和顺序（只对你生效）"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Moods are now notes above your circles on Us, like Instagram Notes: your face and a few words for 24 hours. Tap yours to change it, or your partner's to see more and reply",
         "zh": "心情现在像 Instagram 便签一样，显示在“我们”页头像上方：表情加几句话，保留 24 小时。点自己的可以修改，点对方的可以看详情和回复"
       }

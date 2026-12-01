@@ -8,7 +8,10 @@ import { t } from '../../lib/i18n'
 import { setIntent } from '../../lib/intent'
 import { celebrate, floatText } from '../../lib/motion'
 import type { NudgeData, Space } from '../../lib/types'
-import { goalOf, type BodyGoalData, type WaterData } from '../body/bodyLogic'
+import { formatDuration, goalOf, poopSeconds, runningPoop, type BodyGoalData, type PoopData, type WaterData } from '../body/bodyLogic'
+import { asleepNow, type SleepData } from '../sleep/sleepLogic'
+import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
+import { showToast } from '../../lib/toast'
 import { MomentComposer } from '../moments/MomentComposer'
 import type { ShoppingData } from '../shopping/ShoppingScreen'
 import type { Tab } from '../Shell'
@@ -22,10 +25,32 @@ export async function sendThinkingOfYou(space: Space, el?: Element | null) {
   return true
 }
 
-/** The floating + on Us: the things we log most, one tap away. */
+/** Every quick action the + can show, in the default order (each of us picks and orders our own). */
+export const QUICK_ACTIONS: { id: string; icon: string; label: string }[] = [
+  { id: 'expense', icon: '💸', label: 'Expense' },
+  { id: 'todo', icon: '✅', label: 'To-do' },
+  { id: 'meal', icon: '🍽️', label: 'Meal' },
+  { id: 'water', icon: '💧', label: 'Water' },
+  { id: 'moment', icon: '📸', label: 'Moment' },
+  { id: 'shopping', icon: '🛒', label: 'To buy' },
+  { id: 'thinking', icon: '💭', label: 'Thinking of you' },
+  { id: 'sleep', icon: '🌙', label: 'Going to bed / Good morning' },
+  { id: 'poop', icon: '🚽', label: 'Poop timer' },
+]
+export const QUICK_ACTION_LABELS = QUICK_ACTIONS.map((a) => a.label)
+const DEFAULT_QUICK = QUICK_ACTIONS.map((a) => a.id)
+
+/** The floating + on Us: the things we log most, one tap away (my own choice and order). */
 export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => void }) {
   const [open, setOpen] = useState(false)
-  const [mode, setMode] = useState<'menu' | 'shopping' | 'moment'>('menu')
+  const [mode, setMode] = useState<'menu' | 'shopping' | 'moment' | 'customise'>('menu')
+  const prefs = useItems<PrefsData>('prefs')
+  const myPref = myPrefs(prefs.data, space.me)
+  const chosen = (myPref?.data.quickAdd ?? DEFAULT_QUICK).filter((id) => DEFAULT_QUICK.includes(id))
+  const sleeps = useItems<SleepData>('sleep')
+  const poops = useItems<PoopData>('poop')
+  const asleep = asleepNow([...(sleeps.data ?? [])].reverse(), space.me)
+  const pooping = runningPoop([...(poops.data ?? [])].reverse(), space.me)
   const [item, setItem] = useState('')
   const goals = useItems<BodyGoalData>('body_goal')
   const { busy, error, run, setError } = useSubmit()
@@ -64,15 +89,51 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
     }
   }
 
-  const actions: { icon: string; label: string; go: (el: HTMLElement) => void }[] = [
-    { icon: '💸', label: t('Expense'), go: () => { setIntent('add-expense'); close(); goTo('money') } },
-    { icon: '✅', label: t('To-do'), go: () => { setIntent('add-todo'); close(); goTo('plan') } },
-    { icon: '🍽️', label: t('Meal'), go: () => { setIntent('add-meal'); close(); goTo('food') } },
-    { icon: '💧', label: `+${glass} ml`, go: (el) => water(el) },
-    { icon: '📸', label: t('Moment'), go: () => setMode('moment') },
-    { icon: '🛒', label: t('To buy'), go: () => setMode('shopping') },
-    { icon: '💭', label: t('Thinking of you'), go: (el) => thinking(el) },
-  ]
+  /** Bed or morning: one button that knows which it is. */
+  async function sleepToggle(el: Element) {
+    const ok = asleep
+      ? await run(() => api.updateItem<SleepData>(asleep.id, { ...asleep.data, end: new Date().toISOString() }))
+      : await run(() => api.addItem<SleepData>('sleep', { start: new Date().toISOString(), end: null }))
+    if (ok) {
+      celebrate(asleep ? ['☀️', '🌤️', '✨'] : ['🌙', '💤', '⭐'], el, 14)
+      sleeps.reload()
+      setClosingSoon(true)
+      setTimeout(close, 700)
+    }
+  }
+
+  /** Start the poop timer, or stop it if it's running. */
+  async function poopToggle(el: Element) {
+    if (pooping) {
+      if (await run(() => api.updateItem<PoopData>(pooping.id, { ...pooping.data, endAt: new Date().toISOString() }))) {
+        celebrate(['💩', '✨', '🧻'], el, 12)
+        poops.reload()
+        setClosingSoon(true)
+        setTimeout(close, 700)
+      }
+    } else if (await run(() => api.addItem<PoopData>('poop', { startAt: new Date().toISOString(), endAt: null }))) {
+      poops.reload()
+      showToast(t('🚽 Timer started. Tap + again when you’re done.'), 3500)
+      close()
+    }
+  }
+
+  const all: Record<string, { icon: string; label: string; go: (el: HTMLElement) => void }> = {
+    expense: { icon: '💸', label: t('Expense'), go: () => { setIntent('add-expense'); close(); goTo('money') } },
+    todo: { icon: '✅', label: t('To-do'), go: () => { setIntent('add-todo'); close(); goTo('plan') } },
+    meal: { icon: '🍽️', label: t('Meal'), go: () => { setIntent('add-meal'); close(); goTo('food') } },
+    water: { icon: '💧', label: `+${glass} ml`, go: (el) => water(el) },
+    moment: { icon: '📸', label: t('Moment'), go: () => setMode('moment') },
+    shopping: { icon: '🛒', label: t('To buy'), go: () => setMode('shopping') },
+    thinking: { icon: '💭', label: t('Thinking of you'), go: (el) => thinking(el) },
+    sleep: asleep
+      ? { icon: '☀️', label: t('Good morning'), go: (el) => sleepToggle(el) }
+      : { icon: '🌙', label: t('Going to bed'), go: (el) => sleepToggle(el) },
+    poop: pooping
+      ? { icon: '🧻', label: t('Done · {time}', { time: formatDuration(poopSeconds(pooping.data)) }), go: (el) => poopToggle(el) }
+      : { icon: '🚽', label: t('Poop timer'), go: (el) => poopToggle(el) },
+  }
+  const actions = chosen.map((id) => ({ id, ...all[id] }))
 
   return (
     <>
@@ -83,11 +144,15 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         <Sheet title={t('Quick add')} onClose={close}>
           <div className="quick-grid">
             {actions.map((a) => (
-              <button key={a.label} className="quick-action" onClick={(e) => a.go(e.currentTarget)} disabled={busy || closingSoon}>
+              <button key={a.id} className={a.id === 'poop' && pooping ? 'quick-action running' : 'quick-action'} onClick={(e) => a.go(e.currentTarget)} disabled={busy || closingSoon}>
                 <span aria-hidden>{a.icon}</span>
                 {a.label}
               </button>
             ))}
+            <button className="quick-action customise" onClick={() => setMode('customise')} disabled={!prefs.data}>
+              <span aria-hidden>✏️</span>
+              {t('Customise')}
+            </button>
           </div>
           {error && <p className="error">{error}</p>}
         </Sheet>
@@ -104,6 +169,80 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         </Sheet>
       )}
       {open && mode === 'moment' && <MomentComposer onClose={close} onPosted={() => {}} />}
+      {open && mode === 'customise' && (
+        <CustomiseQuick
+          chosen={chosen}
+          onBack={() => setMode('menu')}
+          onSave={(list) =>
+            savePrefs(myPref, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...myPref?.data, quickAdd: list })
+              .then(() => {
+                prefs.reload()
+                setMode('menu')
+              })
+              .catch(() => showToast(t('Couldn’t save. Please try again.')))
+          }
+        />
+      )}
     </>
+  )
+}
+
+/** Pick which quick actions the + shows, and their order (up / down). */
+function CustomiseQuick({ chosen, onBack, onSave }: { chosen: string[]; onBack: () => void; onSave: (list: string[]) => void }) {
+  // Shown ones first (in my order), then the hidden ones.
+  const [order, setOrder] = useState(() => [...chosen, ...DEFAULT_QUICK.filter((id) => !chosen.includes(id))])
+  const [on, setOn] = useState<Set<string>>(() => new Set(chosen))
+  const move = (i: number, by: number) =>
+    setOrder((list) => {
+      const next = [...list]
+      const j = i + by
+      if (j < 0 || j >= next.length) return list
+      ;[next[i], next[j]] = [next[j], next[i]]
+      return next
+    })
+  return (
+    <Sheet title={`✏️ ${t('Customise quick add')}`} onClose={onBack}>
+      <p className="muted small">{t('Tick what you want in your +, and move them into your order. Only for you.')}</p>
+      <ul className="list quick-customise">
+        {order.map((id, i) => {
+          const a = QUICK_ACTIONS.find((x) => x.id === id)!
+          return (
+            <li key={id} className={on.has(id) ? undefined : 'off'}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={on.has(id)}
+                  onChange={(e) =>
+                    setOn((s) => {
+                      const n = new Set(s)
+                      if (e.target.checked) n.add(id)
+                      else n.delete(id)
+                      return n
+                    })
+                  }
+                />
+                <span aria-hidden>{a.icon}</span> {t(a.label)}
+              </label>
+              <span className="quick-move">
+                <button type="button" className="icon-button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t('Move up')}>
+                  ↑
+                </button>
+                <button type="button" className="icon-button" onClick={() => move(i, 1)} disabled={i === order.length - 1} aria-label={t('Move down')}>
+                  ↓
+                </button>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="row">
+        <button className="button primary" onClick={() => onSave(order.filter((id) => on.has(id)))} disabled={on.size === 0}>
+          {t('Save')}
+        </button>
+        <button className="button" onClick={() => onSave(DEFAULT_QUICK)}>
+          {t('Reset')}
+        </button>
+      </div>
+    </Sheet>
   )
 }

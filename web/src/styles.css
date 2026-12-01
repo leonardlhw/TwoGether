@@ -6010,3 +6010,10 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .mood-note-bubble.low { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), 0 2px 10px rgb(0 0 0 / 18%); }
 @keyframes note-pop { from { opacity: 0; transform: translateX(-50%) scale(0.7); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 .partner-mood-sheet { display: grid; gap: 10px; }
+
+/* Quick add: a running poop timer stands out; the customise sheet's rows */
+.quick-action.running { border-color: var(--accent); background: var(--accent-soft); }
+.quick-action.customise { opacity: 0.8; border-style: dashed; }
+.quick-customise li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+.quick-customise li.off { opacity: 0.55; }
+.quick-move { display: flex; gap: 4px; flex: none; }

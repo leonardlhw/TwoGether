@@ -29,6 +29,8 @@ export interface PrefsData {
   shareMeals?: boolean
   /** Share moments I post to our chat (on unless false). */
   shareMoments?: boolean
+  /** The + on Us: which quick actions I see, in my order (ids from QUICK_ACTIONS). */
+  quickAdd?: string[]
 }
 
 export function myPrefs(items: Item<PrefsData>[] | null, me: string): Item<PrefsData> | null {
