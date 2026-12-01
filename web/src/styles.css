@@ -5850,3 +5850,7 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .auto-reason { margin: 6px 0 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, transparent); text-align: center; }
 .auto-reason p { margin: 0; line-height: 1.4; }
 .auto-reason p + p { margin-top: 4px; }
+
+/* Recurring money: the seven weekdays in one even row. */
+.weekday-picker { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.weekday-picker .chip { padding: 8px 0; min-width: 0; min-height: 40px; justify-content: center; text-align: center; font-size: 0.85rem; }

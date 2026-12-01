@@ -7,53 +7,114 @@ import { api } from '../../lib/api'
 import { formatDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
-import { CATEGORIES, formatMoney, nextBillDate, parseAmount, shiftMonth, type BillData, type Split } from '../../lib/money'
+import {
+  billRepeat,
+  billType,
+  CATEGORIES,
+  formatMoney,
+  INCOME_CATEGORIES,
+  monthlyAmount,
+  nextRecurringDate,
+  parseAmount,
+  shiftMonth,
+  type BillData,
+  type Split,
+} from '../../lib/money'
 import type { Item, Space } from '../../lib/types'
+import { DAY_SHORT } from '../bucket/bucketDays'
+import { CategoryPicker } from './CategoryPicker'
 
-const IDEAS: { name: string; category: string }[] = [
-  { name: 'Rent', category: 'Home' },
-  { name: 'Electricity', category: 'Home' },
-  { name: 'Internet', category: 'Home' },
-  { name: 'Phone bill', category: 'Other' },
-  { name: 'Netflix', category: 'Other' },
-  { name: 'Spotify', category: 'Other' },
-  { name: 'Gym', category: 'Other' },
-  { name: 'Insurance', category: 'Other' },
+type Kind = 'expense' | 'income'
+
+const IDEAS: Record<Kind, { name: string; category: string; weekly?: number[] }[]> = {
+  expense: [
+    { name: 'Rent', category: 'Home' },
+    { name: 'Electricity', category: 'Home' },
+    { name: 'Internet', category: 'Home' },
+    { name: 'Phone bill', category: 'Other' },
+    { name: 'Netflix', category: 'Other' },
+    { name: 'Spotify', category: 'Other' },
+    { name: 'Gym', category: 'Other' },
+    { name: 'Insurance', category: 'Other' },
+    { name: 'Lunch', category: 'Food', weekly: [1, 2, 3, 4, 5] },
+    { name: 'Weekend date', category: 'Dates', weekly: [0, 6] },
+    { name: 'Weekly groceries', category: 'Groceries', weekly: [0] },
+  ],
+  income: [
+    { name: 'Salary', category: 'Salary' },
+    { name: 'Allowance', category: 'Allowance' },
+    { name: 'Part-time', category: 'Part-time', weekly: [6] },
+    { name: 'Rental income', category: 'Other' },
+  ],
+}
+export const BILL_IDEAS = [...IDEAS.expense, ...IDEAS.income].map((i) => i.name)
+
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+export const RECURRING_WORDS = DAY_LONG
+
+const WEEK_PRESETS: { label: string; days: number[] }[] = [
+  { label: 'Every day', days: [0, 1, 2, 3, 4, 5, 6] },
+  { label: 'Weekdays', days: [1, 2, 3, 4, 5] },
+  { label: 'Weekends', days: [0, 6] },
 ]
-export const BILL_IDEAS = IDEAS.map((i) => i.name)
+export const WEEK_PRESET_LABELS = WEEK_PRESETS.map((p) => p.label)
 
-function ordinalDay(n: number) {
-  return t('day {n}', { n })
+const sameDays = (a: number[], b: number[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join()
+const dayOfWeek = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay()
+const tomorrowOf = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+
+/** "Every month on day 10", "Every weekday", "Every Sunday", "Every week: Mon, Thu". */
+export function scheduleLabel(b: BillData): string {
+  if (billRepeat(b) === 'monthly') return t('Every month on {day}', { day: t('day {n}', { n: b.day }) })
+  const days = b.weekdays ?? []
+  if (days.length === 7) return t('Every day')
+  if (sameDays(days, [1, 2, 3, 4, 5])) return t('Every weekday')
+  if (sameDays(days, [0, 6])) return t('Every weekend')
+  if (days.length === 1) return t('Every {day}', { day: t(DAY_LONG[days[0]]) })
+  return t('Every week: {days}', { days: [...days].sort().map((d) => t(DAY_SHORT[d])).join(', ') })
 }
 
-/** Monthly bills: added to spending for us on their day every month (by the server), reminded the day before. */
-export function BillsCard({ space, currency }: { space: Space; currency: string }) {
+/**
+ * Recurring spending (rent, lunch every weekday…) or income (salary on the 25th, part-time every
+ * Saturday): the server adds them on their days by itself. Monthly spending is reminded the day before.
+ */
+export function BillsCard({ type, space, currency, used }: { type: Kind; space: Space; currency: string; used: string[] }) {
   const bills = useItems<BillData>('bill')
+  // Records already added today: their next date is after today.
+  const records = useItems<{ billId?: string; date: string }>(type)
+  const doneToday = new Set((records.data ?? []).filter((r) => r.data.billId && r.data.date === todayISO()).map((r) => r.data.billId))
   const [editing, setEditing] = useState<Item<BillData> | 'new' | null>(null)
   const close = useCallback(() => setEditing(null), [])
   const today = todayISO()
-  const list = [...(bills.data ?? [])].sort((a, b) => a.data.day - b.data.day)
-  const monthly = list.filter((b) => b.data.active).reduce((sum, b) => sum + b.data.amount, 0)
+  const list = (bills.data ?? [])
+    .filter((b) => billType(b.data) === type)
+    .map((b) => ({ b, next: b.data.active ? nextRecurringDate(b.data, doneToday.has(b.id) ? tomorrowOf(today) : today) : null }))
+    .sort((x, y) => Number(!x.b.data.active) - Number(!y.b.data.active) || (x.next ?? '').localeCompare(y.next ?? ''))
+  const monthly = list.filter(({ b }) => b.data.active).reduce((sum, { b }) => sum + monthlyAmount(b.data), 0)
 
-  // Opening Money adds any bill that's due today right away (instead of waiting for the server's next check).
+  // Opening Money adds anything due today right away (instead of waiting for the server's next check).
   useEffect(() => {
-    api.runBills().catch(() => {})
-  }, [])
+    if (type === 'expense') api.runBills().catch(() => {})
+  }, [type])
 
   return (
     <section className="card bills">
       <div className="card-head">
-        <h2>🔁 {t('Monthly bills')}</h2>
+        <h2>🔁 {type === 'income' ? t('Recurring income') : t('Recurring spending')}</h2>
         <button className="button small" onClick={() => setEditing('new')}>
           + {t('Add')}
         </button>
       </div>
       {list.length === 0 ? (
-        <p className="muted small">{t('Rent, phone, Netflix… add them once and they are added to spending every month, with a reminder the day before.')}</p>
+        <p className="muted small">
+          {type === 'income'
+            ? t('Salary on the 25th, part-time every Saturday… add it once and it’s recorded for you on its days.')
+            : t('Rent every month, lunch every weekday, a date every weekend… add it once and it’s recorded for you on its days.')}
+        </p>
       ) : (
         <>
           <ul className="list money-list">
-            {list.map((b) => (
+            {list.map(({ b, next }) => (
               <li key={b.id}>
                 <button className={b.data.active ? 'money-row' : 'money-row paused'} onClick={() => setEditing(b)}>
                   <div>
@@ -63,8 +124,8 @@ export function BillsCard({ space, currency }: { space: Space; currency: string 
                       {b.visibility === 'private' && <span className="tag">🔒 {t('Hidden')}</span>}
                     </p>
                     <p className="muted small">
-                      {t('Every month on {day}', { day: ordinalDay(b.data.day) })}
-                      {b.data.active && ` · ${t('next {date}', { date: formatDate(nextBillDate(b.data.day, b.data.from, today)) })}`}
+                      {scheduleLabel(b.data)} · {t(b.data.category)}
+                      {next && ` · ${t('next {date}', { date: formatDate(next) })}`}
                     </p>
                   </div>
                   <span className="num">{formatMoney(b.data.amount, currency)}</span>
@@ -75,25 +136,28 @@ export function BillsCard({ space, currency }: { space: Space; currency: string 
               </li>
             ))}
           </ul>
-          <p className="muted small">{t('{amount} a month in bills', { amount: formatMoney(monthly, currency) })}</p>
+          <p className="muted small">{t('About {amount} a month', { amount: formatMoney(monthly, currency) })}</p>
         </>
       )}
-      {editing && <BillSheet space={space} item={editing === 'new' ? null : editing} currency={currency} onClose={close} onSaved={bills.reload} />}
+      {editing && <BillSheet type={type} space={space} item={editing === 'new' ? null : editing} currency={currency} used={used} onClose={close} onSaved={bills.reload} />}
     </section>
   )
 }
 
-function BillSheet(props: { space: Space; item: Item<BillData> | null; currency: string; onClose: () => void; onSaved: () => void }) {
-  const { space, item } = props
+function BillSheet(props: { type: Kind; space: Space; item: Item<BillData> | null; currency: string; used: string[]; onClose: () => void; onSaved: () => void }) {
+  const { space, item, type } = props
   const d = item?.data
+  const income = type === 'income'
   const partner = space.members.find((m) => m.id !== space.me)
   const mine = !item || item.owner === space.me
   const today = todayISO()
   const [name, setName] = useState(d?.name ?? '')
   const [amount, setAmount] = useState(d ? String(d.amount / 100) : '')
-  const [category, setCategory] = useState(d?.category ?? 'Home')
+  const [category, setCategory] = useState(d?.category ?? (income ? 'Salary' : 'Home'))
+  const [repeat, setRepeat] = useState<'monthly' | 'weekly'>(d ? billRepeat(d) : 'monthly')
   const [day, setDay] = useState(String(d?.day ?? Number(today.slice(8, 10))))
-  const [split, setSplit] = useState<Split>(d?.split ?? (partner ? 'equal' : 'personal'))
+  const [weekdays, setWeekdays] = useState<number[]>(d?.weekdays ?? [dayOfWeek(today)])
+  const [split, setSplit] = useState<Split>(d?.split ?? (partner && !income ? 'equal' : 'personal'))
   const [paidBy, setPaidBy] = useState(d?.paidBy ?? space.me)
   const [active, setActive] = useState(d?.active ?? true)
   const [hidden, setHidden] = useState(item?.visibility === 'private')
@@ -101,18 +165,41 @@ function BillSheet(props: { space: Space; item: Item<BillData> | null; currency:
   const { busy, error, run, setError } = useSubmit()
   const dayN = Math.min(31, Math.max(1, Number(day) || 1))
   const passed = dayN < Number(today.slice(8, 10))
+  const todayFits = weekdays.includes(dayOfWeek(today))
+  // A new one, or one switched to this schedule, whose day is already here or gone: add it now too?
+  const askStartNow = repeat === 'monthly' ? (!item || billRepeat(d!) !== 'monthly') && passed : (!item || billRepeat(d!) !== 'weekly') && todayFits
+
+  function toggleDay(n: number) {
+    setWeekdays((w) => (w.includes(n) ? w.filter((x) => x !== n) : [...w, n].sort()))
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault()
     const cents = parseAmount(amount)
-    if (!name.trim()) return setError(t('Give the bill a name.'))
+    if (!name.trim()) return setError(t('Give it a name.'))
     if (!cents) return setError(t('Enter an amount above zero.'))
-    // A new bill whose day already passed this month starts next month, unless asked to add this month's too.
+    if (repeat === 'weekly' && !weekdays.length) return setError(t('Pick at least one day.'))
     const thisMonth = today.slice(0, 7)
-    const nextMonth = shiftMonth(thisMonth, 1)
-    const from = item ? d!.from : passed && !startNow ? nextMonth : thisMonth
-    const personal = split === 'personal'
-    const data: BillData = { name: name.trim(), amount: cents, category, day: dayN, split, paidBy: personal ? (item?.owner ?? space.me) : paidBy, active, from }
+    // Monthly: a new one whose day already passed starts next month, unless asked to add this month's too.
+    const from = item && billRepeat(d!) === 'monthly' ? d!.from : passed && !startNow ? shiftMonth(thisMonth, 1) : thisMonth
+    // Weekly: never go back and fill in past weeks; start today (if asked) or tomorrow.
+    const start =
+      item && billRepeat(d!) === 'weekly' ? (d!.start && d!.start > today ? d!.start : today) : todayFits && startNow ? today : tomorrowOf(today)
+    const personal = income || split === 'personal'
+    const data: BillData = {
+      name: name.trim(),
+      amount: cents,
+      category: category.trim() || 'Other',
+      type,
+      repeat,
+      day: dayN,
+      weekdays: repeat === 'weekly' ? weekdays : [],
+      start,
+      split: income ? 'personal' : split,
+      paidBy: personal ? (item?.owner ?? space.me) : paidBy,
+      active,
+      from,
+    }
     const visibility = personal && hidden && partner ? 'private' : 'shared'
     if (await run(() => (item ? api.updateItem(item.id, data, mine ? visibility : undefined) : api.addItem('bill', data, visibility)))) {
       props.onSaved()
@@ -121,38 +208,74 @@ function BillSheet(props: { space: Space; item: Item<BillData> | null; currency:
   }
 
   async function remove() {
-    if (item && window.confirm(t('Delete this monthly bill? Expenses already added stay.')) && (await run(() => api.removeItem(item.id)))) {
+    if (item && window.confirm(t('Delete this recurring record? Ones already added stay.')) && (await run(() => api.removeItem(item.id)))) {
       props.onSaved()
       props.onClose()
     }
   }
 
   return (
-    <Sheet title={item ? t('Edit monthly bill') : t('Add a monthly bill')} onClose={props.onClose}>
+    <Sheet title={item ? (income ? t('Edit recurring income') : t('Edit recurring spending')) : income ? t('Add recurring income') : t('Add recurring spending')} onClose={props.onClose}>
       <form className="form" onSubmit={save}>
         {!item && (
           <div className="chips">
-            {IDEAS.map((i) => (
-              <button type="button" key={i.name} className={name === t(i.name) ? 'chip selected' : 'chip'} onClick={() => { setName(t(i.name)); setCategory(i.category) }}>
+            {IDEAS[type].map((i) => (
+              <button
+                type="button"
+                key={i.name}
+                className={name === t(i.name) ? 'chip selected' : 'chip'}
+                onClick={() => {
+                  setName(t(i.name))
+                  setCategory(i.category)
+                  if (i.weekly) {
+                    setRepeat('weekly')
+                    setWeekdays(i.weekly)
+                  } else setRepeat('monthly')
+                }}
+              >
                 {t(i.name)}
               </button>
             ))}
           </div>
         )}
-        <Field label={t('Name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t('Rent')} />
-        <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="1200.00" />
-        <Field label={t('Day of the month')} type="number" inputMode="numeric" min={1} max={31} value={day} onChange={(e) => setDay(e.target.value)} hint={t('Short months use their last day.')} />
+        <Field label={t('Name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={income ? t('Salary') : t('Rent')} />
+        <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder={income ? '3500.00' : '1200.00'} />
         <div className="field">
-          <span className="field-label">{t('Category')}</span>
-          <div className="chips">
-            {CATEGORIES.map((c) => (
-              <button type="button" key={c} className={c === category ? 'chip selected' : 'chip'} onClick={() => setCategory(c)}>
-                {t(c)}
-              </button>
-            ))}
-          </div>
+          <span className="field-label">{t('Repeats')}</span>
+          <Segmented
+            label={t('Repeats')}
+            value={repeat}
+            onChange={setRepeat}
+            options={[
+              { value: 'monthly', label: t('Every month') },
+              { value: 'weekly', label: t('Every week') },
+            ]}
+          />
         </div>
-        {partner && (
+        {repeat === 'monthly' ? (
+          <Field label={t('Day of the month')} type="number" inputMode="numeric" min={1} max={31} value={day} onChange={(e) => setDay(e.target.value)} hint={t('Short months use their last day.')} />
+        ) : (
+          <div className="field">
+            <span className="field-label">{t('On these days')}</span>
+            <div className="chips">
+              {WEEK_PRESETS.map((p) => (
+                <button type="button" key={p.label} className={sameDays(p.days, weekdays) ? 'chip selected' : 'chip'} onClick={() => setWeekdays(p.days)}>
+                  {t(p.label)}
+                </button>
+              ))}
+            </div>
+            <div className="weekday-picker" role="group" aria-label={t('On these days')}>
+              {DAY_SHORT.map((label, n) => (
+                <button type="button" key={label} className={weekdays.includes(n) ? 'chip selected' : 'chip'} aria-pressed={weekdays.includes(n)} onClick={() => toggleDay(n)}>
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">{scheduleLabel({ ...(d ?? ({} as BillData)), repeat: 'weekly', weekdays })}</p>
+          </div>
+        )}
+        <CategoryPicker value={category} options={income ? INCOME_CATEGORIES : CATEGORIES} used={props.used} onChange={setCategory} />
+        {partner && !income && (
           <>
             <div className="field">
               <span className="field-label">{t('Split')}</span>
@@ -182,10 +305,16 @@ function BillSheet(props: { space: Space; item: Item<BillData> | null; currency:
             )}
           </>
         )}
-        {!item && passed && (
+        {partner && income && mine && (
+          <label className="check">
+            <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+            {t('Only me')}
+          </label>
+        )}
+        {askStartNow && (
           <label className="check">
             <input type="checkbox" checked={startNow} onChange={(e) => setStartNow(e.target.checked)} />
-            {t("Also add this month's (its day has passed)")}
+            {repeat === 'monthly' ? t("Also add this month's (its day has passed)") : t("Also add today's")}
           </label>
         )}
         {item && (

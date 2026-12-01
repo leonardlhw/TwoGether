@@ -34,6 +34,7 @@ import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoUrl } from '../../lib/photos'
 import { takeIntent } from '../../lib/intent'
 import { BillsCard } from './BillsCard'
+import { CategoryPicker } from './CategoryPicker'
 import { YearCard } from './YearCard'
 
 type Section = 'overview' | 'spending' | 'income'
@@ -103,7 +104,7 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'spending' && (
         <>
           <AddExpense startOpen={quickExpense} me={me} partner={partner} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} onAdded={expenses.reload} />
-          <BillsCard space={space} currency={budget.currency} />
+          <BillsCard type="expense" space={space} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} />
           <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
         </>
       )}
@@ -111,6 +112,7 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'income' && (
         <>
           <AddIncome currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} onAdded={incomes.reload} />
+          <BillsCard type="income" space={space} currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} />
           <IncomeList list={incomeList} space={space} currency={budget.currency} onChange={incomes.reload} />
         </>
       )}
@@ -170,42 +172,6 @@ function AddExpense(props: { me: Member; partner: Member | null; currency: strin
       </button>
       {open && <ExpenseSheet item={null} me={props.me} partner={props.partner} currency={props.currency} used={props.used} onClose={close} onSaved={props.onAdded} />}
     </>
-  )
-}
-
-/** Categories: the usual ones, plus any custom ones we've used before, plus "Custom…". */
-function CategoryPicker(props: { value: string; options: readonly string[]; used: string[]; onChange: (c: string) => void }) {
-  const known = [...props.options, ...props.used.filter((u) => !props.options.includes(u) && u !== SETTLE_UP)]
-  const [custom, setCustom] = useState(!known.includes(props.value) && props.value !== SETTLE_UP ? props.value : '')
-  const [typing, setTyping] = useState(!!custom)
-  return (
-    <div className="field">
-      <span className="field-label">{t('Category')}</span>
-      <div className="chips">
-        {known.map((c) => (
-          <button type="button" key={c} className={c === props.value ? 'chip selected' : 'chip'} onClick={() => { setTyping(false); props.onChange(c) }}>
-            {t(c)}
-          </button>
-        ))}
-        <button type="button" className={typing ? 'chip selected' : 'chip'} onClick={() => setTyping(true)}>
-          ✏️ {t('Custom…')}
-        </button>
-      </div>
-      {typing && (
-        <input
-          className="custom-category"
-          value={custom}
-          autoFocus
-          maxLength={24}
-          placeholder={t('e.g. Pets, Gym, Travel')}
-          aria-label={t('Custom category')}
-          onChange={(e) => {
-            setCustom(e.target.value)
-            props.onChange(e.target.value.trim() || 'Other')
-          }}
-        />
-      )}
-    </div>
   )
 }
 

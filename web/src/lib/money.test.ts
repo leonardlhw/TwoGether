@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { freeTogether } from './freeTime'
 import {
   balance,
+  billType,
+  monthlyAmount,
+  nextRecurringDate,
+  type BillData,
   formatMoney,
   lastMonths,
   monthlyTotals,
@@ -135,5 +139,24 @@ describe('repeating events', () => {
       { start: '12:00', end: '19:00' },
       { start: '20:00', end: '23:00' },
     ])
+  })
+})
+
+describe('recurring records', () => {
+  const base: BillData = { name: 'Lunch', amount: 1200, category: 'Food', day: 1, split: 'personal', paidBy: 'a', active: true, from: '' }
+  it('finds the next weekly day', () => {
+    // 2026-12-01 is a Tuesday.
+    expect(nextRecurringDate({ ...base, repeat: 'weekly', weekdays: [0] }, '2026-12-01')).toBe('2026-12-06')
+    expect(nextRecurringDate({ ...base, repeat: 'weekly', weekdays: [1, 2, 3, 4, 5] }, '2026-12-01')).toBe('2026-12-01')
+    expect(nextRecurringDate({ ...base, repeat: 'weekly', weekdays: [1, 2, 3, 4, 5], start: '2026-12-02' }, '2026-12-01')).toBe('2026-12-02')
+    expect(nextRecurringDate({ ...base, repeat: 'weekly', weekdays: [] }, '2026-12-01')).toBeNull()
+  })
+  it('keeps old monthly bills working', () => {
+    expect(nextRecurringDate({ ...base, day: 10, from: '2026-12' }, '2026-12-01')).toBe('2026-12-10')
+    expect(billType(base)).toBe('expense')
+  })
+  it('estimates a month', () => {
+    expect(monthlyAmount({ ...base, repeat: 'weekly', weekdays: [0, 6] })).toBe(10400)
+    expect(monthlyAmount({ ...base, day: 10 })).toBe(1200)
   })
 })

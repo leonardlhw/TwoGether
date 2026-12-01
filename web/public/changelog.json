@@ -3,6 +3,17 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Recurring spending and income: every month on a date, or every week on the days you pick (every day, weekdays, weekends, Sundays…), each with a category",
+        "zh": "固定支出和收入：每月某一天，或每周你选的日子（每天、工作日、周末、星期日…），都可以选类别"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Automatic letters now say why they came, e.g. \"You were thinking of Sam, so this letter found you\"",
         "zh": "自动情书会说明为什么收到，例如“你在想 Sam，所以这封信找到了你”"
       }

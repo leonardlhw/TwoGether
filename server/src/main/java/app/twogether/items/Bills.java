@@ -77,58 +77,126 @@ public class Bills {
                 // keep the default
             }
         }
-        java.util.Set<UUID> added = new java.util.HashSet<>();
+        java.util.Set<String> changed = new java.util.HashSet<>();
         for (Item bill : items.allOfKindEverywhere("bill")) {
             JsonNode b = json.readTree(bill.data());
             if (!b.path("active").asBoolean(true)) {
                 continue;
             }
             LocalDate today = now.atZone(zones.getOrDefault(bill.ownerId(), DEFAULT_ZONE)).toLocalDate();
-            YearMonth month = YearMonth.from(today);
-            int day = Math.max(1, Math.min(b.path("day").asInt(1), month.lengthOfMonth()));
-            LocalDate due = month.atDay(day);
-            String name = b.path("name").asString("Bill");
             long amount = b.path("amount").asLong(0);
-
-            // "from": the first month to add (so a bill created after its day starts next month).
-            String from = b.path("from").asString("");
-            boolean started = from.isBlank() || month.compareTo(YearMonth.parse(from)) >= 0;
-            if (started && !today.isBefore(due) && amount > 0 && once.claim("bill:" + bill.id() + ":" + month)) {
-                ObjectNode e = json.createObjectNode();
-                e.put("amount", amount);
-                e.put("note", name);
-                e.put("category", b.path("category").asString("Home"));
-                e.put("paidBy", b.path("paidBy").asString(bill.ownerId().toString()));
-                e.put("split", b.path("split").asString("equal"));
-                e.put("date", due.toString());
-                e.put("billId", bill.id().toString());
-                var at = Times.now();
-                items.insert(new Item(UUID.randomUUID(), "expense", bill.ownerId(), bill.visibility(), json.writeValueAsString(e), at, at));
-                added.add(bill.spaceId());
-                // On the day: say it's been added (to both of us for a shared bill, else just its owner).
-                String money = String.format("%.2f", amount / 100.0);
-                boolean onTheDay = due.equals(today);
-                PushService.Message paid = onTheDay
-                        ? new PushService.Message("🔁 " + name + " is due today", money + " was added to Money.",
-                                "🔁 " + name + " 今天到期", money + " 已记入「钱」。", "bill")
-                        : new PushService.Message("🔁 " + name + " was added to Money", money + " for " + due + ".",
-                                "🔁 " + name + " 已记入「钱」", money + "（" + due + "）。", "bill");
-                if (bill.isShared()) {
-                    members.inSpace(bill.spaceId()).forEach(m -> push.notify(m.id(), paid));
-                    budget.check(bill.spaceId(), month.toString());
-                } else {
-                    push.notify(bill.ownerId(), paid);
-                }
+            if (amount <= 0) {
+                continue;
             }
-
-            LocalDate next = today.isBefore(due) ? due : YearMonth.from(today).plusMonths(1).atDay(Math.min(b.path("day").asInt(1), YearMonth.from(today).plusMonths(1).lengthOfMonth()));
-            if (today.plusDays(1).equals(next) && once.claim("billdue:" + bill.id() + ":" + YearMonth.from(next))) {
-                String money = String.format("%.2f", amount / 100.0);
-                push.notify(bill.ownerId(), new PushService.Message(
-                        "🔁 " + name + " is due tomorrow", money + " will be added to Money.",
-                        "🔁 " + name + " 明天到期", money + " 会自动记入「钱」。", "bill"));
+            if ("weekly".equals(b.path("repeat").asString("monthly"))) {
+                weekly(bill, b, today, changed);
+            } else {
+                monthly(bill, b, today, changed);
             }
         }
-        added.forEach(space -> hub.changed(space, "expense"));
+        for (String key : changed) {
+            String[] parts = key.split("\\|");
+            hub.changed(UUID.fromString(parts[0]), parts[1]);
+        }
+    }
+
+    private static boolean isIncome(JsonNode b) {
+        return "income".equals(b.path("type").asString("expense"));
+    }
+
+    /** Every week on the chosen days (every day, weekdays, weekends, Sundays…). Catches up on the last 2 weeks. */
+    private void weekly(Item bill, JsonNode b, LocalDate today, java.util.Set<String> changed) {
+        java.util.Set<Integer> days = new java.util.HashSet<>();
+        b.path("weekdays").forEach(d -> days.add(d.asInt()));
+        if (days.isEmpty()) {
+            return;
+        }
+        LocalDate first = today.minusDays(14);
+        String start = b.path("start").asString("");
+        if (!start.isBlank()) {
+            LocalDate s = LocalDate.parse(start);
+            if (s.isAfter(first)) {
+                first = s;
+            }
+        }
+        for (LocalDate d = first; !d.isAfter(today); d = d.plusDays(1)) {
+            if (days.contains(d.getDayOfWeek().getValue() % 7) && once.claim("bill:" + bill.id() + ":" + d)) {
+                add(bill, b, d, today, changed);
+                // Once a week: say so. Every day or every weekday would be too many notifications.
+                if (days.size() == 1) {
+                    notifyAdded(bill, b, d, today);
+                }
+            }
+        }
+    }
+
+    /** Every month on its day (short months use their last day); spending is reminded the day before. */
+    private void monthly(Item bill, JsonNode b, LocalDate today, java.util.Set<String> changed) {
+        YearMonth month = YearMonth.from(today);
+        int day = Math.max(1, Math.min(b.path("day").asInt(1), month.lengthOfMonth()));
+        LocalDate due = month.atDay(day);
+        // "from": the first month to add (so a bill created after its day starts next month).
+        String from = b.path("from").asString("");
+        boolean started = from.isBlank() || month.compareTo(YearMonth.parse(from)) >= 0;
+        if (started && !today.isBefore(due) && once.claim("bill:" + bill.id() + ":" + month)) {
+            add(bill, b, due, today, changed);
+            notifyAdded(bill, b, due, today);
+        }
+        if (isIncome(b)) {
+            return;
+        }
+        LocalDate next = today.isBefore(due) ? due : YearMonth.from(today).plusMonths(1).atDay(Math.min(b.path("day").asInt(1), YearMonth.from(today).plusMonths(1).lengthOfMonth()));
+        if (today.plusDays(1).equals(next) && once.claim("billdue:" + bill.id() + ":" + YearMonth.from(next))) {
+            String name = b.path("name").asString("Bill");
+            String money = String.format("%.2f", b.path("amount").asLong(0) / 100.0);
+            push.notify(bill.ownerId(), new PushService.Message(
+                    "🔁 " + name + " is due tomorrow", money + " will be added to Money.",
+                    "🔁 " + name + " 明天到期", money + " 会自动记入「钱」。", "bill"));
+        }
+    }
+
+    /** Adds one spending or income record for `date`. */
+    private void add(Item bill, JsonNode b, LocalDate date, LocalDate today, java.util.Set<String> changed) {
+        boolean income = isIncome(b);
+        ObjectNode e = json.createObjectNode();
+        e.put("amount", b.path("amount").asLong(0));
+        e.put("note", b.path("name").asString(income ? "Income" : "Bill"));
+        e.put("category", b.path("category").asString(income ? "Salary" : "Home"));
+        if (!income) {
+            e.put("paidBy", b.path("paidBy").asString(bill.ownerId().toString()));
+            e.put("split", b.path("split").asString("equal"));
+        }
+        e.put("date", date.toString());
+        e.put("billId", bill.id().toString());
+        var at = Times.now();
+        String kind = income ? "income" : "expense";
+        items.insert(new Item(UUID.randomUUID(), kind, bill.ownerId(), bill.visibility(), json.writeValueAsString(e), at, at));
+        changed.add(bill.spaceId() + "|" + kind);
+        if (!income && bill.isShared()) {
+            budget.check(bill.spaceId(), YearMonth.from(date).toString());
+        }
+    }
+
+    private void notifyAdded(Item bill, JsonNode b, LocalDate date, LocalDate today) {
+        String name = b.path("name").asString("Bill");
+        String money = String.format("%.2f", b.path("amount").asLong(0) / 100.0);
+        boolean onTheDay = date.equals(today);
+        if (isIncome(b)) {
+            PushService.Message m = new PushService.Message("💰 " + name + " was added to income", money + (onTheDay ? "" : " for " + date) + ".",
+                    "💰 " + name + " 已记入收入", money + (onTheDay ? "" : "（" + date + "）") + "。", "bill");
+            push.notify(bill.ownerId(), m);
+            return;
+        }
+        PushService.Message m = onTheDay
+                ? new PushService.Message("🔁 " + name + " is due today", money + " was added to Money.",
+                        "🔁 " + name + " 今天到期", money + " 已记入「钱」。", "bill")
+                : new PushService.Message("🔁 " + name + " was added to Money", money + " for " + date + ".",
+                        "🔁 " + name + " 已记入「钱」", money + "（" + date + "）。", "bill");
+        // To both of us for a shared bill, else just its owner.
+        if (bill.isShared()) {
+            members.inSpace(bill.spaceId()).forEach(mem -> push.notify(mem.id(), m));
+        } else {
+            push.notify(bill.ownerId(), m);
+        }
     }
 }

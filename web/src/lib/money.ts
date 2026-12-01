@@ -158,21 +158,35 @@ export function savingsStreak(history: SavingsMonth[]): number {
   return n
 }
 
-/** A monthly bill: the server adds it as an expense on `day` every month (from `from`, 'YYYY-MM'). */
+/**
+ * A recurring record (a "bill"): the server adds it to spending, or to income, on its days.
+ * Monthly on `day` (from `from`, 'YYYY-MM'), or weekly on `weekdays` (from `start`, 'YYYY-MM-DD').
+ * Older bills have neither `type` nor `repeat`: they are monthly spending.
+ */
 export interface BillData {
   name: string
   /** Cents. */
   amount: number
   category: string
+  /** Spending (default) or income. */
+  type?: 'expense' | 'income'
+  repeat?: 'monthly' | 'weekly'
   /** Day of the month, 1 to 31 (short months use their last day). */
   day: number
+  /** Weekly: days of the week (0 = Sunday … 6 = Saturday). */
+  weekdays?: number[]
+  /** Weekly: the first date it may be added. */
+  start?: string
   split: Split
   paidBy: string
   active: boolean
   from: string
 }
 
-/** The next date (today or later) this bill is added, as 'YYYY-MM-DD'. */
+export const billType = (b: BillData) => b.type ?? 'expense'
+export const billRepeat = (b: BillData) => b.repeat ?? 'monthly'
+
+/** The next date (today or later) a monthly bill is added, as 'YYYY-MM-DD'. */
 export function nextBillDate(day: number, from: string, today: string): string {
   let [y, m] = today.split('-').map(Number)
   const [fy, fm] = (from || today.slice(0, 7)).split('-').map(Number)
@@ -185,4 +199,22 @@ export function nextBillDate(day: number, from: string, today: string): string {
     if (m > 12) [y, m] = [y + 1, 1]
   }
   return today
+}
+
+const dayOfWeek = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay()
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+/** The next date (today or later, and not before it starts) any recurring record is added. */
+export function nextRecurringDate(b: BillData, today: string): string | null {
+  if (billRepeat(b) === 'monthly') return nextBillDate(b.day, b.from, today)
+  const days = b.weekdays ?? []
+  if (!days.length) return null
+  let d = b.start && b.start > today ? b.start : today
+  for (let i = 0; i < 7; i++, d = addDays(d, 1)) if (days.includes(dayOfWeek(d))) return d
+  return null
+}
+
+/** Roughly how much it adds up to in a month (weekly ones: times a week × 52 / 12). */
+export function monthlyAmount(b: BillData): number {
+  return billRepeat(b) === 'monthly' ? b.amount : Math.round((b.amount * (b.weekdays?.length ?? 0) * 52) / 12)
 }
