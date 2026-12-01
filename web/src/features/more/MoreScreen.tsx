@@ -1,3 +1,4 @@
+import { todayISO } from '../../lib/dates'
 import { useState, type FormEvent } from 'react'
 import { WhatsNewButton } from '../../components/WhatsNew'
 import { Field } from '../../components/Field'
@@ -178,7 +179,7 @@ function DataAndAccount({ space, partnerName }: { space: Space; partnerName?: st
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
       const link = document.createElement('a')
       link.href = url
-      link.download = `twogether-${new Date().toISOString().slice(0, 10)}.json`
+      link.download = `twogether-${todayISO()}.json`
       link.click()
       URL.revokeObjectURL(url)
     })

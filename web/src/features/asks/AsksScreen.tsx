@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../../lib/toast'
 import { useState } from 'react'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
@@ -239,7 +240,7 @@ function MyAskCard(props: { ask: Item<AskData>; me: AvatarData; them: AvatarData
     }
   }
   async function remove() {
-    if (await run(() => api.removeItem(ask.id))) props.onDone()
+    await removeWithUndo(ask, `${d.emoji} ${d.title}`, props.onDone)
   }
 
   return (

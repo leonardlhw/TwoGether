@@ -73,7 +73,7 @@ export function AvatarScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) =
       {editing && (
         <AvatarEditor
           start={me}
-          existing={(avatars.data ?? []).find((a) => a.owner === space.me) ?? null}
+          existing={(avatars.data ?? []).filter((a) => a.owner === space.me).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null}
           onClose={() => setEditing(false)}
           onSaved={() => {
             avatars.reload()

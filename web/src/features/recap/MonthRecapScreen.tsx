@@ -165,7 +165,11 @@ function Recap(props: { recap: MonthRecap; space: Space; money: (c: number) => s
   async function save(el: Element) {
     const note = summaryLines(r, money, t).join('\n')
     const data: MemoryData = { title, date: lastDayOf(r.month), place: '', note, photoIds: r.photos.slice(0, 10), recap: r.month }
-    if (await run(() => (saved ? api.updateItem(saved.id, data) : api.addItem('memory', data)))) {
+    // Already saved: refresh the numbers and add new photos, but keep a title or place I changed in Memories.
+    const next: MemoryData = saved
+      ? { ...saved.data, note: data.note, recap: r.month, photoIds: [...new Set([...saved.data.photoIds, ...data.photoIds])].slice(0, 10) }
+      : data
+    if (await run(() => (saved ? api.updateItem(saved.id, next) : api.addItem('memory', data)))) {
       celebrate(['📸', '💕', '✨'], el, 18)
       memoriesItems.reload()
     }

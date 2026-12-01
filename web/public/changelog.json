@@ -3,6 +3,46 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Deleting small things shows Undo for a few seconds",
+        "zh": "删除小项目后，几秒内可以撤销"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Forms open on what you chose last time (status, mood, budget)",
+        "zh": "表单会显示你上次的选择（状态、心情、预算）"
+      },
+      {
+        "en": "Editing a memory, goal or trip expense no longer loses its links or history",
+        "zh": "编辑回忆、目标或旅行开销不会再丢失关联或记录"
+      },
+      {
+        "en": "Messages after midnight show under the right day",
+        "zh": "半夜之后的消息会显示在正确的日期下"
+      },
+      {
+        "en": "A stray tap no longer throws away what you typed",
+        "zh": "不小心点到外面，不会再丢掉你打的字"
+      },
+      {
+        "en": "If something doesn't save, you're told, instead of nothing happening",
+        "zh": "保存失败会提示你，不再毫无反应"
+      },
+      {
+        "en": "Moment replies and voice messages are never lost",
+        "zh": "动态回复和语音消息不会再丢失"
+      },
+      {
+        "en": "Fewer accidental double taps and deletes",
+        "zh": "减少误点两次和误删"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Can I? 🙋 Ask your partner, get LET'S GO or NOOOOO, acted out by your avatars",
         "zh": "可以吗？🙋 问另一半，「冲呀」还是「不要！！」，头像会演出来"
       },

@@ -1,4 +1,6 @@
+import { removeWithUndo } from '../../lib/toast'
 import { Fragment, useState, type FormEvent } from 'react'
+import { showToast } from '../../lib/toast'
 import { Sheet } from '../../components/Sheet'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { move, resolveLayout, US_SECTIONS, type UsLayout } from './usLayout'
@@ -129,7 +131,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
           onChange={(next) =>
             savePrefs(myPrefItem, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...myPrefItem?.data, usLayout: next })
               .then(prefs.reload)
-              .catch(() => {})
+              .catch(() => showToast(t('Couldn’t save. Please try again.')))
           }
           onClose={() => setCustomising(false)}
         />
@@ -327,7 +329,19 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
       {!showPicker && latest ? (
         <>
           <MoodView mood={latest} />
-          <button className="button small" onClick={() => setEditing(true)}>
+          <button
+            className="button small"
+            onClick={() => {
+              // Start from today's check-in, so changing one thing keeps the rest.
+              if (latest) {
+                setLevel(latest.data.level)
+                setNote(latest.data.note ?? '')
+                setReasons(latest.data.reasons ?? [])
+                setIsPrivate(latest.visibility === 'private')
+              }
+              setEditing(true)
+            }}
+          >
             {t('Update')}
           </button>
         </>
@@ -461,7 +475,8 @@ function UpcomingCard({ space, today, goTo }: { space: Space; today: string; goT
   }
 
   async function remove(id: string) {
-    if (await run(() => api.removeItem(id))) countdowns.reload()
+    const item = countdowns.data?.find((c) => c.id === id)
+    if (item) await removeWithUndo(item, item.data.title, countdowns.reload)
   }
 
   return (

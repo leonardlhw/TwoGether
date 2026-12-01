@@ -36,7 +36,7 @@ export function MakeupScreen({ space }: { space: Space }) {
     wasOpen.current = nowOpen
   }, [talks.data, open?.id])
 
-  if (!talks.data || !msgs.data) return null
+  if (!talks.data || !msgs.data) return <p className="muted loading-note">{talks.error || msgs.error || t('Loading…')}</p>
   if (open) return <TalkRoom space={space} talk={open} msgs={msgs.data} onChanged={reload} />
   if (reading) return <TalkRoom space={space} talk={reading} msgs={msgs.data} onChanged={reload} onBack={() => setReading(null)} />
   return <MakeupHome space={space} talks={talks.data} past={[...talks.data].reverse().filter((x) => x.data.status === 'resolved')} onChanged={reload} onRead={setReading} />
@@ -282,7 +282,12 @@ function TalkRoom(props: { space: Space; talk: Item<MakeupData>; msgs: Item<Make
     if (both && !readOnly) setAgreeing(true)
   }, [both, readOnly])
 
-  const update = (patch: Partial<MakeupData>) => run(() => api.updateItem(talk.id, { ...d, ...patch })).then(props.onChanged)
+  /** Saves a change to the talk; resolves true when it worked (so sheets only close then). */
+  const update = async (patch: Partial<MakeupData>) => {
+    const ok = await run(() => api.updateItem(talk.id, { ...d, ...patch }))
+    props.onChanged()
+    return ok
+  }
 
   async function send(e?: FormEvent) {
     e?.preventDefault()
@@ -430,20 +435,24 @@ function TalkRoom(props: { space: Space; talk: Item<MakeupData>; msgs: Item<Make
           feelings={myFeelings}
           needs={d.needs[space.me] ?? []}
           onClose={() => setSharing(false)}
-          onSave={(f, n) => update({ feelings: { ...d.feelings, [space.me]: f }, needs: { ...d.needs, [space.me]: n } }).then(() => setSharing(false))}
+          onSave={(f, n) => update({ feelings: { ...d.feelings, [space.me]: f }, needs: { ...d.needs, [space.me]: n } }).then((ok) => ok && setSharing(false))}
+          busy={busy}
+          error={error}
         />
       )}
       {agreeing && !readOnly && (
         <AgreeSheet
           onClose={() => setAgreeing(false)}
           onDone={(agreement) => update({ status: 'resolved', agreement, resolvedAt: new Date().toISOString(), pauseUntil: null })}
+          busy={busy}
+          error={error}
         />
       )}
     </div>
   )
 }
 
-function FeelSheet(props: { feelings: string[]; needs: string[]; onClose: () => void; onSave: (f: string[], n: string[]) => void }) {
+function FeelSheet(props: { feelings: string[]; needs: string[]; onClose: () => void; onSave: (f: string[], n: string[]) => void; busy: boolean; error: string | null }) {
   const [f, setF] = useState(props.feelings)
   const [n, setN] = useState(props.needs)
   return (
@@ -457,22 +466,24 @@ function FeelSheet(props: { feelings: string[]; needs: string[]; onClose: () => 
           <span className="field-label">{t('What I need…')}</span>
           <Chips options={NEEDS} value={n} onChange={setN} />
         </div>
-        <button className="button primary" onClick={() => props.onSave(f, n)}>
-          {t('Save')}
+        {props.error && <p className="error">{props.error}</p>}
+        <button className="button primary" onClick={() => props.onSave(f, n)} disabled={props.busy}>
+          {props.busy ? t('Saving…') : t('Save')}
         </button>
       </div>
     </Sheet>
   )
 }
 
-function AgreeSheet({ onClose, onDone }: { onClose: () => void; onDone: (agreement: string) => void }) {
+function AgreeSheet({ onClose, onDone, busy, error }: { onClose: () => void; onDone: (agreement: string) => void; busy: boolean; error: string | null }) {
   const [agreement, setAgreement] = useState('')
   return (
     <Sheet title={t('You’re both ready 💋')} onClose={onClose}>
       <div className="form">
         <p className="muted">{t('Before you kiss and make up: what will you both do next time?')}</p>
         <Field label={t('What we agreed (optional)')} value={agreement} onChange={(e) => setAgreement(e.target.value)} maxLength={200} placeholder={t('Text when running late')} />
-        <button className="button primary big" onClick={() => onDone(agreement.trim())}>
+        {error && <p className="error">{error}</p>}
+        <button className="button primary big" onClick={() => onDone(agreement.trim())} disabled={busy}>
           💋 {t('We made up!')}
         </button>
       </div>

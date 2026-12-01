@@ -40,13 +40,18 @@ export function CheckInCard({ space }: { space: Space }) {
   const theirs = partner ? recent(partner.id) : null
   const mine = recent(space.me)
 
+  /** Finding GPS can take a few seconds: say so, and don't let more taps send more check-ins. */
+  const [locating, setLocating] = useState(false)
   async function send(type: CheckInData['type'], el?: Element) {
     let data: CheckInData = { type }
     if (type === 'location') {
-      const pos = await where().catch((e: Error) => {
-        setError(e.message)
-        return null
-      })
+      setLocating(true)
+      const pos = await where()
+        .catch((e: Error) => {
+          setError(e.message)
+          return null
+        })
+        .finally(() => setLocating(false))
       if (!pos) return
       data = { type, lat: round(pos.coords.latitude), lng: round(pos.coords.longitude), accuracy: Math.round(pos.coords.accuracy) }
     }
@@ -65,9 +70,9 @@ export function CheckInCard({ space }: { space: Space }) {
       {mine && <CheckInLine c={mine} name="" mine />}
       <div className="checkin-buttons">
         {TYPES.map((x) => (
-          <button key={x.type} className={sent === x.type ? 'checkin-button done' : 'checkin-button'} onClick={(e) => send(x.type, e.currentTarget)} disabled={busy}>
+          <button key={x.type} className={sent === x.type ? 'checkin-button done' : 'checkin-button'} onClick={(e) => send(x.type, e.currentTarget)} disabled={busy || locating}>
             <span aria-hidden>{sent === x.type ? '✅' : x.emoji}</span>
-            {t(x.label)}
+            {locating && x.type === 'location' ? t('Finding you…') : t(x.label)}
           </button>
         ))}
       </div>

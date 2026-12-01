@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../../lib/toast'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
@@ -179,7 +180,7 @@ function TripPlan({ trip }: { trip: Item<TripData> }) {
                       📍 {p.data.place || t('Map')}
                     </a>
                   </div>
-                  <button className="icon-button" onClick={() => run(() => api.removeItem(p.id)).then(plans.reload)} aria-label={t('Delete')}>
+                  <button className="icon-button" onClick={() => removeWithUndo(p, p.data.text, plans.reload)} aria-label={t('Delete')}>
                     ×
                   </button>
                 </li>
@@ -274,7 +275,7 @@ function Packing({ space, trip }: { space: Space; trip: Item<TripData> }) {
             <button className="chip who-chip" onClick={() => cycleWho(p)} title={t('Who packs it (tap to change)')}>
               {nameOf(p.data.who)}
             </button>
-            <button className="icon-button" onClick={() => run(() => api.removeItem(p.id)).then(packs.reload)} aria-label={t('Delete')}>
+            <button className="icon-button" onClick={() => removeWithUndo(p, p.data.text, packs.reload)} aria-label={t('Delete')}>
               ×
             </button>
           </li>
@@ -463,7 +464,7 @@ function TripAlbum({ trip }: { trip: Item<TripData> }) {
   const plans = useItems<TripPlanData>('trip_plan')
   const [viewing, setViewing] = useState<number | null>(null)
   const { busy, error, run } = useSubmit()
-  const byDate = (i: { data: Record<string, unknown>; createdAt: string }) => (typeof i.data.date === 'string' ? i.data.date : i.createdAt.slice(0, 10))
+  const byDate = (i: { data: Record<string, unknown>; createdAt: string }) => (typeof i.data.date === 'string' ? i.data.date : todayISO(new Date(i.createdAt)))
   const ids = tripPhotos(
     [
       { items: chat.data },
@@ -487,7 +488,9 @@ function TripAlbum({ trip }: { trip: Item<TripData> }) {
       photoIds: ids.slice(0, 10),
       tripId: trip.id,
     }
-    if (await run(() => (saved ? api.updateItem(saved.id, data) : api.addItem('memory', data)))) {
+    // Already saved: keep whatever I changed in Memories (title, note, place); just add new photos.
+    const next: MemoryData = saved ? { ...saved.data, photoIds: [...new Set([...saved.data.photoIds, ...data.photoIds])].slice(0, 10) } : data
+    if (await run(() => (saved ? api.updateItem(saved.id, next) : api.addItem('memory', data)))) {
       celebrate(['📸', '✈️', '💕'], null, 20)
       memories.reload()
     }

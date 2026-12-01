@@ -12,8 +12,8 @@ export function petIdNumber(id: string): string {
 
 function ageText(birthday: string) {
   const { years, months } = petAge(birthday, todayISO())
-  if (years === 0) return t('{n} months old', { n: months })
-  return months ? t('{y} y {m} m old', { y: years, m: months }) : t('{y} years old', { y: years })
+  if (years === 0) return months === 1 ? t('1 month old') : t('{n} months old', { n: months })
+  return months ? t('{y} y {m} m old', { y: years, m: months }) : years === 1 ? t('1 year old') : t('{y} years old', { y: years })
 }
 
 /** A cute pet identity card: photo, name, type, birthday, age, and who loves it. */

@@ -109,7 +109,7 @@ export function ChoresScreen({ space }: { space: Space }) {
     return d.owner !== by && by !== 'both' ? t('{name} (ticked by {other}) · {ago}', { name: who, other: nameOf(d.owner), ago: timeAgo(d.createdAt) }) : `${who} · ${timeAgo(d.createdAt)}`
   }
 
-  const weekLog = doneList.filter((d) => d.createdAt.slice(0, 10) >= weekStart(today)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const weekLog = doneList.filter((d) => todayISO(new Date(d.createdAt)) >= weekStart(today)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   return (
     <div className="stack">

@@ -246,6 +246,7 @@ function GoalForm(props: { space: Space; currency: string; goal?: Item<GoalData>
       return
     }
     const data: GoalData = {
+      ...start,
       title: title.trim(),
       emoji,
       kind,

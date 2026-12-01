@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../lib/api'
+import { sendChat } from '../../lib/outbox'
 import { timeAgo } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { OnlineDot } from './MomentsBar'
@@ -131,21 +132,37 @@ export function MomentViewer(props: {
     go(e.clientX < window.innerWidth / 3 ? -1 : 1)
   }
 
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  /** Goes through the chat outbox: shown at once, never lost, retried if there's no signal. */
   async function send(text: string) {
-    if (!m || !text.trim()) return
+    if (!m || !text.trim() || sending) return
+    setSending(true)
+    setFailed(null)
     const data: ChatData = {
       text: text.trim(),
       replyTo: { id: m.id, owner: m.owner, preview: `📸 ${m.data.caption || m.data.text || t('Moment')}` },
     }
-    await api.addItem('chat', data).catch(() => {})
-    setReply('')
-    setSent(text.trim())
-    setTimeout(() => setSent(null), 1400)
+    try {
+      await sendChat(data as Record<string, unknown>)
+      setReply('')
+      setSent(text.trim())
+      setTimeout(() => setSent(null), 1400)
+    } catch {
+      setFailed(t('Couldn’t send. Please try again.'))
+    } finally {
+      setSending(false)
+    }
   }
 
   async function remove() {
     if (!m || !window.confirm(t('Delete this moment?'))) return
-    await api.removeItem(m.id).catch(() => {})
+    try {
+      await api.removeItem(m.id)
+    } catch {
+      setFailed(t('Couldn’t delete it. Please try again.'))
+      return
+    }
     if (m.data.photoId) api.removePhoto(m.data.photoId).catch(() => {})
     props.onChanged()
     if (moments.length <= 1) props.onClose()
@@ -221,10 +238,12 @@ export function MomentViewer(props: {
               <button onClick={remove} aria-label={t('Delete this moment?')}>
                 🗑
               </button>
+              {failed && <p className="story-sent failed">{failed}</p>}
             </div>
           ) : (
             <>
               {sent && <p className="story-sent">{t('Sent ✓')}</p>}
+              {failed && <p className="story-sent failed">{failed}</p>}
               {!typing && (
                 <div className="story-quick">
                   {QUICK.map((e) => (
@@ -255,7 +274,11 @@ export function MomentViewer(props: {
                   enterKeyHint="send"
                   maxLength={500}
                 />
-                {typing && <button aria-label={t('Send')}>↑</button>}
+                {typing && (
+                  <button aria-label={t('Send')} disabled={sending}>
+                    ↑
+                  </button>
+                )}
               </form>
             </>
           )}

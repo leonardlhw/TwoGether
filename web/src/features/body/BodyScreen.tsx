@@ -228,7 +228,8 @@ function RemindPartner({ me, partner, ml, goalMl }: { me: string; partner: Membe
     }
   }
 
-  const savePick = (data: Partial<PrefsData>) => run(() => savePrefs(mine, { tz: mine?.data.tz ?? '', ...mine?.data, ...data })).then(prefs.reload)
+  const savePick = (data: Partial<PrefsData>) =>
+    prefs.data ? run(() => savePrefs(mine, { tz: mine?.data.tz ?? '', ...mine?.data, ...data })).then(prefs.reload) : Promise.resolve()
 
   return (
     <div className="water-remind">

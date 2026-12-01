@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
-import { formatDate } from '../../lib/dates'
+import { formatDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
@@ -67,7 +67,7 @@ export function ChatMediaSheet({ onClose }: { messages: Item<ChatData>[]; onClos
                 <a href={l.url} target="_blank" rel="noreferrer noopener">
                   {l.url.replace(/^https?:\/\/(www\.)?/, '')}
                 </a>
-                <span className="muted small">{formatDate(l.at.slice(0, 10))}</span>
+                <span className="muted small">{formatDate(todayISO(new Date(l.at)))}</span>
               </li>
             ))}
           </ul>
@@ -97,7 +97,7 @@ export function ChatMediaSheet({ onClose }: { messages: Item<ChatData>[]; onClos
           {voices.map((m) => (
             <li key={m.id}>
               <VoiceNote audioId={m.data.audioId!} seconds={m.data.seconds} transcript={m.data.transcript} />
-              <span className="muted small">{formatDate(m.createdAt.slice(0, 10))}</span>
+              <span className="muted small">{formatDate(todayISO(new Date(m.createdAt)))}</span>
             </li>
           ))}
         </ul>

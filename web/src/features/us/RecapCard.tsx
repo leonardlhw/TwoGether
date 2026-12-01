@@ -129,7 +129,7 @@ function Recap({ space, week, onClose }: { space: Space; week: NonNullable<Retur
         </strong>
       </p>
       <p className="muted small">
-        {r.messages > 0 ? t('{n} messages between us this week 💕', { n: r.messages }) : t('A quiet week. Say hi! 👋')}
+        {r.messages === 1 ? t('1 message between us this week 💕') : r.messages > 0 ? t('{n} messages between us this week 💕', { n: r.messages }) : t('A quiet week. Say hi! 👋')}
       </p>
     </section>
   )

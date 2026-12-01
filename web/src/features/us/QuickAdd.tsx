@@ -28,22 +28,30 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const [mode, setMode] = useState<'menu' | 'shopping' | 'moment'>('menu')
   const [item, setItem] = useState('')
   const goals = useItems<BodyGoalData>('body_goal')
-  const { busy, error, run } = useSubmit()
+  const { busy, error, run, setError } = useSubmit()
+  /** Closing on purpose (after a quick add): no more taps until the sheet is gone. */
+  const [closingSoon, setClosingSoon] = useState(false)
   const close = useCallback(() => {
     setOpen(false)
     setMode('menu')
-  }, [])
+    setClosingSoon(false)
+    setError(null)
+  }, [setError])
   const glass = goalOf(goals.data, space.me).glassMl
 
   async function water(el: Element) {
     if (await run(() => api.addItem<WaterData>('water', { ml: glass }))) {
       floatText(`+${glass} ml 💧`, el)
+      setClosingSoon(true)
       setTimeout(close, 500)
     }
   }
 
   async function thinking(el: Element) {
-    if (await run(() => sendThinkingOfYou(space, el))) setTimeout(close, 600)
+    if (await run(() => sendThinkingOfYou(space, el))) {
+      setClosingSoon(true)
+      setTimeout(close, 600)
+    }
   }
 
   async function addShopping(e: FormEvent) {
@@ -75,7 +83,7 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         <Sheet title={t('Quick add')} onClose={close}>
           <div className="quick-grid">
             {actions.map((a) => (
-              <button key={a.label} className="quick-action" onClick={(e) => a.go(e.currentTarget)} disabled={busy}>
+              <button key={a.label} className="quick-action" onClick={(e) => a.go(e.currentTarget)} disabled={busy || closingSoon}>
                 <span aria-hidden>{a.icon}</span>
                 {a.label}
               </button>
@@ -88,6 +96,7 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         <Sheet title={`🛒 ${t('Add to the shopping list')}`} onClose={close}>
           <form className="form" onSubmit={addShopping}>
             <Field label={t('What do we need?')} value={item} onChange={(e) => setItem(e.target.value)} maxLength={80} autoFocus placeholder={t('Milk')} />
+            {error && <p className="error">{error}</p>}
             <button className="button primary" disabled={busy || !item.trim()}>
               {t('Add')}
             </button>

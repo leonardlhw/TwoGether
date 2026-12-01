@@ -88,6 +88,7 @@ export function ChatThemeSheet(props: { item: Item<ChatThemeData> | null; onClos
             ))}
           </div>
           {photo.element}
+          {photo.error && <p className="error">{photo.error}</p>}
           {theme.wallpaper === 'photo' && (
             <button className="button small" onClick={photo.pick} disabled={photo.busy}>
               {photo.busy ? t('Uploading…') : t('Choose another photo')}

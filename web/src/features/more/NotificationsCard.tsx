@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { showToast } from '../../lib/toast'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { useItems } from '../../lib/hooks'
@@ -136,9 +137,11 @@ function WaterReminderToggle({ me }: { me: string }) {
         value={on ? 'on' : 'off'}
         options={[{ value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
         onChange={(v) =>
+          // Not loaded yet: wait, so a tap can't replace my saved settings with a fresh copy.
+          prefs.data &&
           savePrefs(item, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...item?.data, waterReminder: v === 'on' })
             .then(prefs.reload)
-            .catch(() => {})
+            .catch(() => showToast(t('Couldn’t save. Please try again.')))
         }
       />
       <span className="field-hint">{t('Around 3 pm, if you are under half your water goal.')}</span>
@@ -159,9 +162,11 @@ function CloserReminderToggle({ me }: { me: string }) {
         value={on ? 'on' : 'off'}
         options={[{ value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
         onChange={(v) =>
+          // Not loaded yet: wait, so a tap can't replace my saved settings with a fresh copy.
+          prefs.data &&
           savePrefs(item, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...item?.data, closerReminder: v === 'on' })
             .then(prefs.reload)
-            .catch(() => {})
+            .catch(() => showToast(t('Couldn’t save. Please try again.')))
         }
       />
       <span className="field-hint">{t('When each check-in opens (8 am, 12 pm, 6 pm), and a last call if you haven’t checked in.')}</span>
@@ -181,9 +186,11 @@ function PartnerActivityToggle({ me }: { me: string }) {
         value={on ? 'on' : 'off'}
         options={[{ value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]}
         onChange={(v) =>
+          // Not loaded yet: wait, so a tap can't replace my saved settings with a fresh copy.
+          prefs.data &&
           savePrefs(item, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...item?.data, partnerActivity: v === 'on' })
             .then(prefs.reload)
-            .catch(() => {})
+            .catch(() => showToast(t('Couldn’t save. Please try again.')))
         }
       />
       <span className="field-hint">{t('Meals, poops, water goal, waking up, to-dos, spending and memories.')}</span>

@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../../lib/toast'
 import { useState, type FormEvent } from 'react'
 import { celebrate } from '../../lib/motion'
 import { useSubmit } from '../../components/useSubmit'
@@ -61,7 +62,7 @@ export function ShoppingScreen({ space }: { space: Space }) {
       list.reload()
     }
   }
-  const remove = (i: Item<ShoppingData>) => run(() => api.removeItem(i.id)).then(list.reload)
+  const remove = (i: Item<ShoppingData>) => removeWithUndo(i, i.data.text, list.reload)
   const [costFor, setCostFor] = useState<string[] | null>(null)
   const clearBasket = async () => {
     if (!confirm(t('Remove everything in the basket?'))) return

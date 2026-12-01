@@ -15,6 +15,7 @@ import { LeaveBanner } from './more/LeaveBanner'
 import { InAppBanner } from '../components/InAppBanner'
 import { PermissionBanner } from '../components/PermissionBanner'
 import { PendingPill } from '../components/PendingPill'
+import { Toaster } from '../components/Toaster'
 import { FloatingPets } from './pets/FloatingPet'
 import { TouchOverlay } from './touch/LiveTouch'
 import { NotificationBell } from './inbox/NotificationBell'
@@ -264,6 +265,7 @@ export function Shell({ space }: { space: Space }) {
       <InAppBanner space={space} tab={tab} goTo={setTab} />
       <PermissionBanner />
       <PendingPill />
+      <Toaster />
       <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>

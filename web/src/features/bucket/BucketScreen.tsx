@@ -300,7 +300,7 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
     if (
       await run(async () => {
         const memory = await api.addItem<MemoryData>('memory', { title: `${d.emoji} ${title.trim() || d.title}`, date, place: '', note: note.trim(), photoIds })
-        await api.updateItem<BucketData>(item.id, { ...d, title: title.trim() || d.title, done: true, doneOn: date, memoryId: memory.id })
+        await api.updateItem<BucketData>(item.id, { ...d, title: title.trim() || d.title, days, done: true, doneOn: date, memoryId: memory.id })
       })
     ) {
       celebrate([d.emoji, '🎉', '💕', '✨'], null, 34)
@@ -348,7 +348,7 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
             <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             <Field label={t('How was it? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
             <button type="button" className="button" onClick={picker.pick} disabled={picker.busy}>
-              📷 {picker.busy ? (picker.status ?? t('Uploading…')) : photoIds.length ? t('{n} photos added', { n: photoIds.length }) : t('Add photos')}
+              📷 {picker.busy ? (picker.status ?? t('Uploading…')) : photoIds.length === 1 ? t('1 photo added') : photoIds.length ? t('{n} photos added', { n: photoIds.length }) : t('Add photos')}
             </button>
             {picker.element}
             <button className="button primary" onClick={did} disabled={busy || picker.busy}>

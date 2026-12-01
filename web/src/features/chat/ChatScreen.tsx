@@ -21,6 +21,7 @@ import { sendTyping } from '../../lib/live'
 import { usePhotoUrl } from '../../lib/photos'
 import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
 import { startTranscribing } from '../../lib/transcribe'
+import { showToast } from '../../lib/toast'
 import { ChatMediaSheet } from './ChatMedia'
 import type { MemoryData } from '../memories/MemoriesScreen'
 import type { ShoppingData } from '../shopping/ShoppingScreen'
@@ -402,10 +403,21 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     const transcript = (await listening.current?.stop()) ?? ''
     listening.current = null
     if (!clip) return
-    await run(async () => {
-      const audioId = await api.uploadPhoto(clip.blob)
-      await api.addItem<ChatData>('chat', { audioId, seconds: clip.seconds, ...(transcript ? { transcript } : {}), ...(replyTo ? { replyTo: reply() } : {}) })
+    await sendVoice({ blob: clip.blob, seconds: clip.seconds, transcript, replyTo: replyTo ? reply() : undefined })
+  }
+
+  /** A voice note that didn't go out: kept here, with Try again / Discard, instead of being thrown away. */
+  const [failedVoice, setFailedVoice] = useState<{ blob: Blob; seconds: number; transcript: string; replyTo?: ChatData['replyTo'] } | null>(null)
+  async function sendVoice(v: { blob: Blob; seconds: number; transcript: string; replyTo?: ChatData['replyTo'] }) {
+    setFailedVoice(null)
+    const ok = await run(async () => {
+      const audioId = await api.uploadPhoto(v.blob)
+      await api.addItem<ChatData>('chat', { audioId, seconds: v.seconds, ...(v.transcript ? { transcript: v.transcript } : {}), ...(v.replyTo ? { replyTo: v.replyTo } : {}) })
     })
+    if (!ok) {
+      setFailedVoice(v)
+      return
+    }
     setReplyTo(null)
     props.onSent()
   }
@@ -444,8 +456,10 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   /** Take a message back: both of us see "Message unsent" instead (photos and voice are deleted). */
   async function unsend(m: Item<ChatData>) {
     const file = m.data.photoId ?? m.data.audioId
-    await run(() => api.updateItem<ChatData>(m.id, { unsent: true }))
-    if (file) api.removePhoto(file).catch(() => {})
+    // A photo or voice note is deleted for good, so ask first (like Delete does).
+    if (file && !window.confirm(t('Unsend this? The photo or voice note is deleted for both of you.'))) return
+    // Only delete the file once the message really is unsent (else it would show broken).
+    if ((await run(() => api.updateItem<ChatData>(m.id, { unsent: true }))) && file) api.removePhoto(file).catch(() => {})
     props.onSent()
   }
 
@@ -454,7 +468,13 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     const m = onceOpen
     setOnceOpen(null)
     if (!m || m.owner === space.me) return
-    await api.updateItem<ChatData>(m.id, { ...m.data, viewed: true }).catch(() => {})
+    try {
+      await api.updateItem<ChatData>(m.id, { ...m.data, viewed: true })
+    } catch {
+      // Not marked as opened (no signal?): keep the photo so it isn't left broken; it can be opened again.
+      showToast(t('Couldn’t mark it as opened. Please try again.'))
+      return
+    }
     if (m.data.photoId) {
       api.removePhoto(m.data.photoId).catch(() => {})
       // …and from this phone's photo store, so no copy stays behind.
@@ -489,8 +509,9 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const [shown, setShown] = useState(PAGE)
   const older = Math.max(0, timeline.length - shown)
   const visible = timeline.slice(older).map((entry, i, arr) => {
-    const day = entry.item.createdAt.slice(0, 10)
-    const before = i > 0 ? arr[i - 1].item.createdAt.slice(0, 10) : older > 0 ? timeline[older - 1].item.createdAt.slice(0, 10) : ''
+    // This phone's day (not UTC: in Malaysia that would flip at 8 am).
+    const day = todayISO(new Date(entry.item.createdAt))
+    const before = i > 0 ? todayISO(new Date(arr[i - 1].item.createdAt)) : older > 0 ? todayISO(new Date(timeline[older - 1].item.createdAt)) : ''
     return { entry, showDay: day !== before }
   })
   const topSentinel = useRef<HTMLDivElement>(null)
@@ -755,7 +776,19 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           </form>
         )}
       </div>
-      {(error || photos.error || recorder.error) && (
+      {failedVoice && (
+        <div className="chat-failed-voice" role="alert">
+          <span>🎤 {t('Your voice message didn’t send.')}</span>
+          <button className="button small primary" onClick={() => sendVoice(failedVoice)} disabled={busy}>
+            {t('Try again')}
+          </button>
+          <button className="link-button small" onClick={() => setFailedVoice(null)}>
+            {t('Discard')}
+          </button>
+        </div>
+      )}
+      {(viewOncePicker.busy || viewOncePicker.error) && <p className={viewOncePicker.error ? 'error chat-error' : 'chat-day'}>{viewOncePicker.error ?? viewOncePicker.status}</p>}
+      {(error || photos.error || recorder.error) && !failedVoice && (
         <p className="error chat-error">
           {recorder.error === 'denied'
             ? t('Allow the microphone for TwoGether to send voice messages.')
@@ -888,7 +921,9 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
               <button
                 className="button"
                 onClick={() => {
-                  navigator.clipboard?.writeText(acting.data.text!).catch(() => {})
+                  navigator.clipboard
+                    ?.writeText(acting.data.text!)
+                    .then(() => showToast(t('Copied')), () => showToast(t('Couldn’t copy it.')))
                   setActing(null)
                 }}
               >

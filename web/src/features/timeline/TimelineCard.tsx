@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Segmented } from '../../components/Segmented'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
@@ -30,6 +30,19 @@ export function TimelineCard({ space, goTo }: { space: Space; goTo: (tab: Tab) =
   const partner = space.members.find((m) => m.id !== space.me)
   const [who, setWho] = useState<'partner' | 'me' | 'both'>(partner ? 'partner' : 'me')
   const [day, setDay] = useState(todayISO())
+  // Opened again on a new day (the app stayed open overnight): show the new today.
+  const shownToday = useRef(todayISO())
+  useEffect(() => {
+    const onWake = () => {
+      const now = todayISO()
+      if (now !== shownToday.current) {
+        setDay((d) => (d === shownToday.current ? now : d))
+        shownToday.current = now
+      }
+    }
+    document.addEventListener('visibilitychange', onWake)
+    return () => document.removeEventListener('visibilitychange', onWake)
+  }, [])
   const [all, setAll] = useState(false)
   const src = {
     meals: useItems<MealLogData>('meal_log'),

@@ -129,7 +129,7 @@ function MemoryForm({ memory, onSaved }: { memory?: Item<MemoryData>; onSaved: (
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const data: MemoryData = { title: title.trim(), date, place: place.trim(), note: note.trim(), photoIds }
+    const data: MemoryData = { ...memory?.data, title: title.trim(), date, place: place.trim(), note: note.trim(), photoIds }
     if (await run(() => (memory ? api.updateItem(memory.id, data) : api.addItem('memory', data)))) onSaved()
   }
 
@@ -190,10 +190,12 @@ export function MemoryDetail({ memory, onBack, onChange }: { memory: Item<Memory
 
   async function remove() {
     if (!window.confirm(t('Delete this memory and its photos?'))) return
-    await run(async () => {
-      for (const id of memory.data.photoIds) await api.removePhoto(id).catch(() => {})
+    // The memory first; its photos only once it's really gone (so a failed delete never leaves it broken).
+    const ok = await run(async () => {
       await api.removeItem(memory.id)
+      for (const id of memory.data.photoIds) await api.removePhoto(id).catch(() => {})
     })
+    if (!ok) return
     onChange()
     onBack()
   }

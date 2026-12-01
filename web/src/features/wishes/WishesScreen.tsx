@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../../lib/toast'
 import { useCallback, useState } from 'react'
 import { celebrate } from '../../lib/motion'
 import { Field } from '../../components/Field'
@@ -103,7 +104,7 @@ function TheirWishes({ space, name }: { space: Space; name: string }) {
     run(() => (c ? api.removeItem(c.id) : api.addItem<WishClaimData>('wish_claim', { wishId: w.id }, 'private'))).then(claims.reload)
   }
 
-  if (!wishes.data) return null
+  if (!wishes.data) return <p className="muted loading-note">{wishes.error || t('Loading…')}</p>
   return (
     <>
       <p className="muted small hint-line">🤫 {t("{name} can't see what you mark as \"I'll get this\".", { name })}</p>
@@ -259,7 +260,7 @@ function GiftIdeas({ name }: { name: string }) {
   }
 
   const toggle = (i: Item<GiftIdeaData>) => run(() => api.updateItem(i.id, { ...i.data, bought: !i.data.bought }, 'private')).then(ideas.reload)
-  const remove = (i: Item<GiftIdeaData>) => run(() => api.removeItem(i.id)).then(ideas.reload)
+  const remove = (i: Item<GiftIdeaData>) => removeWithUndo(i, i.data.title, ideas.reload)
 
   return (
     <>

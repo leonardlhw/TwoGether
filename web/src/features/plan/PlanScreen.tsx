@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../../lib/toast'
 import { Skeleton } from '../../components/Skeleton'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { SwipeRow } from '../../components/SwipeRow'
@@ -182,7 +183,10 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
             </button>
           </div>
         ) : (
-          <button type="button" className="button small" onClick={() => setWithDate(true)}>
+          <button type="button" className="button small" onClick={() => {
+            setDueDate(todayISO()) // today now, even if the app stayed open since yesterday
+            setWithDate(true)
+          }}>
             📅 {t('Add date, time or repeat')}
           </button>
         )}
@@ -320,11 +324,9 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
     }
   }
 
+  /** Same as swiping it away: gone, with Undo for a few seconds. */
   async function remove() {
-    if (await run(() => api.removeItem(props.item.id))) {
-      props.onSaved()
-      props.onClose()
-    }
+    if (await removeWithUndo(props.item, props.item.data.text, props.onSaved)) props.onClose()
   }
 
   return (

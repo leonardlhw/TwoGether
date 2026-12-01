@@ -95,7 +95,7 @@ export function MoneyScreen({ space }: { space: Space }) {
             <h2>{t('Income and spending, last 6 months')}</h2>
             <TrendChart data={monthlyTotals(list, incomeList, lastMonths(`${month}-01`, 6))} currency={budget.currency} />
           </section>
-          <MonthCard month={month} list={list} budget={budget} budgetItem={budgetItem} onBudgetSaved={budgets.reload} />
+          <MonthCard month={month} list={list} budget={budget} budgetItem={budgetItem} budgetReady={!!budgets.data} onBudgetSaved={budgets.reload} />
           <YearCard expenses={list} incomes={incomeList} currency={budget.currency} space={space} />
         </>
       )}
@@ -235,7 +235,7 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
       return
     }
     const personal = split === 'personal'
-    const data: ExpenseData = { amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: personal ? item?.owner ?? me.id : paidBy, split, date, receiptId }
+    const data: ExpenseData = { ...item?.data, amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: personal ? item?.owner ?? me.id : paidBy, split, date, receiptId }
     const visibility = personal && hidden && partner ? 'private' : 'shared'
     if (await run(() => (item ? api.updateItem(item.id, data, mineItem ? visibility : undefined) : api.addItem('expense', data, visibility)))) {
       props.onSaved()
@@ -336,7 +336,7 @@ function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partn
   )
 }
 
-function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: BudgetData; budgetItem: Item<BudgetData> | null; onBudgetSaved: () => void }) {
+function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: BudgetData; budgetItem: Item<BudgetData> | null; budgetReady: boolean; onBudgetSaved: () => void }) {
   const { budget, month } = props
   const { total, categories } = monthSpending(props.list, month)
   const [editing, setEditing] = useState(false)
@@ -359,7 +359,19 @@ function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: Bu
     <section className="card">
       <div className="card-head">
         <h2>{t('Shared spending by category')}</h2>
-        <button className="button small" onClick={() => setEditing((v) => !v)}>
+        <button
+          className="button small"
+          onClick={() => {
+            // Start from what's saved now (it may have loaded, or my partner changed it, since this card appeared).
+            if (!editing) {
+              const saved = props.budgetItem?.data
+              setLimit(saved?.monthly ? String(saved.monthly / 100) : '')
+              setCurrency(saved?.currency || DEFAULT_BUDGET.currency)
+            }
+            setEditing((v) => !v)
+          }}
+          disabled={!editing && !props.budgetReady}
+        >
           {editing ? t('Close') : t('Budget')}
         </button>
       </div>

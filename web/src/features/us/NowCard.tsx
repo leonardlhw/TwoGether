@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { showToast } from '../../lib/toast'
 import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
@@ -117,7 +118,7 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
       await work()
       after()
     } catch {
-      // the row stays as it was: tap again
+      showToast(t('Couldn’t save. Please try again.'))
     } finally {
       setBusy(null)
     }

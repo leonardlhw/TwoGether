@@ -1,3 +1,4 @@
+import { showToast } from '../../lib/toast'
 import { useState } from 'react'
 import { usePhotoPicker } from '../../components/PhotoPicker'
 import { useSubmit } from '../../components/useSubmit'
@@ -54,7 +55,7 @@ export function StickerPanel({ onPick, busy }: { onPick: (code: string) => void;
   /** Takes a sticker out of "Mine". Its image is kept, so messages that already used it still show it. */
   async function removeMine(id: string, photoId: string) {
     if (!window.confirm(t('Remove this sticker from our stickers? Messages that used it keep it.'))) return
-    await run(() => api.removeItem(id))
+    if (!(await run(() => api.removeItem(id)))) return showToast(t('Couldn’t delete it. Please try again.'))
     forgetSticker(`p:${photoId}`)
     mine.reload()
   }

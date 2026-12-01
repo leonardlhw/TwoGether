@@ -1,3 +1,4 @@
+import { removeWithUndo } from '../../lib/toast'
 import { useCallback, useState, type FormEvent } from 'react'
 import { floatText } from '../../lib/motion'
 import { Field } from '../../components/Field'
@@ -149,15 +150,17 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
 
   async function removePet() {
     if (!window.confirm(t('Delete {name} and all its photos and care history?', { name: pet.data.name }))) return
-    await run(async () => {
-      for (const c of history) await api.removeItem(c.id)
+    // The pet first; then its history and photos (if that fails half way, nothing is left broken).
+    const ok = await run(async () => {
+      await api.removeItem(pet.id)
+      for (const c of history) await api.removeItem(c.id).catch(() => {})
       for (const p of gallery) {
-        await api.removeItem(p.id)
+        await api.removeItem(p.id).catch(() => {})
         await api.removePhoto(p.data.photoId).catch(() => {})
       }
       if (pet.data.photoId) await api.removePhoto(pet.data.photoId).catch(() => {})
-      await api.removeItem(pet.id)
     })
+    if (!ok) return
     props.onChange()
     props.onBack()
   }
@@ -229,7 +232,7 @@ function PetDetail(props: { pet: Item<PetData>; space: Space; care: Item<PetCare
                     </p>
                   </div>
                   <span className="muted small nowrap">{timeAgo(c.createdAt)}</span>
-                  <button className="icon-button" aria-label={t('Delete')} onClick={() => run(() => api.removeItem(c.id)).then(props.onChange)}>
+                  <button className="icon-button" aria-label={t('Delete')} onClick={() => removeWithUndo(c, t(kind.label), props.onChange)}>
                     ×
                   </button>
                 </li>

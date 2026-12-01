@@ -14,9 +14,15 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const [closing, setClosing] = useState(false)
   const [drag, setDrag] = useState(0)
   const start = useRef<{ y: number; at: number } | null>(null)
+  /** Has something been typed or picked in here? Then a stray tap outside mustn't throw it away. */
+  const dirty = useRef(false)
 
-  // Slide away first, then really close.
+  // Slide away first, then really close. (Saving closes through the form itself, without asking.)
   const close = useCallback(() => {
+    if (dirty.current && !window.confirm(t('Discard your changes?'))) {
+      setDrag(0)
+      return
+    }
     if (reducedMotion()) return onClose()
     setClosing(true)
     setTimeout(onClose, CLOSE_MS)
@@ -63,6 +69,9 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
+        // Typing in a box, or choosing a file, counts as a change worth keeping.
+        onInput={() => (dirty.current = true)}
+        onChange={() => (dirty.current = true)}
         style={drag && !closing ? { transform: `translateY(${drag}px)` } : undefined}
       >
         <div className="sheet-drag" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>

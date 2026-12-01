@@ -1,3 +1,4 @@
+import { showToast } from '../../lib/toast'
 import { useMemo, useRef, useState } from 'react'
 import { drawIcon, ICONS, loadIcon, saveIcon, type IconChoice } from '../../lib/appIcon'
 import { api } from '../../lib/api'
@@ -24,7 +25,7 @@ export function AppIconCard({ me }: { me: string }) {
     const item = myPrefs(prefs.data, me)
     savePrefs(item, { tz: item?.data.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone, ...item?.data, appIcon: { id: next.id, photoId: next.photoId ?? null } })
       .then(prefs.reload)
-      .catch(() => {})
+      .catch(() => showToast(t('Couldn’t save it to your account. Safari may still show the old icon.')))
   }
 
   /** Crops the middle square of a photo to 180×180 (what iPhone uses for the icon). */

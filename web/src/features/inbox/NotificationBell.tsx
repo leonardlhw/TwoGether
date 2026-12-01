@@ -54,6 +54,7 @@ export function NotificationBell({ space, goTo }: { space: Space; goTo: (tab: Ta
     setOpen(seenAt)
     // Opening the list marks everything read (on every device: it's kept with my settings).
     const now = new Date().toISOString()
+    if (!prefs.data) return // not loaded yet: don't replace my saved settings with a fresh copy
     savePrefs(mine, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...mine?.data, inboxSeenAt: now })
       .then(prefs.reload)
       .catch(() => {})
