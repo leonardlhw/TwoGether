@@ -80,9 +80,13 @@ public class ItemController {
         this.json = json;
     }
 
-    /** ?kind=mood for all, oldest first; add &latest=20 for the newest 20, newest first. */
+    /**
+     * ?kind=mood for all, oldest first; add &latest=20 for the newest 20, newest first; add
+     * &beforeAt=…&beforeId=… (an item's createdAt and id) for the 20 just older than that one.
+     */
     @GetMapping
     public List<Item> list(@RequestParam String kind, @RequestParam(required = false) Integer latest,
+            @RequestParam(required = false) java.time.OffsetDateTime beforeAt, @RequestParam(required = false) UUID beforeId,
             @AuthenticationPrincipal UUID me) {
         checkKind(kind);
         if (latest == null) {
@@ -90,6 +94,9 @@ public class ItemController {
         }
         if (latest < 1 || latest > MAX_LATEST) {
             throw ApiException.badRequest("latest must be between 1 and " + MAX_LATEST);
+        }
+        if (beforeAt != null && beforeId != null) {
+            return Letters.sealForReader(items.latestVisibleBefore(kind, me, latest, beforeAt, beforeId), me, json);
         }
         return Letters.sealForReader(items.latestVisible(kind, me, latest), me, json);
     }

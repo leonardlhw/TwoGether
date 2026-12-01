@@ -1,6 +1,21 @@
 [
   {
     "date": "2026-12-01",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Chat: scrolling to the top now keeps loading older messages, all the way back to the first one",
+        "zh": "聊天：滑到顶部会继续加载更早的消息，一直到第一条"
+      },
+      {
+        "en": "Messages sent in the same moment no longer go missing or show out of order",
+        "zh": "同一瞬间发出的消息不会再丢失或顺序错乱"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-12-01",
     "new": [
       {
         "en": "Month-versary: every month on the date you got together, Us celebrates \"6 months together!\" or \"1 year 1 month together!\" with your avatars being lovey. Only on that day",

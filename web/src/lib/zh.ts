@@ -1365,6 +1365,8 @@ export const zh: Record<string, string> = {
   "Answered, hidden": "已回答，先保密",
   "Waiting for {name}…": "等待 {name}…",
   "Let me think a moment…": "让我想一想…",
+  "Couldn’t load. Tap to try again": "加载失败，点一下再试",
+  "This is where our chat began 💕": "这是我们聊天开始的地方 💕",
   "1 year": "1 年",
   "{n} years": "{n} 年",
   "1 month": "1 个月",

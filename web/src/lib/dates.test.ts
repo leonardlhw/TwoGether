@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysBetween, daysLeftLabel, formatDate, formatLongDate, nextYearly, ordinal, timeAgo, todayISO } from './dates'
+import { daysBetween, daysLeftLabel, formatDate, formatLongDate, nextYearly, ordinal, timeAgo, timeKey, todayISO } from './dates'
 
 describe('daysBetween', () => {
   it('counts calendar days, including across a leap day', () => {
@@ -63,5 +63,15 @@ describe('labels', () => {
 
   it("uses this device's calendar date for today", () => {
     expect(todayISO(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
+  })
+})
+
+describe('timeKey', () => {
+  it('sorts server times correctly as text', () => {
+    expect(timeKey('2026-12-01T04:22:15.87Z')).toBe('2026-12-01T04:22:15.870Z')
+    expect(timeKey('2026-12-01T04:22:15Z')).toBe('2026-12-01T04:22:15.000Z')
+    expect(timeKey('2026-12-01T04:22:15.871Z')).toBe('2026-12-01T04:22:15.871Z')
+    expect(timeKey('2026-12-01T04:22:15.87Z') < timeKey('2026-12-01T04:22:15.871Z')).toBe(true)
+    expect(timeKey('')).toBe('')
   })
 })

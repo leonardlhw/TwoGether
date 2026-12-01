@@ -97,3 +97,13 @@ export function addDays(day: ISODate, n: number): ISODate {
   d.setDate(d.getDate() + n)
   return todayISO(d)
 }
+
+/**
+ * A server time that sorts correctly as text: always "YYYY-MM-DDTHH:MM:SS.sssZ". Older copies may
+ * say "…15.87Z" for "…15.870Z", which as text sorts after "…15.871Z".
+ */
+export function timeKey(iso: string): string {
+  if (iso.length === 24 && iso.endsWith('Z')) return iso
+  const ms = Date.parse(iso)
+  return Number.isNaN(ms) ? iso : new Date(ms).toISOString()
+}

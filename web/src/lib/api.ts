@@ -1,6 +1,7 @@
 import { setCacheOwner } from './cache'
 import { clearPending, isOffline, queueAdd, queueRemove, queueUpdate, rememberKinds } from './pending'
 import { t } from './i18n'
+import { timeKey } from './dates'
 import type { ISODate, Item, Space, SpaceState, Visibility } from './types'
 
 /**
@@ -159,7 +160,7 @@ async function sendWaiting() {
  */
 async function listItems<T>(kind: string, latest?: number, have?: Item<T>[] | null): Promise<Item<T>[]> {
   let since: string | undefined
-  for (const item of have ?? []) if (!since || item.updatedAt > since) since = item.updatedAt
+  for (const item of have ?? []) if (!since || timeKey(item.updatedAt) > since) since = timeKey(item.updatedAt)
   const result = await queryList({ kind, latest, since })
   const fresh = result.items as Item<T>[]
   rememberKinds(fresh)
@@ -238,6 +239,9 @@ export const api = {
    * Pass the list this phone already has to download only what changed.
    */
   listItems,
+  /** The `n` items of a kind just older than `item` (newest first): the next page back in a long chat. */
+  olderItems: <T,>(kind: string, item: { createdAt: string; id: string }, n: number) =>
+    request<Item<T>[]>('GET', `/api/items?kind=${encodeURIComponent(kind)}&latest=${n}&beforeAt=${encodeURIComponent(item.createdAt)}&beforeId=${item.id}`),
   addItem: <T>(kind: string, data: T, visibility: Visibility = 'shared') =>
     orLater(
       () => request<Item<T>>('POST', '/api/items', { kind, data, visibility }),

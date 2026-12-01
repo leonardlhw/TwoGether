@@ -47,6 +47,19 @@ public class ItemRepository {
                 .list();
     }
 
+    /** The `limit` items just older than (`beforeAt`, `beforeId`), newest first: the next page back in a long list. */
+    public List<Item> latestVisibleBefore(String kind, UUID me, int limit, java.time.OffsetDateTime beforeAt, UUID beforeId) {
+        return jdbc.sql(SELECT + " where kind = :kind and " + VISIBLE
+                        + " and (created_at < :at or (created_at = :at and id < :id)) order by created_at desc, id desc limit :limit")
+                .param("kind", kind)
+                .param("me", me)
+                .param("at", beforeAt)
+                .param("id", beforeId)
+                .param("limit", limit)
+                .query(ItemRepository::map)
+                .list();
+    }
+
     /** The newest `limit` shared items of a kind in one space, newest first (never anyone's private items). */
     public List<Item> latestShared(UUID space, String kind, int limit) {
         return jdbc.sql(SELECT + " where space_id = :space and kind = :kind and visibility = 'shared' order by created_at desc, id desc limit :limit")

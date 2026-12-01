@@ -14,7 +14,7 @@ import { PhotoViewer } from '../../components/PhotoViewer'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { formatDate, todayISO } from '../../lib/dates'
+import { formatDate, timeKey, todayISO } from '../../lib/dates'
 import { useItems, useLiveStatus, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { sendTyping } from '../../lib/live'
@@ -225,7 +225,33 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
 
   // The server sends newest first; a chat reads oldest first. Messages I just sent stay on screen
   // (from the outbox) until the list from the server has them, so nothing blinks or jumps.
-  const serverList = [...(props.messages ?? [])].reverse()
+  // Only the newest messages come with the app; older pages are fetched as you scroll up and kept
+  // here. Messages pushed out of the newest list by new ones are kept too, so nothing goes missing.
+  const kept = useRef(new Map<string, Item<ChatData>>())
+  const [keptVersion, setKeptVersion] = useState(0)
+  const [moreOnServer, setMoreOnServer] = useState(true)
+  const window_ = props.messages ?? []
+  const windowOldest = window_.length ? window_[window_.length - 1] : null
+  const earlier = useMemo(() => {
+    if (!windowOldest) return []
+    const inWindow = new Set(window_.map((m) => m.id))
+    return [...kept.current.values()]
+      .filter((m) => {
+        const a = timeKey(m.createdAt)
+        const b = timeKey(windowOldest.createdAt)
+        return !inWindow.has(m.id) && (a < b || (a === b && m.id < windowOldest.id))
+      })
+      .sort((x, y) => {
+        const a = timeKey(x.createdAt)
+        const b = timeKey(y.createdAt)
+        return a === b ? (x.id < y.id ? 1 : -1) : a < b ? 1 : -1
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [window_, keptVersion])
+  useEffect(() => {
+    for (const m of window_) kept.current.set(m.id, m)
+  }, [window_])
+  const serverList = [...window_, ...earlier].reverse()
   const serverIds = new Set(serverList.map((m) => m.id))
   const serverCids = new Set(serverList.map((m) => m.data.cid).filter(Boolean) as string[])
   const justSent = outbox
@@ -253,7 +279,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   // Changes to the chat (wallpaper, pins…), shown between the messages at the time they happened.
   const events = useItems<ChatEventData>('chat_event', 100)
   const oldest = list[0]?.createdAt ?? ''
-  const shownEvents = [...(events.data ?? [])].filter((e) => e.createdAt >= oldest).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const shownEvents = [...(events.data ?? [])].filter((e) => timeKey(e.createdAt) >= timeKey(oldest)).sort((a, b) => timeKey(a.createdAt).localeCompare(timeKey(b.createdAt)))
   const newest = list.at(-1)
   const photoIds = list.filter((m) => m.data.photoId && !m.data.viewOnce && !m.data.unsent).map((m) => m.data.photoId!)
   const pinned = list.filter((m) => m.data.pinned)
@@ -490,11 +516,12 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     }
   }
 
-  function jumpTo(id: string) {
+  function jumpTo(id: string, tries = 0) {
     if (!document.getElementById(`msg-${id}`)) {
-      // Further back than what's drawn: draw everything, then go there.
+      // Further back than what's drawn: draw everything we have, then go there (if it's loaded at all).
+      if (tries > 2) return
       setShown(Number.MAX_SAFE_INTEGER)
-      requestAnimationFrame(() => requestAnimationFrame(() => jumpTo(id)))
+      requestAnimationFrame(() => requestAnimationFrame(() => jumpTo(id, tries + 1)))
       return
     }
     document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -516,10 +543,35 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   })
   const topSentinel = useRef<HTMLDivElement>(null)
   const keepAnchor = useRef<number | null>(null)
-  const showOlder = useCallback(() => {
-    keepAnchor.current = scroller().scrollHeight - scroller().scrollTop
-    setShown((n) => n + PAGE)
+  const fetching = useRef(false)
+  const [olderError, setOlderError] = useState(false)
+  const olderState = useRef({ older, moreOnServer, oldest: serverList[0] as Item<ChatData> | undefined, full: (props.messages?.length ?? 0) >= CHAT_WINDOW })
+  olderState.current = { older, moreOnServer, oldest: serverList[0], full: (props.messages?.length ?? 0) >= CHAT_WINDOW }
+  const showOlder = useCallback(async () => {
+    const st = olderState.current
+    if (st.older > 0) {
+      keepAnchor.current = scroller().scrollHeight - scroller().scrollTop
+      setShown((n) => n + PAGE)
+      return
+    }
+    // Everything we have is on screen: fetch the page before the oldest one.
+    if (!st.full || !st.moreOnServer || !st.oldest || fetching.current) return
+    fetching.current = true
+    setOlderError(false)
+    try {
+      const page = await api.olderItems<ChatData>('chat', st.oldest, PAGE)
+      for (const m of page) kept.current.set(m.id, m)
+      if (page.length < PAGE) setMoreOnServer(false)
+      keepAnchor.current = scroller().scrollHeight - scroller().scrollTop
+      setKeptVersion((v) => v + 1)
+      setShown((n) => n + page.length)
+    } catch {
+      setOlderError(true)
+    } finally {
+      fetching.current = false
+    }
   }, [])
+  const canLoadOlder = older > 0 || (moreOnServer && (props.messages?.length ?? 0) >= CHAT_WINDOW)
   // Keep the same message under the finger after older ones are added above.
   useLayoutEffect(() => {
     if (keepAnchor.current === null) return
@@ -533,7 +585,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     const io = new IntersectionObserver((entries) => entries.some((x) => x.isIntersecting) && showOlder(), { rootMargin: '400px 0px 0px 0px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [older > 0, showOlder])
+  }, [canLoadOlder, older, showOlder])
 
   // Handlers for the rows, stable across renders so unchanged rows can skip redrawing.
   const live = useRef({ startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen })
@@ -615,13 +667,14 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             <p className="muted">{partner ? t('Say hi to {name}!', { name: partner.displayName }) : t('Your partner has not joined yet.')}</p>
           </div>
         )}
-        {older > 0 && (
+        {canLoadOlder && (
           <div ref={topSentinel} className="chat-older">
             <button type="button" className="link-button" onClick={showOlder}>
-              ↑ {t('Earlier messages')}
+              {olderError ? `⚠️ ${t('Couldn’t load. Tap to try again')}` : `↑ ${t('Earlier messages')}`}
             </button>
           </div>
         )}
+        {!canLoadOlder && (props.messages?.length ?? 0) >= CHAT_WINDOW && <p className="chat-start muted small">{t('This is where our chat began 💕')}</p>}
         {[...visible.map(({ entry, showDay }) => {
           if (entry.kind === 'event') {
             const e = entry.item
@@ -971,6 +1024,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
 }
 
 const PAGE = 40
+/** How many of the newest messages the app keeps loaded (Shell's chat list). */
+const CHAT_WINDOW = 100
 
 function sameReactions(a: Record<string, string> | undefined, b: Record<string, string> | undefined) {
   const x = a ?? {}
@@ -1293,7 +1348,7 @@ function mergeTimeline(messages: Item<ChatData>[], events: Item<ChatEventData>[]
   const out: TimelineEntry[] = []
   let e = 0
   for (const m of messages) {
-    while (e < events.length && events[e].createdAt <= m.createdAt) out.push({ kind: 'event', item: events[e++] })
+    while (e < events.length && timeKey(events[e].createdAt) <= timeKey(m.createdAt)) out.push({ kind: 'event', item: events[e++] })
     out.push({ kind: 'msg', item: m })
   }
   while (e < events.length) out.push({ kind: 'event', item: events[e++] })

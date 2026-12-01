@@ -5898,3 +5898,6 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 @media (prefers-reduced-motion: reduce) {
   .card.monthsary, .monthsary-title, .monthsary-hearts span { animation: none; }
 }
+
+/* The very first message: nothing older to load. */
+.chat-start { text-align: center; margin: 8px 0 4px; }
