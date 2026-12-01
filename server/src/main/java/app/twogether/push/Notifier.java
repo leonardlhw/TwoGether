@@ -109,10 +109,10 @@ public class Notifier {
                 String openOn = data.path("openOn").asString("");
                 boolean sealed = Letters.isSealedPublic(data.path("openAt").asString(""));
                 String when = data.path("openWhen").asString("");
-                boolean auto = !data.path("auto").asString("").isBlank();
-                var message = auto
-                        ? new PushService.Message("💌 " + name + " left a letter for this moment", data.path("title").asString(""),
-                                "💌 " + name + " 为这一刻留了一封信", data.path("title").asString(""), "letter")
+                String auto = data.path("auto").asString("");
+                String letterTitle = data.path("title").asString("");
+                var message = !auto.isBlank()
+                        ? autoLetterMessage(auto, name, letterTitle)
                         : new PushService.Message(
                         "💌 " + name + " wrote you a letter",
                         !when.isBlank() ? "Open when " + when : sealed ? "It opens on " + openOn : "Open it now",
@@ -403,6 +403,27 @@ public class Notifier {
             push.notify(asker, new PushService.Message("🤔 " + askedName + " is thinking about it", title,
                     "🤔 " + askedName + " 正在考虑中", title, "ask"));
         }
+    }
+
+    /** An automatic letter: say what it answers ("you were thinking of Sam, so this found you"). */
+    static PushService.Message autoLetterMessage(String trigger, String name, String title) {
+        String why = switch (trigger) {
+            case "thinking" -> "You were thinking of " + name + ", so this letter found you";
+            case "love" -> "You sent " + name + " your love, and this was waiting for you";
+            case "hug" -> "You sent " + name + " a hug, so here's one back in words";
+            case "sad" -> "You were feeling low, so " + name + " left this to cheer you up";
+            default -> name + " wrote it ahead of time, just for this moment";
+        };
+        String whyZh = switch (trigger) {
+            case "thinking" -> "你在想 " + name + "，所以这封信找到了你";
+            case "love" -> "你给 " + name + " 送了爱，这封信一直在等你";
+            case "hug" -> "你给 " + name + " 一个抱抱，这是用文字回给你的抱抱";
+            case "sad" -> "你心情不好，" + name + " 留了这封信给你打气";
+            default -> name + " 提前写好了，就为了这一刻";
+        };
+        String suffix = title.isBlank() ? "" : " · " + title;
+        return new PushService.Message("💌 A letter from " + name + " for this moment", why + suffix,
+                "💌 " + name + " 为这一刻留的信", whyZh + suffix, "letter");
     }
 
     /** Finished a poop, woke up, ticked off a to-do: tell the partner (unless they muted it). */

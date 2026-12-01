@@ -6,7 +6,7 @@ import { t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import type { Tab } from '../Shell'
-import { markOpened, OPEN_LETTER_KEY, openedIds, type LetterData } from './LettersScreen'
+import { autoReason, markOpened, OPEN_LETTER_KEY, openedIds, type LetterData } from './LettersScreen'
 
 const SEEN_KEY = 'twogether.lettersPopped'
 
@@ -98,6 +98,12 @@ export function LetterPopup({ space, goTo }: { space: Space; goTo: (tab: Tab) =>
               </span>
             </button>
             <h2>{d.title}</h2>
+            {d.auto && (
+              <div className="auto-reason">
+                <p>{autoReason(d.auto, from)}</p>
+                <p className="muted small">{t('{name} wrote it ahead of time, just for this moment.', { name: from })}</p>
+              </div>
+            )}
             {d.openWhen ? (
               <p className="muted small">{t('Open when {when}', { when: t(d.openWhen) })}</p>
             ) : (

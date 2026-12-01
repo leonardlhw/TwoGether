@@ -29,6 +29,21 @@ export interface LetterData {
   photoIds?: string[]
   audioId?: string | null
   seconds?: number
+  /** Sent by itself (an automatic letter): what my partner's letter answered. */
+  auto?: AutoLetterData['trigger']
+}
+
+/** Why an automatic letter reached me: it answers something I just did. */
+const AUTO_REASONS: Record<AutoLetterData['trigger'], string> = {
+  thinking: '💭 You were thinking of {name}, so this letter found you',
+  love: '❤️ You sent {name} your love, and this was waiting for you',
+  hug: '🤗 You sent {name} a hug, so here’s one back in words',
+  sad: '😢 You were feeling low, so {name} left this to cheer you up',
+}
+export const AUTO_REASON_TEXTS = Object.values(AUTO_REASONS)
+export function autoReason(trigger: AutoLetterData['trigger'] | undefined, name: string): string | null {
+  const text = trigger && AUTO_REASONS[trigger]
+  return text ? t(text, { name }) : null
 }
 
 export const OPEN_WHEN = ['you’re sad', 'you miss me', 'you can’t sleep', 'we just had a fight', 'you need a laugh', 'you’re stressed', 'it’s our anniversary']
@@ -103,6 +118,16 @@ export function LettersScreen({ space }: { space: Space }) {
         <button className="back-link" onClick={() => setReading(null)}>
           ‹ {t('All letters')}
         </button>
+        {reading.data.auto && (
+          <div className="auto-reason">
+            <p>
+              {reading.owner === space.me
+                ? `✨ ${t('Sent by itself')} · ${t(TRIGGERS.find((x) => x.value === reading.data.auto)?.label ?? '')}`
+                : autoReason(reading.data.auto, partner?.displayName ?? '')}
+            </p>
+            {reading.owner !== space.me && <p className="muted small">{t('{name} wrote it ahead of time, just for this moment.', { name: partner?.displayName ?? '' })}</p>}
+          </div>
+        )}
         <article className="letter-paper">
           <p className="letter-date">{reading.data.openWhen ? t('Open when {when}', { when: t(reading.data.openWhen) }) : formatLongDate(reading.data.openOn)}</p>
           <h2>{reading.data.title}</h2>

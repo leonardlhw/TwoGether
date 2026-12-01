@@ -3,6 +3,17 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Automatic letters now say why they came, e.g. \"You were thinking of Sam, so this letter found you\"",
+        "zh": "自动情书会说明为什么收到，例如“你在想 Sam，所以这封信找到了你”"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "A new Can I? request pops up with your avatars: answer it right there",
         "zh": "收到“可以吗？”请求时会弹出你们的头像，直接就能回答"
       },

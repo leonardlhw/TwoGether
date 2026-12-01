@@ -5845,3 +5845,8 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .ask-popup.incoming { border-color: var(--accent); }
 .ask-popup-reason { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
 .ask-popup .ask-answers { width: 100%; }
+
+/* Automatic letter: why it reached me ("You were thinking of Sam, so this letter found you"). */
+.auto-reason { margin: 6px 0 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, transparent); text-align: center; }
+.auto-reason p { margin: 0; line-height: 1.4; }
+.auto-reason p + p { margin-top: 4px; }
