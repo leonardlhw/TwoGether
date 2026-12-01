@@ -1,6 +1,6 @@
 import { Avatar as AvatarFigure } from '../avatar/Avatar'
 import { avatarOf, hasAvatar, type AvatarData } from '../avatar/avatarLogic'
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useItems, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
@@ -11,7 +11,7 @@ import { MomentViewer } from './MomentViewer'
 import { activeMoments, BACKGROUNDS, hasUnseen, seenUpTo, startIndex, type MomentData, type MomentSeenData } from './momentsLogic'
 
 /** The row of circles at the top of Us: my moment (or +), and my partner's, ringed when new. */
-export function MomentsBar({ space, goTo }: { space: Space; goTo: (tab: Tab) => void }) {
+export function MomentsBar({ space, goTo, note }: { space: Space; goTo: (tab: Tab) => void; note?: (member: Member) => ReactNode }) {
   const moments = useItems<MomentData>('moment', 200)
   const seen = useItems<MomentSeenData>('moment_seen')
   const [watching, setWatching] = useState<string | null>(null)
@@ -29,13 +29,14 @@ export function MomentsBar({ space, goTo }: { space: Space; goTo: (tab: Tab) => 
   const mySeen = seenUpTo(seen.data, space.me)
 
   return (
-    <section className="moments-bar" aria-label={t('Moments')}>
+    <section className={note ? 'moments-bar with-notes' : 'moments-bar'} aria-label={t('Moments')}>
       {people.map((p) => {
         const list = activeMoments(all, p.id)
         const mine = p.id === space.me
         const unseen = !mine && hasUnseen(list, mySeen)
         return (
           <div key={p.id} className="moment-person">
+            {note?.(p)}
             <button
               className={['moment-ring', list.length ? (mine ? 'has' : unseen ? 'new' : 'seen') : 'empty'].join(' ')}
               onClick={() => (list.length ? setWatching(p.id) : mine && setAdding(true))}

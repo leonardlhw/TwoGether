@@ -74,15 +74,8 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
     status: partner && <StatusCard space={space} />,
     together: <TogetherCard space={space} today={today} goTo={goTo} />,
     today: <TodayCard space={space} goTo={goTo} />,
-    mood: (
-      <>
-        <section className={partner && partnerFeelsBad(partnerLatest) ? 'mood-grid partner-low' : 'mood-grid'} aria-label={t("How we're feeling")}>
-          <MyMood me={me} latest={latestMood(moods.data, me.id)} onSaved={moods.reload} />
-          {partner && <PartnerMood partner={partner} latest={partnerLatest} />}
-        </section>
-        <MoodHistory space={space} moods={moods.data} />
-      </>
-    ),
+    // Our moods now show as notes on the moments row; this keeps the history.
+    mood: <MoodHistory space={space} moods={moods.data} />,
     timeline: <TimelineCard space={space} goTo={goTo} />,
     closer: partner && <CloserCard space={space} />,
     touch: partner && <LiveTouchCard space={space} />,
@@ -111,7 +104,11 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         partnerAsleep={partnerAsleep}
         people={[...space.members].sort((a) => (a.id === space.me ? -1 : 1)).map((m) => ({ name: m.id === space.me ? t('Me') : m.displayName, birthday: m.birthday }))}
       />
-      <MomentsBar space={space} goTo={goTo} />
+      <MomentsBar
+        space={space}
+        goTo={goTo}
+        note={(p) => <MoodNote member={p} mine={p.id === space.me} latest={latestMood(moods.data, p.id)} onSaved={moods.reload} />}
+      />
       {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
       <MonthRecapBanner goTo={goTo} />
@@ -295,16 +292,14 @@ function NudgeBanner({ nudges, me, partner }: { nudges: Item<NudgeData>[] | null
   )
 }
 
-function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | null; onSaved: () => void }) {
-  const [editing, setEditing] = useState(false)
-  const [level, setLevel] = useState<MoodLevel | null>(null)
-  const [note, setNote] = useState('')
-  const [reasons, setReasons] = useState<string[]>([])
-  const [isPrivate, setIsPrivate] = useState(false)
+/** Set or change my mood (in a sheet from my note bubble). Starts from my latest one, so changing one thing keeps the rest. */
+function MoodForm({ latest, onSaved, onCancel }: { latest: Item<MoodData> | null; onSaved: () => void; onCancel: () => void }) {
+  const fresh = latest && Date.now() - new Date(latest.createdAt).getTime() < NOTE_MS ? latest : null
+  const [level, setLevel] = useState<MoodLevel | null>(fresh?.data.level ?? null)
+  const [note, setNote] = useState(fresh?.data.note ?? '')
+  const [reasons, setReasons] = useState<string[]>(fresh?.data.reasons ?? [])
+  const [isPrivate, setIsPrivate] = useState(fresh?.visibility === 'private')
   const { busy, error, run } = useSubmit()
-  const today = todayISO()
-  const loggedToday = latest && todayISO(new Date(latest.createdAt)) === today
-  const showPicker = editing || !loggedToday
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -315,96 +310,106 @@ function MyMood({ me, latest, onSaved }: { me: Member; latest: Item<MoodData> | 
       saved = await api.addItem<MoodData>('mood', data, isPrivate ? 'private' : 'shared')
     })
     if (ok && saved) celebrateMood(saved)
-    if (ok) {
-      setEditing(false)
-      setLevel(null)
-      setNote('')
-      setReasons([])
-      setIsPrivate(false)
-      onSaved()
-    }
+    if (ok) onSaved()
   }
 
   return (
-    <article className="card mood">
-      <p className="eyebrow">{t('{name} (me)', { name: me.displayName })}</p>
-      {!showPicker && latest ? (
-        <>
-          <MoodView mood={latest} />
-          <button
-            className="button small"
-            onClick={() => {
-              // Start from today's check-in, so changing one thing keeps the rest.
-              if (latest) {
-                setLevel(latest.data.level)
-                setNote(latest.data.note ?? '')
-                setReasons(latest.data.reasons ?? [])
-                setIsPrivate(latest.visibility === 'private')
-              }
-              setEditing(true)
-            }}
-          >
-            {t('Update')}
+    <form onSubmit={save} className="mood-form">
+      <div className="faces" role="radiogroup" aria-label={t('Mood')}>
+        {MOODS.map((m) => (
+          <button type="button" key={m.level} role="radio" aria-checked={level === m.level} aria-label={t(m.label)} title={t(m.label)} onClick={() => setLevel(m.level)}>
+            {m.face}
           </button>
-        </>
-      ) : (
-        <form onSubmit={save} className="mood-form">
-          <p className="mood-question">{t('How are you feeling?')}</p>
-          <div className="faces" role="radiogroup" aria-label={t('Mood')}>
-            {MOODS.map((m) => (
-              <button
-                type="button"
-                key={m.level}
-                role="radio"
-                aria-checked={level === m.level}
-                aria-label={t(m.label)}
-                title={t(m.label)}
-                onClick={() => setLevel(m.level)}
-              >
-                {m.face}
-              </button>
-            ))}
-          </div>
-          {level && (
-            <>
-              <p className="muted small mood-reasons-label">{t('Because of… (optional)')}</p>
-              <div className="chips mood-reasons">
-                {MOOD_REASONS.map((r) => {
-                  const on = reasons.includes(r.key)
-                  return (
-                    <button
-                      type="button"
-                      key={r.key}
-                      className={on ? 'chip selected' : 'chip'}
-                      aria-pressed={on}
-                      onClick={() => setReasons((list) => (on ? list.filter((x) => x !== r.key) : [...list, r.key]))}
-                    >
-                      {r.emoji} {t(r.label)}
-                    </button>
-                  )
-                })}
-              </div>
-              <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} placeholder={t('Long day at work')} />
-              <label className="check">
-                <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
-                {t('Only me')}
-              </label>
-              {error && <p className="error">{error}</p>}
-              <div className="row">
-                <button className="button primary small" disabled={busy}>
-                  {busy ? t('Saving…') : t('Save: {mood}', { mood: t(moodFor(level).label) })}
+        ))}
+      </div>
+      {level && (
+        <>
+          <p className="muted small mood-reasons-label">{t('Because of… (optional)')}</p>
+          <div className="chips mood-reasons">
+            {MOOD_REASONS.map((r) => {
+              const on = reasons.includes(r.key)
+              return (
+                <button
+                  type="button"
+                  key={r.key}
+                  className={on ? 'chip selected' : 'chip'}
+                  aria-pressed={on}
+                  onClick={() => setReasons((list) => (on ? list.filter((x) => x !== r.key) : [...list, r.key]))}
+                >
+                  {r.emoji} {t(r.label)}
                 </button>
-                {editing && (
-                  <button type="button" className="button small" onClick={() => setEditing(false)}>
-                    {t('Cancel')}
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-        </form>
+              )
+            })}
+          </div>
+          <Field label={t('Your note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('Long day at work')} hint={t('Shows in a bubble above your circle for 24 hours.')} />
+          <label className="check">
+            <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+            {t('Only me')}
+          </label>
+          {error && <p className="error">{error}</p>}
+          <div className="row">
+            <button className="button primary" disabled={busy}>
+              {busy ? t('Saving…') : t('Save: {mood}', { mood: t(moodFor(level).label) })}
+            </button>
+            <button type="button" className="button" onClick={onCancel}>
+              {t('Cancel')}
+            </button>
+          </div>
+        </>
       )}
-    </article>
+    </form>
+  )
+}
+
+/** A note lasts like on Instagram: 24 hours. */
+const NOTE_MS = 24 * 3_600_000
+
+/**
+ * Our moods as Instagram-style notes: a little bubble above each circle on the moments row, with
+ * the face and a few words. Mine opens "how are you feeling?"; my partner's shows the rest and quick replies.
+ */
+function MoodNote({ member, mine, latest, onSaved }: { member: Member; mine: boolean; latest: Item<MoodData> | null; onSaved: () => void }) {
+  const [open, setOpen] = useState(false)
+  const fresh = latest && Date.now() - new Date(latest.createdAt).getTime() < NOTE_MS ? latest : null
+  if (!fresh && !mine) return null
+  const m = fresh ? moodFor(fresh.data.level) : null
+  const why = (fresh?.data.reasons ?? []).map(reasonOf).filter(Boolean).map((r) => `${r!.emoji} ${t(r!.label)}`).join(' ')
+  const text = fresh ? fresh.data.note || why || t(m!.label) : t('How are you?')
+  return (
+    <>
+      <button
+        // My partner feeling low: the bubble stands out a little, like the old card did.
+        className={['mood-note-bubble', !fresh && 'empty', !mine && partnerFeelsBad(fresh) && 'low'].filter(Boolean).join(' ')}
+        onClick={() => setOpen(true)}
+        aria-label={mine ? t('How are you feeling?') : t('{name} feels {mood}', { name: member.displayName, mood: m ? t(m.label) : '' })}
+      >
+        {m && (
+          <span className="mnb-face" aria-hidden>
+            {m.face}
+          </span>
+        )}
+        <span className="mnb-text">
+          {fresh?.visibility === 'private' && '🔒 '}
+          {text}
+        </span>
+      </button>
+      {open && (
+        <Sheet title={mine ? t('How are you feeling?') : t('{name}’s mood', { name: member.displayName })} onClose={() => setOpen(false)}>
+          {mine ? (
+            <MoodForm
+              latest={latest}
+              onCancel={() => setOpen(false)}
+              onSaved={() => {
+                setOpen(false)
+                onSaved()
+              }}
+            />
+          ) : (
+            <PartnerMood partner={member} latest={fresh} />
+          )}
+        </Sheet>
+      )}
+    </>
   )
 }
 
@@ -421,9 +426,9 @@ function PartnerMood({ partner, latest }: { partner: Member; latest: Item<MoodDa
   }
 
   return (
-    <article className="card mood">
-      <p className="eyebrow">{partner.displayName}</p>
+    <div className="mood partner-mood-sheet">
       {latest ? <MoodView mood={latest} /> : <p className="muted">{t('No check-in yet')}</p>}
+      <p className="muted small">{t('Send {name} a quick reply', { name: partner.displayName })}</p>
       <div className="chips" aria-label={t('Send {name} a quick reply', { name: partner.displayName })}>
         {quickReplies().map((text) => (
           <button key={text} className="chip" disabled={busy} onClick={() => send(text)}>
@@ -432,7 +437,7 @@ function PartnerMood({ partner, latest }: { partner: Member; latest: Item<MoodDa
         ))}
       </div>
       {error && <p className="error">{error}</p>}
-    </article>
+    </div>
   )
 }
 

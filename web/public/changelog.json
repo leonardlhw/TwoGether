@@ -3,6 +3,22 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Moods are now notes above your circles on Us, like Instagram Notes: your face and a few words for 24 hours. Tap yours to change it, or your partner's to see more and reply",
+        "zh": "心情现在像 Instagram 便签一样，显示在“我们”页头像上方：表情加几句话，保留 24 小时。点自己的可以修改，点对方的可以看详情和回复"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "The two mood cards on Us are gone (the notes replace them); mood history stays",
+        "zh": "“我们”页的两张心情卡片已移除（由便签取代），心情记录仍保留"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Settings → Share to chat: choose whether meals and moments you add also appear in chat (on by default), and untick \"Also share in chat\" for any single one",
         "zh": "设置 → 分享到聊天：选择你添加的餐点和瞬间是否也出现在聊天里（默认开启），单次也可以取消勾选“同时分享到聊天”"
       }
