@@ -65,6 +65,8 @@ export interface ChatData {
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
   /** A meal logged in Food, shared here automatically (a little card). */
   meal?: { id: string; date: string; slot: string; text: string; who: string; place: string; photoId?: string; rating: number }
+  /** A voice message: when the person it was sent to first played it. */
+  heardAt?: string
   /** Changed after sending (within 15 minutes). */
   edited?: boolean
   /** Taken back by the sender (within 15 minutes): shown as "Message unsent". */
@@ -346,6 +348,22 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   )
   const newWhileAway = awaySince === null ? 0 : list.filter((m) => m.owner !== space.me && m.createdAt > awaySince).length
 
+  // Messages that just came in (not mine, not on first open): they slide in instead of popping up.
+  const known = useRef<Set<string> | null>(null)
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set())
+  useLayoutEffect(() => {
+    if (!props.messages) return
+    if (!known.current) {
+      known.current = new Set(props.messages.map((m) => m.id))
+      return
+    }
+    const ids = props.messages.filter((m) => !known.current!.has(m.id) && m.owner !== space.me).map((m) => m.id)
+    for (const m of props.messages) known.current.add(m.id)
+    if (!ids.length) return
+    setFresh((had) => new Set([...had, ...ids]))
+    window.setTimeout(() => setFresh((had) => new Set([...had].filter((id) => !ids.includes(id)))), 800)
+  }, [props.messages, space.me])
+
   const lastNewest = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
     // Only the message list scrolls, and the keyboard doesn't shrink it: leave room so the newest message clears it.
@@ -355,8 +373,10 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     const ownJustArrived = arrived && (wasSentFromHere(newest!.id) || isFromHere(newest!.data.cid))
     // Someone else's new message while I'm reading further up: stay where I am (the ↓ button counts it).
     const readingUp = arrived && lastNewest.current !== undefined && !atBottom.current && !ownJustArrived
+    const firstLoad = lastNewest.current === undefined
     lastNewest.current = newest?.id
-    if (!ownJustArrived && !readingUp) scrollToEnd()
+    // A new message glides into view; opening the chat (or the keyboard moving) jumps straight there.
+    if (!ownJustArrived && !readingUp) scrollToEnd(arrived && !firstLoad)
   }, [newest?.id, keyboard, panel])
   useEffect(() => () => void document.documentElement.style.removeProperty('--kb'), [])
 
@@ -587,8 +607,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }, [shown])
 
   // Handlers for the rows, stable across renders so unchanged rows can skip redrawing.
-  const live = useRef({ startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen })
-  live.current = { startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen }
+  const live = useRef({ startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen, me: space.me })
+  live.current = { startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen, me: space.me }
   const rowActions = useMemo<RowActions>(
     () => ({
       reply: (m) => live.current.startReply(m),
@@ -597,6 +617,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       jump: (id) => live.current.jumpTo(id),
       openMoment: (id) => live.current.setViewingMoment(id),
       openOnce: (m) => live.current.setOnceOpen(m),
+      heard: (m) => {
+        // My partner's voice message, played for the first time: it now shows as listened (for both of us).
+        if (m.owner === live.current.me || m.data.heardAt || !m.data.audioId) return
+        api.updateItem(m.id, { ...m.data, heardAt: new Date().toISOString() }).catch(() => {})
+      },
     }),
     [],
   )
@@ -697,7 +722,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
               showDay={showDay}
               mine={mine}
               flash={flash === m.id}
-              pop={m.id === newest?.id && !wasSentFromHere(m.id) && !isFromHere(m.data.cid)}
+              pop={fresh.has(m.id)}
               tick={mine ? tickFor(m.createdAt, partnerStatus) : null}
               nameOf={nameOf}
               genderOf={genderOf}
@@ -1039,6 +1064,7 @@ interface RowActions {
   jump: (id: string) => void
   openMoment: (id: string) => void
   openOnce: (m: Item<ChatData>) => void
+  heard: (m: Item<ChatData>) => void
 }
 
 interface ChatRowProps {
@@ -1059,7 +1085,7 @@ const ChatRow = memo(
     return (
       <div id={`msg-${m.id}`}>
         {showDay && <p className="chat-day">{dayLabel(m.createdAt)}</p>}
-        <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash && 'flash'].filter(Boolean).join(' ')}>
+        <div className={['bubble-row', mine && 'mine', m.data.bot && 'bot', flash && 'flash', pop && 'arrive'].filter(Boolean).join(' ')}>
           <SwipeToReply mine={mine} onReply={() => actions.reply(m)}>
             <Message
               m={m}
@@ -1072,6 +1098,7 @@ const ChatRow = memo(
               onJump={actions.jump}
               onOpenMoment={actions.openMoment}
               onOpenOnce={() => actions.openOnce(m)}
+              onHeard={() => actions.heard(m)}
               mine={mine}
             />
           </SwipeToReply>
@@ -1104,6 +1131,7 @@ function Message(props: {
   onJump: (id: string) => void
   onOpenMoment: (id: string) => void
   onOpenOnce: () => void
+  onHeard: () => void
   mine: boolean
 }) {
   const d = props.m.data
@@ -1203,7 +1231,16 @@ function Message(props: {
       {d.photoId && <ChatPhoto photoId={d.photoId} onOpen={props.onOpenPhoto} />}
       {d.moment && <MomentCard moment={d.moment} onOpen={() => props.onOpenMoment(d.moment!.id)} />}
       {d.meal && <MealCard meal={d.meal} nameOf={props.nameOf} />}
-      {d.audioId && <VoiceNote audioId={d.audioId} seconds={d.seconds} transcript={d.transcript} />}
+      {d.audioId && (
+        <VoiceNote
+          audioId={d.audioId}
+          seconds={d.seconds}
+          transcript={d.transcript}
+          heard={!!d.heardAt}
+          mine={props.mine}
+          onPlay={props.onHeard}
+        />
+      )}
       {d.text && <p>{d.text}</p>}
       {meta}
       {reactions}

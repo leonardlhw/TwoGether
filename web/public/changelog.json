@@ -3,6 +3,22 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Voice messages you haven't played are bright with a dot; played ones turn quiet. The sender sees 🎧 once you've listened",
+        "zh": "没听过的语音会高亮并带小圆点，听过后变淡；对方听了之后，发送者会看到 🎧"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "New messages slide in softly and the chat glides down to them, instead of popping up",
+        "zh": "新消息会轻轻滑入，聊天也会平滑滚到最新，不再突然跳出来"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Meals you log in Food also appear in chat as a little card",
         "zh": "在“吃饭”里记录的餐点也会以小卡片出现在聊天里"
       },

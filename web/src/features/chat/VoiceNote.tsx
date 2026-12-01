@@ -15,8 +15,28 @@ function savedSpeed(): number {
   }
 }
 
-/** A voice message: play/pause, a progress bar you can tap to jump, the time, and 1× / 1.5× / 2× speed. */
-export function VoiceNote({ audioId, seconds, transcript }: { audioId: string; seconds?: number; transcript?: string }) {
+/**
+ * A voice message: play/pause, a progress bar you can tap to jump, the time, and 1× / 1.5× / 2× speed.
+ * One I haven't played yet is bright with a dot; once played it goes quiet. On my own, 🎧 says they listened.
+ */
+export function VoiceNote({
+  audioId,
+  seconds,
+  transcript,
+  heard,
+  mine,
+  onPlay,
+}: {
+  audioId: string
+  seconds?: number
+  transcript?: string
+  heard?: boolean
+  mine?: boolean
+  onPlay?: () => void
+}) {
+  // Played here just now: show it as heard straight away, before the server says so.
+  const [playedHere, setPlayedHere] = useState(false)
+  const listened = heard || playedHere
   const [showText, setShowText] = useState(false)
   const url = usePhotoUrl(audioId) // voice files are fetched the same way as photos
   const audio = useRef<HTMLAudioElement>(null)
@@ -69,7 +89,13 @@ export function VoiceNote({ audioId, seconds, transcript }: { audioId: string; s
       setPlaying(false)
     } else {
       a.playbackRate = speed
-      a.play().then(() => setPlaying(true), () => setPlaying(false))
+      a.play().then(() => {
+        setPlaying(true)
+        if (!mine && !listened) {
+          setPlayedHere(true)
+          onPlay?.()
+        }
+      }, () => setPlaying(false))
     }
   }
 
@@ -83,14 +109,22 @@ export function VoiceNote({ audioId, seconds, transcript }: { audioId: string; s
 
   return (
     <div className="voice-wrap">
-    <div className="voice-note">
+    <div className={['voice-note', mine ? 'sent' : listened ? 'heard' : 'unheard'].join(' ')}>
       <button className="voice-play" onClick={toggle} disabled={!url} aria-label={playing ? t('Pause') : t('Play voice message')}>
         {playing ? '❚❚' : '▶'}
       </button>
       <div className="voice-track" onClick={seek}>
         <span style={{ width: `${length ? Math.min(100, (position / length) * 100) : 0}%` }} />
       </div>
-      <span className="voice-time">{formatSeconds(playing || position ? position : length)}</span>
+      <span className="voice-time">
+        {formatSeconds(playing || position ? position : length)}
+        {!mine && !listened && <span className="voice-dot" aria-label={t('Not played yet')} />}
+        {mine && heard && (
+          <span className="voice-heard" title={t('Listened')} aria-label={t('Listened')}>
+            {' '}🎧
+          </span>
+        )}
+      </span>
       <button className={speed !== 1 ? 'voice-speed on' : 'voice-speed'} onClick={nextSpeed} aria-label={t('Playback speed {n}×', { n: speed })}>
         {speed}×
       </button>

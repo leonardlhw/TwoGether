@@ -1366,6 +1366,8 @@ export const zh: Record<string, string> = {
   "Answered, hidden": "已回答，先保密",
   "Waiting for {name}…": "等待 {name}…",
   "Let me think a moment…": "让我想一想…",
+  "Not played yet": "还没听",
+  "Listened": "已听",
   "Only {name} can tick this": "只有 {name} 可以打勾",
   "This one is for {name}. You can see it, but only {name} can change or tick it.": "这是给 {name} 的。你可以看，但只有 {name} 可以修改或打勾。",
   "this month · more spent than came in": "本月 · 花的比赚的多",

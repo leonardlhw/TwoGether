@@ -5918,3 +5918,23 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .meal-card-meta { margin: 0; font-size: 0.85rem; opacity: 0.85; }
 /* Someone else's to-do: the box is there to see, not to tick. */
 .todo-check:disabled { opacity: 0.35; cursor: not-allowed; border-style: dashed; }
+
+/* Voice messages I received: bright with a dot until played, then quiet (like WhatsApp). */
+.voice-note.unheard .voice-play { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.voice-note.unheard .voice-track { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.voice-note.unheard .voice-time { font-weight: 700; }
+.voice-note.heard .voice-play { background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; }
+.voice-note.heard .voice-track, .voice-note.heard .voice-time { opacity: 0.6; }
+.voice-dot { display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.voice-heard { font-size: 0.75rem; }
+
+/* A message that just came in slides up softly instead of popping into place. */
+.bubble-row.arrive { animation: msg-arrive 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.bubble-row.arrive:not(.mine) { transform-origin: bottom left; }
+@keyframes msg-arrive {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble-row.arrive { animation: none; }
+}
