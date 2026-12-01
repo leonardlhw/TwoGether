@@ -31,21 +31,37 @@ export function AsksScreen({ space }: { space: Space }) {
   const nameOf = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? ''))
   const month = todayISO().slice(0, 7)
 
+  // One stage for the whole screen: me on the left, my partner on the right. Answering, replaying an
+  // answer or begging makes our avatars act it out up here.
+  const [stage, setStage] = useState<{ action: string | null; speech?: { side: 'left' | 'right'; text: string }; play: number }>({ action: null, play: 0 })
+  const act = (action: string | null, side: 'left' | 'right', text: string) => setStage((s) => ({ action, speech: { side, text }, play: s.play + 1 }))
+  const idleSpeech = forMe.length ? { side: 'right' as const, text: t('Pleeease? 🥺') } : undefined
+
   return (
     <div className="stack asks">
-      <section className="card hero asks-hero">
-        <h2>🙋 {t('Can I?')}</h2>
-        <p className="muted">{partner ? t('Ask {name}, and see if it’s LET’S GO or NOOOOO', { name: partner.displayName }) : t('Your partner has not joined yet.')}</p>
-        <button className="button primary" onClick={() => setAsking(true)} disabled={!partner}>
-          ✋ {t('Ask something')}
-        </button>
+      <section className="card asks-hero">
+        {partner && (
+          <div className="asks-stage">
+            <AvatarScene left={face(space.me)} right={face(partner.id)} action={stage.action} play={stage.play} speech={stage.speech ?? idleSpeech} small />
+          </div>
+        )}
+        <div className="asks-head">
+          <h2>🙋 {t('Can I?')}</h2>
+          <button className="button primary small" onClick={() => setAsking(true)} disabled={!partner}>
+            ✋ {t('Ask something')}
+          </button>
+        </div>
       </section>
+      {!partner && <p className="muted small">{t('Your partner has not joined yet.')}</p>}
+      {partner && forMe.length === 0 && mine.length === 0 && (
+        <p className="muted small asks-intro">{t('Ask {name}, and see if it’s LET’S GO or NOOOOO', { name: partner.displayName })}</p>
+      )}
 
       {forMe.length > 0 && (
         <section className="stack">
           <h2 className="section-title">📩 {forMe.length === 1 ? t('1 request for you') : t('{n} requests for you', { n: forMe.length })}</h2>
           {forMe.map((a) => (
-            <AnswerCard key={a.id} ask={a} me={space.me} asker={face(a.owner, 1)} answerer={face(space.me, 0)} askerName={nameOf(a.owner)} onDone={asks.reload} />
+            <AnswerCard key={a.id} ask={a} askerName={nameOf(a.owner)} onAct={act} onDone={asks.reload} />
           ))}
         </section>
       )}
@@ -54,7 +70,7 @@ export function AsksScreen({ space }: { space: Space }) {
         <section className="stack">
           <h2 className="section-title">✋ {t('My requests')}</h2>
           {mine.slice(0, 15).map((a) => (
-            <MyAskCard key={a.id} ask={a} me={face(space.me, 0)} them={face(a.data.to, 1)} theirName={nameOf(a.data.to)} onDone={asks.reload} />
+            <MyAskCard key={a.id} ask={a} theirName={nameOf(a.data.to)} onAct={act} onDone={asks.reload} />
           ))}
         </section>
       )}
@@ -169,7 +185,9 @@ function AskSheet({ to, onClose, onDone }: { to: string; onClose: () => void; on
 }
 
 /** A request for me: answer it (reason optional; "How about…" needs the other idea). */
-function AnswerCard(props: { ask: Item<AskData>; me: string; asker: AvatarData; answerer: AvatarData; askerName: string; onDone: () => void }) {
+type Act = (action: string | null, side: 'left' | 'right', text: string) => void
+
+function AnswerCard(props: { ask: Item<AskData>; askerName: string; onAct: Act; onDone: () => void }) {
   const { ask } = props
   const [picked, setPicked] = useState<Answer | null>(null)
   const [reason, setReason] = useState('')
@@ -181,6 +199,7 @@ function AnswerCard(props: { ask: Item<AskData>; me: string; asker: AvatarData; 
     if (a === 'counter' && !counter.trim()) return setError(t('What would you suggest?'))
     const data: AskData = { ...d, answer: a, reason: reason.trim(), counter: a === 'counter' ? counter.trim() : '', answeredAt: new Date().toISOString(), auto: false }
     if (await run(() => api.updateItem(ask.id, data))) {
+      props.onAct(a, 'left', t(answerOf(a)!.speech))
       celebrate(a === 'yes' ? ['🥳', '🎉', '✅'] : a === 'no' ? ['🙅', '❌', '💢'] : ['🤔', '💡'], el, a === 'yes' ? 24 : 14)
       props.onDone()
     }
@@ -188,7 +207,6 @@ function AnswerCard(props: { ask: Item<AskData>; me: string; asker: AvatarData; 
 
   return (
     <article className="card ask-card incoming">
-      <AvatarScene left={props.asker} right={props.answerer} action={picked} speech={picked ? { side: 'right', text: t(answerOf(picked)!.speech) } : { side: 'left', text: t('Pleeease? 🥺') }} small />
       <p className="eyebrow">
         {t('{name} asks', { name: props.askerName })} · {timeAgo(ask.createdAt)}
         {d.begs ? ` · 🥺×${d.begs}` : ''}
@@ -204,7 +222,11 @@ function AnswerCard(props: { ask: Item<AskData>; me: string; asker: AvatarData; 
             key={a.value}
             type="button"
             className={['ask-answer', `a-${a.value}`, picked === a.value && 'on'].filter(Boolean).join(' ')}
-            onClick={(e) => (picked === a.value && a.value !== 'counter' ? answer(a.value, e.currentTarget) : setPicked(a.value))}
+            onClick={(e) => {
+              if (picked === a.value && a.value !== 'counter') return answer(a.value, e.currentTarget)
+              setPicked(a.value)
+              props.onAct(a.value, 'left', t(a.speech)) // my avatar acts it out on the stage
+            }}
             disabled={busy}
           >
             <span aria-hidden>{a.emoji}</span> {t(a.label)}
@@ -226,15 +248,17 @@ function AnswerCard(props: { ask: Item<AskData>; me: string; asker: AvatarData; 
 }
 
 /** Something I asked: waiting, or their answer acted out by the avatars. After a NO: puppy eyes. */
-function MyAskCard(props: { ask: Item<AskData>; me: AvatarData; them: AvatarData; theirName: string; onDone: () => void }) {
+function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; onDone: () => void }) {
   const { ask } = props
   const d = ask.data
   const a = answerOf(d.answer)
-  const [play, setPlay] = useState(0)
+  /** Their answer, replayed by their avatar on the stage. */
+  const replay = () => a && props.onAct(a.value, 'right', d.auto ? t('…(silence) = YES 🤭') : t(a.speech))
   const { busy, run } = useSubmit()
 
   async function beg(el: Element) {
     if (await run(() => api.updateItem(ask.id, { ...d, answer: null, reason: '', counter: '', answeredAt: null, begs: (d.begs ?? 0) + 1 }))) {
+      props.onAct(null, 'left', t('Pleeease? 🥺'))
       celebrate(['🥺', '🙏', '💕'], el, 12)
       props.onDone()
     }
@@ -244,15 +268,7 @@ function MyAskCard(props: { ask: Item<AskData>; me: AvatarData; them: AvatarData
   }
 
   return (
-    <article className={a ? `card ask-card answered a-${a.value}` : 'card ask-card'} onClick={() => a && setPlay((p) => p + 1)}>
-      <AvatarScene
-        left={props.me}
-        right={props.them}
-        action={a?.value ?? null}
-        play={play}
-        speech={a ? { side: 'right', text: d.auto ? t('…(silence) = YES 🤭') : t(a.speech) } : { side: 'left', text: t('Can I? 🥺') }}
-        small
-      />
+    <article className={a ? `card ask-card answered a-${a.value}` : 'card ask-card'} onClick={replay}>
       <h3 className="ask-title">
         {d.emoji} {d.title}
       </h3>

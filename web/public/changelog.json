@@ -3,6 +3,21 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Can I?: one stage on top where our avatars act out every answer",
+        "zh": "可以吗？：顶部一个舞台，我们的头像会演出每个回复"
+      },
+      {
+        "en": "When your request is answered, a pop-up shows it, even if you were away",
+        "zh": "请求被回复时会弹窗告诉你，离开过也会补上"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Deleting small things shows Undo for a few seconds",
         "zh": "删除小项目后，几秒内可以撤销"
       }

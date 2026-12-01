@@ -5782,3 +5782,23 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
   -webkit-backdrop-filter: none;
   box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent);
 }
+
+/* Can I?: one stage on top that stays in view while scrolling the requests. */
+.asks-hero { position: sticky; top: 0; z-index: 3; padding: 6px 14px 10px; display: grid; gap: 4px; }
+.asks-stage { width: 100%; max-width: 280px; margin: 0 auto -6px; }
+.asks-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.asks-head h2 { margin: 0; font-size: 1.1rem; }
+.asks-intro { text-align: center; margin: 0; }
+.ask-card.answered { cursor: pointer; }
+
+/* "Can I?" answered: a pop-up with our avatars acting it out. */
+.ask-popup-backdrop { display: grid; place-items: center; padding: 20px; z-index: 1050; }
+.ask-popup {
+  width: min(360px, 100%); background: var(--surface); color: var(--text); border-radius: 24px; padding: 18px 18px 14px;
+  box-shadow: var(--shadow); display: grid; gap: 8px; text-align: center; animation: bubble-pop 0.35s cubic-bezier(.3,1.5,.6,1) both;
+  border: 3px solid var(--border);
+}
+.ask-popup.a-yes { border-color: #2ecc71; }
+.ask-popup.a-no { border-color: #e74c3c; }
+.ask-popup h2, .ask-popup p { margin: 0; }
+.ask-popup-actions { display: grid; gap: 8px; margin-top: 6px; }

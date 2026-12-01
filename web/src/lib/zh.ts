@@ -1911,4 +1911,11 @@ export const zh: Record<string, string> = {
   '1 photo added': '已添加 1 张照片',
   '1 month old': '1 个月大',
   '1 year old': '1 岁',
+  '{name} said LET’S GO! 🥳': '{name} 说：冲呀！🥳',
+  '{name} said NOOOOOO 🙅': '{name} 说：不要！！！🙅',
+  '{name} said maybe later 🤔': '{name} 说：晚点再说 🤔',
+  '{name}: how about {idea}? 💡': '{name}：换成 {idea} 怎么样？💡',
+  'Okay… 😢': '好吧… 😢',
+  'OK': '好',
+  'See all requests': '查看所有请求',
 }
