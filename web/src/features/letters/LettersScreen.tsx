@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
@@ -41,7 +41,10 @@ export function unopenedLetters(letters: Item<LetterData>[] | null, me: string):
 
 const OPENED_KEY = 'twogether.lettersOpened'
 
-function openedIds(): string[] {
+/** The pop-up leaves the letter's id here; Letters opens it. */
+export const OPEN_LETTER_KEY = 'twogether.openLetter'
+
+export function openedIds(): string[] {
   try {
     return JSON.parse(localStorage.getItem(OPENED_KEY) ?? '[]')
   } catch {
@@ -49,7 +52,7 @@ function openedIds(): string[] {
   }
 }
 
-function markOpened(id: string) {
+export function markOpened(id: string) {
   try {
     localStorage.setItem(OPENED_KEY, JSON.stringify([...new Set([...openedIds(), id])]))
   } catch {
@@ -61,6 +64,23 @@ export function LettersScreen({ space }: { space: Space }) {
   const letters = useItems<LetterData>('letter')
   const [writing, setWriting] = useState(false)
   const [reading, setReading] = useState<Item<LetterData> | null>(null)
+  // Opened from the "you've got a letter" pop-up: show that letter straight away.
+  const [wantOpen] = useState(() => {
+    try {
+      const id = sessionStorage.getItem(OPEN_LETTER_KEY)
+      sessionStorage.removeItem(OPEN_LETTER_KEY)
+      return id
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => {
+    const l = wantOpen && letters.data?.find((x) => x.id === wantOpen)
+    if (l && !l.data.sealed) {
+      markOpened(l.id)
+      setReading(l)
+    }
+  }, [wantOpen, letters.data])
   const closeWrite = useCallback(() => setWriting(false), [])
   const partner = space.members.find((m) => m.id !== space.me)
   const all = [...(letters.data ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -168,6 +188,8 @@ export function LettersScreen({ space }: { space: Space }) {
           </ul>
         )}
       </section>
+
+      {partner && <AutoLetters partner={partner} />}
 
       {writing && partner && (
         <Sheet title={t('Write a letter')} onClose={closeWrite}>
@@ -328,4 +350,145 @@ function LetterPhotos({ ids }: { ids: string[] }) {
 function LetterPhoto({ id, onOpen }: { id: string; onOpen: () => void }) {
   const url = usePhotoUrl(id)
   return <button className="letter-photo" onClick={onOpen} aria-label={t('Open photo')} style={url ? { backgroundImage: `url(${url})` } : undefined} />
+}
+
+/** A letter written ahead, sent by itself when my partner does something (private until then). */
+export interface AutoLetterData {
+  to: string
+  title: string
+  body: string
+  trigger: 'thinking' | 'love' | 'hug' | 'sad'
+  /** Send it only the first time, or every time (at most every 6 hours). */
+  once: boolean
+  sentCount?: number
+  lastSentAt?: string | null
+}
+
+const TRIGGERS: { value: AutoLetterData['trigger']; emoji: string; label: string }[] = [
+  { value: 'thinking', emoji: '💭', label: 'When they tap Thinking of you' },
+  { value: 'love', emoji: '❤️', label: 'When they send the daily love' },
+  { value: 'hug', emoji: '🤗', label: 'When they send a hug' },
+  { value: 'sad', emoji: '😢', label: 'When they’re feeling low' },
+]
+export const AUTO_TRIGGER_LABELS = TRIGGERS.map((x) => x.label)
+
+function AutoLetters({ partner }: { partner: { id: string; displayName: string } }) {
+  const autos = useItems<AutoLetterData>('letter_auto')
+  const [editing, setEditing] = useState<Item<AutoLetterData> | 'new' | null>(null)
+  const list = autos.data ?? []
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>✨ {t('Automatic letters')}</h2>
+        <button className="button small" onClick={() => setEditing('new')}>
+          + {t('Add')}
+        </button>
+      </div>
+      <p className="muted small">{t('Write one now; it reaches {name} by itself at the right moment. They can’t see it until then.', { name: partner.displayName })}</p>
+      {list.length > 0 && (
+        <ul className="list auto-letters">
+          {list.map((a) => {
+            const trig = TRIGGERS.find((x) => x.value === a.data.trigger)
+            const used = a.data.once && (a.data.sentCount ?? 0) > 0
+            return (
+              <li key={a.id}>
+                <button className="row-button" onClick={() => setEditing(a)}>
+                  <div>
+                    <p>
+                      {trig?.emoji} {a.data.title}
+                    </p>
+                    <p className="muted small">
+                      {t(trig?.label ?? '')} · {a.data.once ? t('once') : t('every time')}
+                      {' · '}
+                      {used ? `✓ ${t('sent')}` : a.data.sentCount ? t('sent {n}×', { n: a.data.sentCount }) : t('waiting')}
+                    </p>
+                  </div>
+                  <span className="chevron" aria-hidden>
+                    ✏️
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {editing && (
+        <AutoLetterSheet
+          item={editing === 'new' ? null : editing}
+          to={partner.id}
+          onClose={() => setEditing(null)}
+          onSaved={autos.reload}
+        />
+      )}
+    </section>
+  )
+}
+
+function AutoLetterSheet({ item, to, onClose, onSaved }: { item: Item<AutoLetterData> | null; to: string; onClose: () => void; onSaved: () => void }) {
+  const d = item?.data
+  const [trigger, setTrigger] = useState<AutoLetterData['trigger']>(d?.trigger ?? 'thinking')
+  const [once, setOnce] = useState(d?.once ?? true)
+  const [title, setTitle] = useState(d?.title ?? '')
+  const [body, setBody] = useState(d?.body ?? '')
+  const { busy, error, run, setError } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (!title.trim() || !body.trim()) return setError(t('Give it a title and a few words.'))
+    // Changing what it says or when it goes out makes it ready to send again.
+    const reset = !d || d.trigger !== trigger || d.once !== once || d.body !== body.trim()
+    const data: AutoLetterData = { ...d, to, title: title.trim(), body: body.trim(), trigger, once, ...(reset ? { sentCount: 0, lastSentAt: null } : {}) }
+    // Private: my partner's phone never gets it until it's sent as a real letter.
+    if (await run(() => (item ? api.updateItem(item.id, data, 'private') : api.addItem('letter_auto', data, 'private')))) {
+      onSaved()
+      onClose()
+    }
+  }
+  async function remove() {
+    if (item && window.confirm(t('Delete this automatic letter?')) && (await run(() => api.removeItem(item.id)))) {
+      onSaved()
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`✨ ${t('Automatic letter')}`} onClose={onClose}>
+      <form className="form" onSubmit={save}>
+        <div className="field">
+          <span className="field-label">{t('Send it…')}</span>
+          <div className="auto-triggers">
+            {TRIGGERS.map((x) => (
+              <button type="button" key={x.value} className={trigger === x.value ? 'chip selected' : 'chip'} aria-pressed={trigger === x.value} onClick={() => setTrigger(x.value)}>
+                {x.emoji} {t(x.label)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Segmented
+          label={t('How often')}
+          value={once ? 'once' : 'every'}
+          onChange={(v) => setOnce(v === 'once')}
+          options={[
+            { value: 'once', label: t('Only once') },
+            { value: 'every', label: t('Every time') },
+          ]}
+        />
+        {!once && <p className="field-hint">{t('At most once every 6 hours, so it stays special.')}</p>}
+        <Field label={t('Title')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder={t('Thinking of you too 💭')} />
+        <label className="field">
+          <span className="field-label">{t('Your letter')}</span>
+          <textarea className="textarea letter-input" value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} rows={6} placeholder={t('Dear…')} />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" disabled={busy}>
+          {busy ? t('Saving…') : t('Save')}
+        </button>
+        {item && (
+          <button type="button" className="button danger" onClick={remove} disabled={busy}>
+            {t('Delete')}
+          </button>
+        )}
+      </form>
+    </Sheet>
+  )
 }

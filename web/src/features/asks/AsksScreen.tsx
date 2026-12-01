@@ -119,25 +119,28 @@ export function AsksScreen({ space }: { space: Space }) {
   )
 }
 
-function AskSheet({ to, onClose, onDone }: { to: string; onClose: () => void; onDone: () => void }) {
-  const [emoji, setEmoji] = useState('🙋')
-  const [title, setTitle] = useState('')
-  const [note, setNote] = useState('')
-  const [silence, setSilence] = useState(0)
+function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskData>; onClose: () => void; onDone: () => void }) {
+  const d0 = item?.data
+  const [emoji, setEmoji] = useState(d0?.emoji ?? '🙋')
+  const [title, setTitle] = useState(d0?.title ?? '')
+  const [note, setNote] = useState(d0?.note ?? '')
+  // Editing: keep its "silence means yes" deadline unless I pick a new one.
+  const [silence, setSilence] = useState(d0?.silenceYesAt ? -1 : 0)
   const { busy, error, run, setError } = useSubmit()
 
   async function send(el: Element) {
     if (!title.trim()) return setError(t('What do you want to ask?'))
     const data: AskData = {
+      ...d0,
       title: title.trim(),
       emoji,
       to,
       answer: null,
-      begs: 0,
-      ...(note.trim() ? { note: note.trim() } : {}),
-      ...(silence ? { silenceYesAt: new Date(Date.now() + silence * 60_000).toISOString() } : {}),
+      begs: d0?.begs ?? 0,
+      note: note.trim() || undefined,
+      silenceYesAt: silence === -1 ? (d0?.silenceYesAt ?? null) : silence ? new Date(Date.now() + silence * 60_000).toISOString() : null,
     }
-    if (await run(() => api.addItem('ask', data))) {
+    if (await run(() => (item ? api.updateItem(item.id, data) : api.addItem('ask', data)))) {
       celebrate(['🙋', '🤞', '✨'], el, 14)
       onDone()
       onClose()
@@ -145,7 +148,7 @@ function AskSheet({ to, onClose, onDone }: { to: string; onClose: () => void; on
   }
 
   return (
-    <Sheet title={`✋ ${t('Ask something')}`} onClose={onClose}>
+    <Sheet title={item ? `✏️ ${t('Edit request')}` : `✋ ${t('Ask something')}`} onClose={onClose}>
       <div className="form">
         <div className="chips ask-ideas">
           {ASK_IDEAS.map((i) => (
@@ -167,6 +170,11 @@ function AskSheet({ to, onClose, onDone }: { to: string; onClose: () => void; on
         <div className="field">
           <span className="field-label">🤭 {t('Silence means yes')}</span>
           <div className="chips">
+            {silence === -1 && (
+              <button type="button" className="chip selected" aria-pressed>
+                ⏳ {t('Keep the time')}
+              </button>
+            )}
             {SILENCE.map((m) => (
               <button key={m} type="button" className={silence === m ? 'chip selected' : 'chip'} aria-pressed={silence === m} onClick={() => setSilence(m)}>
                 {m ? t('after {n} min', { n: m }) : t('Off')}
@@ -177,7 +185,7 @@ function AskSheet({ to, onClose, onDone }: { to: string; onClose: () => void; on
         </div>
         {error && <p className="error">{error}</p>}
         <button className="button primary" onClick={(e) => send(e.currentTarget)} disabled={busy}>
-          {busy ? t('Sending…') : `🙋 ${t('Ask')}`}
+          {busy ? t('Sending…') : item ? `✓ ${t('Save changes')}` : `🙋 ${t('Ask')}`}
         </button>
       </div>
     </Sheet>
@@ -250,6 +258,7 @@ function AnswerCard(props: { ask: Item<AskData>; askerName: string; onAct: Act; 
 /** Something I asked: waiting, or their answer acted out by the avatars. After a NO: puppy eyes. */
 function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; onDone: () => void }) {
   const { ask } = props
+  const [editing, setEditing] = useState(false)
   const d = ask.data
   const a = answerOf(d.answer)
   /** Their answer, replayed by their avatar on the stage. */
@@ -287,6 +296,17 @@ function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; o
       )}
       {d.silenceYesAt && !a && <SilenceCountdown until={d.silenceYesAt} />}
       <div className="row">
+        {!a && (
+          <button
+            className="button small"
+            onClick={(e) => {
+              e.stopPropagation()
+              setEditing(true)
+            }}
+          >
+            ✏️ {t('Edit')}
+          </button>
+        )}
         {d.answer === 'no' &&
           ((d.begs ?? 0) < MAX_BEGS ? (
             <button
@@ -313,6 +333,7 @@ function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; o
           {t('Remove')}
         </button>
       </div>
+      {editing && <AskSheet to={d.to} item={ask} onClose={() => setEditing(false)} onDone={props.onDone} />}
     </article>
   )
 }

@@ -39,7 +39,8 @@ export function ChoresScreen({ space }: { space: Space }) {
   const anytime = all.filter((x) => !x.s.due && !x.s.doneToday && x.c.data.every === 'anytime').sort(byTitle)
   const todayTotal = dueNow.length + doneToday.length
   const [picking, setPicking] = useState<string | null>(null)
-  const [logOpen, setLogOpen] = useState(false)
+  const [bonusOpen, setBonusOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const partner = space.members.find((m) => m.id !== space.me)
 
   /** Ticked off by me, for whoever did it (me, my partner, or both of us). */
@@ -109,7 +110,6 @@ export function ChoresScreen({ space }: { space: Space }) {
     return d.owner !== by && by !== 'both' ? t('{name} (ticked by {other}) · {ago}', { name: who, other: nameOf(d.owner), ago: timeAgo(d.createdAt) }) : `${who} · ${timeAgo(d.createdAt)}`
   }
 
-  const weekLog = doneList.filter((d) => todayISO(new Date(d.createdAt)) >= weekStart(today)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   return (
     <div className="stack">
@@ -136,6 +136,14 @@ export function ChoresScreen({ space }: { space: Space }) {
           ))}
         </div>
         <p className="small stake-line">{t('Loser of the week treats the winner: {stake}', { stake })}</p>
+        <div className="row chore-score-actions">
+          <button className="button small" onClick={() => setBonusOpen(true)}>
+            ⭐ {t('Give points')}
+          </button>
+          <button className="button small" onClick={() => setHistoryOpen(true)} disabled={!doneList.length}>
+            📒 {t('Points history')}
+          </button>
+        </div>
         {last.winner && (
           <p className="muted small">
             🥇 {t('Last week {name} won {a} to {b}.', { name: nameOf(last.winner), a: last.points[last.winner], b: Math.min(...ids.map((i) => last.points[i] ?? 0)) })}{' '}
@@ -200,32 +208,12 @@ export function ChoresScreen({ space }: { space: Space }) {
         )}
       </section>
 
-      {weekLog.length > 0 && (
-        <section className="card">
-          <button className="card-head chore-log-toggle" onClick={() => setLogOpen((v) => !v)}>
-            <h2>📒 {t('This week’s log ({n})', { n: weekLog.length })}</h2>
-            <span aria-hidden>{logOpen ? '▴' : '▾'}</span>
-          </button>
-          {logOpen && (
-            <ul className="list chore-log">
-              {weekLog.map((d) => (
-                <li key={d.id}>
-                  <span>
-                    {d.data.title} <span className="chore-points">+{d.data.points}</span>
-                  </span>
-                  <span className="muted small">{doneLabel(d)}</span>
-                  {d.owner === space.me && (
-                    <button className="icon-button" onClick={() => undo(d)} aria-label={t('Undo')} disabled={busy}>
-                      ↶
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {bonusOpen && <BonusSheet space={space} onClose={() => setBonusOpen(false)} onSaved={dones.reload} />}
+      {historyOpen && (
+        <Sheet title={`📒 ${t('Points history')}`} onClose={() => setHistoryOpen(false)}>
+          <PointsHistory dones={doneList} me={space.me} nameOf={nameOf} label={doneLabel} onUndo={undo} busy={busy} />
+        </Sheet>
       )}
-
       {editing && <ChoreSheet item={editing === 'new' ? null : editing} space={space} onClose={close} onSaved={chores.reload} />}
       {stakeOpen && <StakeSheet item={stakeItem} current={stake} onClose={() => setStakeOpen(false)} onSaved={settings.reload} />}
     </div>
@@ -389,5 +377,103 @@ function StakeSheet({ item, current, onClose, onSaved }: { item: Item<ChoreSetti
         </button>
       </form>
     </Sheet>
+  )
+}
+
+/** Extra points by hand ("cleaned the car without being asked"), for me, my partner, or both. */
+function BonusSheet({ space, onClose, onSaved }: { space: Space; onClose: () => void; onSaved: () => void }) {
+  const partner = space.members.find((m) => m.id !== space.me)
+  const [who, setWho] = useState(partner?.id ?? space.me)
+  const [points, setPoints] = useState(2)
+  const [reason, setReason] = useState('')
+  const { busy, error, run } = useSubmit()
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    const data: ChoreDoneData = { choreId: 'bonus', title: reason.trim() || t('Bonus'), points, bonus: true, ...(who !== space.me ? { by: who } : {}) }
+    if (await run(() => api.addItem<ChoreDoneData>('chore_done', data))) {
+      celebrate(['⭐', '✨', '🎉'], null, 18)
+      onSaved()
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`⭐ ${t('Give points')}`} onClose={onClose}>
+      <form className="form" onSubmit={save}>
+        <div className="field">
+          <span className="field-label">{t('For')}</span>
+          <Segmented
+            label={t('For')}
+            value={who}
+            onChange={setWho}
+            options={[
+              ...(partner ? [{ value: partner.id, label: partner.displayName }] : []),
+              { value: space.me, label: t('Me') },
+              ...(partner ? [{ value: 'both', label: t('Both of us') }] : []),
+            ]}
+          />
+        </div>
+        <div className="field">
+          <span className="field-label">{t('Points')}</span>
+          <div className="chips">
+            {[1, 2, 3, 5, 10].map((n) => (
+              <button key={n} type="button" className={points === n ? 'chip selected' : 'chip'} aria-pressed={points === n} onClick={() => setPoints(n)}>
+                +{n}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Field label={t('What for? (optional)')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={60} placeholder={t('Cleaned the car without being asked')} />
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" disabled={busy}>
+          {busy ? t('Saving…') : `⭐ ${t('Give +{n}', { n: points })}`}
+        </button>
+      </form>
+    </Sheet>
+  )
+}
+
+/** Every point ever earned, newest first, by day with the time; my own entries can be undone. */
+function PointsHistory(props: {
+  dones: Item<ChoreDoneData>[]
+  me: string
+  nameOf: (id: string) => string
+  label: (d: Item<ChoreDoneData>) => string
+  onUndo: (d: Item<ChoreDoneData>) => void
+  busy: boolean
+}) {
+  const sorted = [...props.dones].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 300)
+  const days = new Map<string, Item<ChoreDoneData>[]>()
+  for (const d of sorted) {
+    const day = todayISO(new Date(d.createdAt))
+    days.set(day, [...(days.get(day) ?? []), d])
+  }
+  return (
+    <div className="points-history">
+      {[...days.entries()].map(([day, list]) => (
+        <div key={day}>
+          <p className="chore-group">{new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
+          <ul className="list chore-log">
+            {list.map((d) => (
+              <li key={d.id}>
+                <span>
+                  {d.data.bonus ? '⭐ ' : '🧽 '}
+                  {d.data.title} <span className="chore-points">+{d.data.points}</span>
+                </span>
+                <span className="muted small">
+                  {new Date(d.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {props.label(d).replace(/ · [^·]*$/, '')}
+                </span>
+                {d.owner === props.me && (
+                  <button className="icon-button" onClick={() => props.onUndo(d)} aria-label={t('Undo')} disabled={props.busy}>
+                    ↶
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   )
 }

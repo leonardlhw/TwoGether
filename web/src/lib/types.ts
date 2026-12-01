@@ -63,6 +63,8 @@ export interface MoodData {
 export interface NudgeData {
   text: string
   to: string
+  /** Sent with the "Thinking of you" button (it can trigger an automatic letter). */
+  thinking?: boolean
 }
 
 export interface CountdownData {

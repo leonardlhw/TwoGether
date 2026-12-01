@@ -14,6 +14,10 @@ export interface TodoData {
   repeat?: Repeat | null
   /** When a repeating to-do was last ticked off (ISO time). */
   lastDoneAt?: string | null
+  /** When a one-off to-do was ticked off (ISO time). */
+  doneAt?: string | null
+  /** Every time a repeating to-do was ticked off (newest last, the last 60), for the history. */
+  doneLog?: string[]
   /** Extra reminders before the time, in minutes (60, 30, 10, 5). Only with a time. */
   remindBefore?: number[]
   /** A checklist inside the to-do ("pack: passport, charger…"). */
@@ -75,7 +79,7 @@ export function nextDue(from: ISODate, repeat: Repeat, after: ISODate): ISODate 
 export function tickRepeating(d: TodoData, today: ISODate, now = new Date()): TodoData {
   const from = d.dueDate ?? today
   const after = from > today ? from : today
-  return { ...d, done: false, dueDate: nextDue(from, d.repeat!, after), lastDoneAt: now.toISOString() }
+  return { ...d, done: false, dueDate: nextDue(from, d.repeat!, after), lastDoneAt: now.toISOString(), doneLog: [...(d.doneLog ?? []), now.toISOString()].slice(-60) }
 }
 
 /**
@@ -91,7 +95,10 @@ export function doneForNow(d: TodoData, today: ISODate): boolean {
 
 /** Unticking it again the same day: back to today, not done. */
 export function untickRepeating(d: TodoData, today: ISODate): TodoData {
-  return { ...d, done: false, dueDate: today, lastDoneAt: null }
+  // Untick today's: take back today's entry in the history too.
+  const log = [...(d.doneLog ?? [])]
+  if (log.length && iso(new Date(log[log.length - 1])) === today) log.pop()
+  return { ...d, done: false, dueDate: today, lastDoneAt: null, doneLog: log }
 }
 
 /** Done, or a repeating one already done for today. */
@@ -129,4 +136,25 @@ export const EARLY = [60, 30, 10, 5]
 /** "1 h", "30 min". */
 export function earlyLabel(min: number): string {
   return min >= 60 ? t('{n} h', { n: min / 60 }) : t('{n} min', { n: min })
+}
+
+/** A one-off to-do ticked off before today: it leaves the list and lives in the history. */
+export function inHistory(x: Item<TodoData>, today: ISODate): boolean {
+  if (!x.data.done || x.data.repeat) return false
+  return iso(new Date(x.data.doneAt ?? x.updatedAt)) < today
+}
+
+export interface HistoryEntry {
+  todo: Item<TodoData>
+  at: string
+}
+
+/** Everything finished, newest first: one-off to-dos when ticked, and each time a repeating one was done. */
+export function todoHistory(list: Item<TodoData>[]): HistoryEntry[] {
+  const out: HistoryEntry[] = []
+  for (const x of list) {
+    if (x.data.repeat) for (const at of x.data.doneLog ?? (x.data.lastDoneAt ? [x.data.lastDoneAt] : [])) out.push({ todo: x, at })
+    else if (x.data.done) out.push({ todo: x, at: x.data.doneAt ?? x.updatedAt })
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at))
 }

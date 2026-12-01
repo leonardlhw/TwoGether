@@ -27,6 +27,8 @@ export interface ChoreDoneData {
   title: string
   points: number
   by?: string
+  /** Points given by hand (not for a chore on the list). */
+  bonus?: boolean
 }
 
 /** What the loser of the week does for the winner (one shared item). */

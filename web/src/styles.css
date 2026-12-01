@@ -5802,3 +5802,38 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .ask-popup.a-no { border-color: #e74c3c; }
 .ask-popup h2, .ask-popup p { margin: 0; }
 .ask-popup-actions { display: grid; gap: 8px; margin-top: 6px; }
+
+/* A letter arrived: an envelope pops up; tap it and the letter slides out. */
+.letter-popup {
+  width: min(360px, 100%); background: var(--surface); color: var(--text); border-radius: 24px; padding: 18px;
+  box-shadow: var(--shadow); display: grid; gap: 10px; text-align: center; justify-items: center;
+  animation: bubble-pop 0.4s cubic-bezier(.3,1.5,.6,1) both;
+}
+.letter-popup h2, .letter-popup p { margin: 0; }
+.letter-popup .ask-popup-actions { width: 100%; }
+.envelope-big {
+  position: relative; width: 180px; height: 120px; border: 0; padding: 0; background: none; cursor: pointer;
+  animation: env-wiggle 1.6s ease-in-out infinite;
+}
+.envelope-big .env-back { position: absolute; inset: 0; border-radius: 12px; background: linear-gradient(160deg, #ffd1dc, #ffb3c6); box-shadow: 0 8px 20px rgb(232 87 107 / 0.3); }
+.envelope-big .env-flap {
+  position: absolute; left: 0; right: 0; top: 0; height: 70px; background: #ff9fb5; clip-path: polygon(0 0, 100% 0, 50% 100%);
+  border-radius: 12px 12px 0 0; transform-origin: top; transition: transform 0.4s ease;
+}
+.envelope-big .env-heart { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); font-size: 2rem; }
+.envelope-big:active .env-flap { transform: rotateX(180deg); }
+@keyframes env-wiggle { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(-4deg); } 20% { transform: rotate(4deg); } 30% { transform: rotate(0); } }
+.letter-preview { width: 100%; text-align: left; max-height: 50vh; overflow: auto; animation: letter-out 0.5s ease both; margin: 0; }
+@keyframes letter-out { from { transform: translateY(30px) scale(0.95); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .envelope-big, .letter-preview { animation: none; } }
+
+/* To-do history. */
+.todo-history-toggle { margin-top: 10px; width: 100%; }
+.todo-history { margin-top: 6px; }
+.todo-history-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.todo-history-row .done-text { text-decoration: line-through; opacity: 0.75; }
+.auto-triggers { display: grid; gap: 6px; }
+.auto-triggers .chip { justify-content: flex-start; text-align: left; }
+.chore-score-actions { justify-content: center; gap: 8px; margin-top: 6px; }
+.points-history .chore-log li { grid-template-columns: 1fr auto; }
+.points-history .chore-log li > .muted { grid-column: 1; }

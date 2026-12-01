@@ -13,6 +13,7 @@ import { parseIcs } from '../../lib/ics'
 import type { BucketData } from '../bucket/BucketScreen'
 import type { SwipeData } from '../match/matchLogic'
 import { ideaFor } from './dateIdea'
+import { StatusCard } from '../status/StatusCard'
 
 const HOUR_PX = 52
 
@@ -93,6 +94,8 @@ export function Timetable({ space }: { space: Space }) {
 
   return (
     <>
+      {/* The same status as on Us ("In a meeting until 3 pm"), right where the plans are. */}
+      <StatusCard space={space} />
       <WeekStrip date={date} today={today} events={all} onPick={setDate} />
 
       <section className="card tt-card">

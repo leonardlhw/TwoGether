@@ -11,9 +11,9 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { Item, Space } from '../../lib/types'
 import { Sheet } from '../../components/Sheet'
-import { todayISO } from '../../lib/dates'
+import { formatDate, todayISO } from '../../lib/dates'
 import { takeIntent } from '../../lib/intent'
-import { EARLY, earlyLabel, alignToRepeat, doneForNow, dueLabel, isDone, REPEATS, sortTodos, tickRepeating, untickRepeating, type Repeat, type TodoData, type TodoStep } from './todoLogic'
+import { EARLY, earlyLabel, inHistory, todoHistory, type HistoryEntry, alignToRepeat, doneForNow, dueLabel, isDone, REPEATS, sortTodos, tickRepeating, untickRepeating, type Repeat, type TodoData, type TodoStep } from './todoLogic'
 import { Goals } from './Goals'
 import { Timetable } from './Timetable'
 
@@ -84,7 +84,10 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
   const closeEdit = useCallback(() => setEditing(null), [])
   const { busy, error, run } = useSubmit()
   const today = todayISO()
-  const list = sortTodos(todos.data ?? [], today)
+  // Finished before today: out of the way, in the history at the bottom.
+  const list = sortTodos((todos.data ?? []).filter((x) => !inHistory(x, today)), today)
+  const history = todoHistory(todos.data ?? [])
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   async function add(e: FormEvent) {
     e.preventDefault()
@@ -159,7 +162,7 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
       ? untickRepeating(todo.data, today)
       : todo.data.repeat && !todo.data.done
         ? tickRepeating(todo.data, today)
-        : { ...todo.data, done: !todo.data.done }
+        : { ...todo.data, done: !todo.data.done, doneAt: todo.data.done ? null : new Date().toISOString() }
     if (await run(() => api.updateItem(todo.id, next))) {
       if (todo.data.repeat && !wasDone) floatTextNext(el, next.dueDate)
       if (!wasDone) celebrate(['✅', '✨', '🎉'], el, 10)
@@ -268,6 +271,12 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
         </ul>
       )}
       {list.length > 0 && <p className="muted small swipe-hint">{t('Tip: swipe a to-do right to tick it off, left to delete.')}</p>}
+      {history.length > 0 && (
+        <button className="button small todo-history-toggle" onClick={() => setHistoryOpen((v) => !v)}>
+          📜 {historyOpen ? t('Hide history') : t('Show history ({n})', { n: history.length })}
+        </button>
+      )}
+      {historyOpen && <TodoHistory entries={history} space={space} onUndo={(x) => toggle(x)} busy={busy} />}
       {undo && (
         <div className="undo-toast" role="status">
           <span>🗑 {t('Deleted “{text}”', { text: undo.data.text })}</span>
@@ -435,6 +444,44 @@ function EarlyPicker({ value, onChange }: { value: number[]; onChange: (v: numbe
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/** Finished to-dos, by day (newest first). A one-off can be put back on the list. */
+function TodoHistory({ entries, space, onUndo, busy }: { entries: HistoryEntry[]; space: Space; onUndo: (x: Item<TodoData>) => void; busy: boolean }) {
+  const days = new Map<string, HistoryEntry[]>()
+  for (const e of entries.slice(0, 200)) {
+    const day = todayISO(new Date(e.at))
+    days.set(day, [...(days.get(day) ?? []), e])
+  }
+  const today = todayISO()
+  return (
+    <div className="todo-history">
+      {[...days.entries()].map(([day, list]) => (
+        <div key={day}>
+          <p className="chore-group">{formatDate(day, today)}</p>
+          <ul className="list">
+            {list.map((e) => (
+              <li key={e.todo.id + e.at} className="todo-history-row">
+                <span>
+                  ✅ <span className="done-text">{e.todo.data.text}</span>
+                  <span className="muted small">
+                    {' '}
+                    · {new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {whoName(space, e.todo.data.assignee)}
+                    {e.todo.data.repeat ? ' · 🔁' : ''}
+                  </span>
+                </span>
+                {!e.todo.data.repeat && (
+                  <button className="link-button small" onClick={() => onUndo(e.todo)} disabled={busy}>
+                    {t('Not done')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   )
 }

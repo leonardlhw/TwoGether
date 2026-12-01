@@ -109,7 +109,11 @@ public class Notifier {
                 String openOn = data.path("openOn").asString("");
                 boolean sealed = Letters.isSealedPublic(data.path("openAt").asString(""));
                 String when = data.path("openWhen").asString("");
-                var message = new PushService.Message(
+                boolean auto = !data.path("auto").asString("").isBlank();
+                var message = auto
+                        ? new PushService.Message("💌 " + name + " left a letter for this moment", data.path("title").asString(""),
+                                "💌 " + name + " 为这一刻留了一封信", data.path("title").asString(""), "letter")
+                        : new PushService.Message(
                         "💌 " + name + " wrote you a letter",
                         !when.isBlank() ? "Open when " + when : sealed ? "It opens on " + openOn : "Open it now",
                         "💌 " + name + " 给你写了一封信",
@@ -187,8 +191,13 @@ public class Notifier {
                 String title = data.path("title").asString("");
                 int points = data.path("points").asInt(1);
                 String by = data.path("by").asString(from.id().toString());
+                boolean bonus = data.path("bonus").asBoolean(false);
                 partners(from).forEach(id -> {
-                    PushService.Message m = by.equals(id.toString())
+                    PushService.Message m = bonus
+                            ? (by.equals(id.toString()) || "both".equals(by)
+                                    ? new PushService.Message("⭐ " + name + " gave you +" + points, title, "⭐ " + name + " 给你加了 " + points + " 分", title, "chores")
+                                    : new PushService.Message("⭐ " + name + " gave themself +" + points, title, "⭐ " + name + " 给自己加了 " + points + " 分", title, "chores"))
+                            : by.equals(id.toString())
                             // Marked done on my behalf: I get the points.
                             ? new PushService.Message("🧽 " + name + " ticked off " + title + " for you", "+" + points + " for you ⭐",
                                     "🧽 " + name + " 帮你勾掉了 " + title, "你得到 +" + points + " ⭐", "chores")
@@ -380,6 +389,11 @@ public class Notifier {
                     push.notify(asked, new PushService.Message("🤭 Too late, it's a YES", title, "🤭 来不及啦，已经答应了", title, "ask"));
                 }
             }
+        } else if (answer.isBlank() && (!now.path("title").asString("").equals(old.path("title").asString(""))
+                || !now.path("note").asString("").equals(old.path("note").asString("")))) {
+            // The request was changed while waiting: tell the person asked.
+            push.notify(asked, new PushService.Message("✏️ " + askerName + " changed their request", title,
+                    "✏️ " + askerName + " 修改了请求", title, "ask"));
         } else if (now.path("begs").asInt(0) > old.path("begs").asInt(0)) {
             int begs = now.path("begs").asInt(0);
             push.notify(asked, new PushService.Message("🥺 " + askerName + " is begging" + (begs > 1 ? " (×" + begs + ")" : ""), title + " · pleeease?",

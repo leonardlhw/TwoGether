@@ -3,6 +3,37 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "A letter for you pops up as an envelope: tap to open and read",
+        "zh": "收到信时会弹出信封，点开就能读"
+      },
+      {
+        "en": "Automatic letters: write one now, it's sent when your partner thinks of you, sends love, a hug, or feels low",
+        "zh": "自动情书：先写好，在另一半想你、送爱心、抱抱或心情低落时自动送出"
+      },
+      {
+        "en": "Set your status from the Timetable too",
+        "zh": "在时间表也能设置状态"
+      },
+      {
+        "en": "To-do history: everything you finished, by day",
+        "zh": "待办记录：按日期查看完成的事"
+      },
+      {
+        "en": "Edit a Can I? request while it's waiting",
+        "zh": "可以吗？请求在等待时可以修改"
+      },
+      {
+        "en": "Chores: give bonus points, and see the full points history",
+        "zh": "家务：可以加奖励分，还能查看完整积分记录"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Can I?: one stage on top where our avatars act out every answer",
         "zh": "可以吗？：顶部一个舞台，我们的头像会演出每个回复"
       },

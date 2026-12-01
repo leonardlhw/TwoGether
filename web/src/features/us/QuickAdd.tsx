@@ -17,7 +17,7 @@ import type { Tab } from '../Shell'
 export async function sendThinkingOfYou(space: Space, el?: Element | null) {
   const partner = space.members.find((m) => m.id !== space.me)
   if (!partner) return false
-  await api.addItem<NudgeData>('nudge', { text: `💭 ${t('Thinking of you')}`, to: partner.id })
+  await api.addItem<NudgeData>('nudge', { text: `💭 ${t('Thinking of you')}`, to: partner.id, thinking: true })
   celebrate(['💭', '💕'], el, 12)
   return true
 }

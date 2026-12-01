@@ -17,6 +17,7 @@ import { PermissionBanner } from '../components/PermissionBanner'
 import { PendingPill } from '../components/PendingPill'
 import { Toaster } from '../components/Toaster'
 import { AskResultPopup } from './asks/AskResultPopup'
+import { LetterPopup } from './letters/LetterPopup'
 import { FloatingPets } from './pets/FloatingPet'
 import { TouchOverlay } from './touch/LiveTouch'
 import { NotificationBell } from './inbox/NotificationBell'
@@ -268,6 +269,7 @@ export function Shell({ space }: { space: Space }) {
       <PendingPill />
       <Toaster />
       <AskResultPopup space={space} goTo={setTab} />
+      <LetterPopup space={space} goTo={setTab} />
       <FloatingPets space={space} />
 
       <nav className="tabbar" aria-label={t('Sections')}>
