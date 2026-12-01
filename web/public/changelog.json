@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-01",
+    "new": [
+      {
+        "en": "Chores: tap Done and pick \"Sam did it 💕\" when your partner did it for you. The points go to them, with a thank-you notification",
+        "zh": "家务：点“完成”后选“Sam 做的 💕”，对方帮你做的就记给对方，并收到一句谢谢"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "The \"who did it?\" choice is now a clear sheet instead of three tiny buttons",
+        "zh": "“谁做的？”改成清楚的选项，不再是三个小按钮"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
     "new": [],
     "fixed": [
       {

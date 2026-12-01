@@ -198,9 +198,9 @@ public class Notifier {
                                     ? new PushService.Message("⭐ " + name + " gave you +" + points, title, "⭐ " + name + " 给你加了 " + points + " 分", title, "chores")
                                     : new PushService.Message("⭐ " + name + " gave themself +" + points, title, "⭐ " + name + " 给自己加了 " + points + " 分", title, "chores"))
                             : by.equals(id.toString())
-                            // Marked done on my behalf: I get the points.
-                            ? new PushService.Message("🧽 " + name + " ticked off " + title + " for you", "+" + points + " for you ⭐",
-                                    "🧽 " + name + " 帮你勾掉了 " + title, "你得到 +" + points + " ⭐", "chores")
+                            // They say I did it (I cooked for them…): a thank-you, and the points are mine.
+                            ? new PushService.Message("💕 " + name + " says thank you for " + title + "!", "+" + points + " ⭐ for you",
+                                    "💕 " + name + " 谢谢你" + title + "！", "你得到 +" + points + " ⭐", "chores")
                             : "both".equals(by)
                                     ? new PushService.Message("🧽 " + title + ": done together", name + " ticked it off · points for both ⭐",
                                             "🧽 " + title + "：一起完成", name + " 勾掉了 · 两人都得分 ⭐", "chores")

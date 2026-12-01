@@ -38,18 +38,22 @@ export function ChoresScreen({ space }: { space: Space }) {
   const later = all.filter((x) => !x.s.due && !x.s.doneToday && x.c.data.every !== 'anytime').sort((a, b) => (a.s.next ?? '').localeCompare(b.s.next ?? ''))
   const anytime = all.filter((x) => !x.s.due && !x.s.doneToday && x.c.data.every === 'anytime').sort(byTitle)
   const todayTotal = dueNow.length + doneToday.length
-  const [picking, setPicking] = useState<string | null>(null)
+  /** "Who did it?" for this chore (a sheet with big, clear choices). */
+  const [picking, setPicking] = useState<Item<ChoreData> | null>(null)
+  const closePicking = useCallback(() => setPicking(null), [])
   const [bonusOpen, setBonusOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const partner = space.members.find((m) => m.id !== space.me)
 
   /** Ticked off by me, for whoever did it (me, my partner, or both of us). */
-  async function did(c: Item<ChoreData>, by: string, el: HTMLElement) {
+  async function did(c: Item<ChoreData>, by: string, from?: HTMLElement | null) {
     setPicking(null)
+    const el = from ?? document.getElementById(`chore-${c.id}`)
     const data: ChoreDoneData = { choreId: c.id, title: c.data.title, points: c.data.points, ...(by !== space.me ? { by } : {}) }
     if (await run(() => api.addItem<ChoreDoneData>('chore_done', data))) {
-      floatText(by === 'both' ? `+${c.data.points} ⭐ ×2` : `+${c.data.points} ⭐`, el)
-      celebrate([c.data.emoji, '✨'], el, 10)
+      const forPartner = by !== space.me && by !== 'both'
+      floatText(by === 'both' ? `+${c.data.points} ⭐ ×2` : forPartner ? `+${c.data.points} ⭐ ${nameOf(by)} 💕` : `+${c.data.points} ⭐`, el)
+      celebrate(forPartner ? [c.data.emoji, '💕', '⭐'] : [c.data.emoji, '✨'], el, forPartner ? 14 : 10)
       dones.reload()
     }
   }
@@ -58,7 +62,7 @@ export function ChoresScreen({ space }: { space: Space }) {
   }
 
   const row = ({ c, s }: { c: Item<ChoreData>; s: ReturnType<typeof choreStatus> }) => (
-    <li key={c.id} className={s.due ? 'due' : s.doneToday ? 'done-today' : undefined}>
+    <li key={c.id} id={`chore-${c.id}`} className={s.due ? 'due' : s.doneToday ? 'done-today' : undefined}>
       <button className="chore-main" onClick={() => setEditing(c)}>
         <span className="chore-emoji" aria-hidden>
           {c.data.emoji}
@@ -80,24 +84,8 @@ export function ChoresScreen({ space }: { space: Space }) {
         <button className="button small" onClick={() => undo(s.last!)} disabled={busy} aria-label={t('Undo')}>
           ↶
         </button>
-      ) : picking === c.id ? (
-        <div className="chore-who" role="group" aria-label={t('Who did it?')}>
-          <button className="chip" onClick={(e) => did(c, space.me, e.currentTarget)} disabled={busy}>
-            {t('Me')}
-          </button>
-          {partner && (
-            <button className="chip" onClick={(e) => did(c, partner.id, e.currentTarget)} disabled={busy}>
-              {partner.displayName}
-            </button>
-          )}
-          {partner && (
-            <button className="chip" onClick={(e) => did(c, 'both', e.currentTarget)} disabled={busy}>
-              {t('Both')}
-            </button>
-          )}
-        </div>
       ) : (
-        <button className="button primary small chore-done" onClick={(e) => (partner ? setPicking(c.id) : did(c, space.me, e.currentTarget))} disabled={busy}>
+        <button className="button primary small chore-done" onClick={(e) => (partner ? setPicking(c) : did(c, space.me, e.currentTarget))} disabled={busy}>
           ✓ {t('Done')}
         </button>
       )}
@@ -111,8 +99,31 @@ export function ChoresScreen({ space }: { space: Space }) {
   }
 
 
+  const pickTurn = picking ? choreStatus(picking, doneList, today, ids).turn : null
   return (
     <div className="stack">
+      {picking && partner && (
+        <Sheet title={t('Who did {chore}?', { chore: `${picking.data.emoji} ${picking.data.title}` })} onClose={closePicking}>
+          <div className="who-options">
+            {[
+              { by: partner.id, emoji: '💕', label: t('{name} did it', { name: partner.displayName }), gets: t('+{n} ⭐ for {name}, with a thank-you', { n: picking.data.points, name: partner.displayName }) },
+              { by: space.me, emoji: '🙋', label: t('I did it'), gets: t('+{n} ⭐ for me', { n: picking.data.points }) },
+              { by: 'both', emoji: '🤝', label: t('We did it together'), gets: t('+{n} ⭐ each', { n: picking.data.points }) },
+            ].map((o) => (
+              <button key={o.by} className={pickTurn === o.by ? 'who-option turn' : 'who-option'} onClick={() => did(picking, o.by)} disabled={busy}>
+                <span className="who-emoji" aria-hidden>
+                  {o.emoji}
+                </span>
+                <span className="who-text">
+                  <strong>{o.label}</strong>
+                  <span className="muted small">{o.gets}</span>
+                </span>
+                {pickTurn === o.by && <span className="turn-tag">{o.by === space.me ? t('Your turn') : t('{name}’s turn', { name: nameOf(o.by) })}</span>}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
       <section className="card scoreboard">
         <div className="card-head">
           <h2>🏆 {t('This week')}</h2>

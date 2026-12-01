@@ -5762,8 +5762,14 @@ body.chat-typing .chat-latest { bottom: calc(var(--composer-h, 64px) + env(safe-
 .turn-tag { margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 0.75rem; }
 .turn-tag.mine { background: var(--accent); color: var(--accent-ink, #fff); }
 .chore-note { display: block; opacity: 0.85; }
-.chore-who { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 55%; }
-.chore-who .chip { padding: 5px 9px; font-size: 0.8rem; }
+/* Chores: "Who did it?" sheet with big choices */
+.who-options { display: grid; gap: 10px; }
+.who-option { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; text-align: left; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.who-option:active { transform: scale(0.98); }
+.who-option.turn { border-color: var(--accent); background: var(--accent-soft); }
+.who-emoji { font-size: 1.7rem; line-height: 1; }
+.who-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.who-text strong { font-size: 1.02rem; }
 .chore-today { display: grid; gap: 8px; }
 .chore-log-toggle { width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; }
 .chore-log li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
