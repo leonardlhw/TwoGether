@@ -3,6 +3,33 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Can I? 🙋 Ask your partner, get LET'S GO or NOOOOO, acted out by your avatars",
+        "zh": "可以吗？🙋 问另一半，「冲呀」还是「不要！！」，头像会演出来"
+      },
+      {
+        "en": "Puppy eyes after a NO, “silence means yes”, and a monthly scoreboard",
+        "zh": "被拒后可以装可怜、「不回就是答应」，还有每月排行"
+      },
+      {
+        "en": "To-dos can remind you 1 hour, 30, 10 or 5 minutes before",
+        "zh": "待办可以提前 1 小时、30、10 或 5 分钟提醒"
+      },
+      {
+        "en": "Chores: tick one off for your partner or both of you, take turns, pick days or every few days, add a note",
+        "zh": "家务：可以帮另一半或一起打勾、轮流、选星期几或每隔几天、加备注"
+      },
+      {
+        "en": "Status can last until a date and time you pick",
+        "zh": "状态可以设置到指定的日期和时间"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Chat: a ↓ button takes you back to the latest message, with how many new ones arrived",
         "zh": "聊天：↓ 按钮一键回到最新消息，还会显示有几条新消息"
       },

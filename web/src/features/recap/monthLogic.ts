@@ -4,7 +4,7 @@ import type { ISODate, Item, MoodData } from '../../lib/types'
 import type { PoopData, WaterData } from '../body/bodyLogic'
 import type { BucketData } from '../bucket/BucketScreen'
 import type { ChatData } from '../chat/ChatScreen'
-import type { ChoreDoneData } from '../chores/choresLogic'
+import { pointsFor, type ChoreDoneData } from '../chores/choresLogic'
 import type { MealData } from '../food/FoodScreen'
 import type { MealLogData } from '../meals/mealLogic'
 import type { MemoryData } from '../memories/MemoriesScreen'
@@ -133,7 +133,7 @@ export function monthRecap(input: MonthInput, month: string, today: ISODate = to
       waterLitres: input.water.filter((w) => w.owner === id && created(w.createdAt)).reduce((a, w) => a + w.data.ml, 0) / 1000,
       poops: input.poops.filter((p) => p.owner === id && p.data.endAt && created(p.data.startAt)).length,
       sleepHours: hours.length ? hours.reduce((a, b) => a + b, 0) / hours.length : null,
-      chorePoints: input.choreDones.filter((c) => c.owner === id && created(c.createdAt)).reduce((a, c) => a + c.data.points, 0),
+      chorePoints: input.choreDones.filter((c) => created(c.createdAt)).reduce((a, c) => a + pointsFor(c, id), 0),
       mood: moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null,
     }
   }

@@ -29,6 +29,7 @@ import type { Tab } from '../Shell'
 import { celebrateMood } from './MoodBurst'
 import { MoodTimeline } from './MoodTimeline'
 import { OnThisDayPhotos } from './OnThisDay'
+import { waitingForMe, type AskData } from '../asks/askLogic'
 import { RecapCard } from './RecapCard'
 import { StatusCard } from '../status/StatusCard'
 import { TimelineCard } from '../timeline/TimelineCard'
@@ -582,6 +583,7 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const talks = useItems<MakeupData>('makeup')
   const talking = !!openTalk(talks.data)
   const bucket = useItems<BucketData>('bucket')
+  const asksWaiting = waitingForMe(useItems<AskData>('ask').data, space.me).length
   const choreItems = useItems<ChoreData>('chore')
   const choreDones = useItems<ChoreDoneData>('chore_done')
   const sleeps = useItems<SleepData>('sleep')
@@ -718,6 +720,14 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           </span>
           <span className="shortcut-label">{t('Trips')}</span>
           <span className="muted small">{t('Plan, pack, budget')}</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('asks')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🙋
+          </span>
+          <span className="shortcut-label">{t('Can I?')}</span>
+          <span className={asksWaiting ? 'small accent' : 'muted small'}>{asksWaiting ? t('{n} for you', { n: asksWaiting }) : t('Ask your partner')}</span>
+          {asksWaiting > 0 && <span className="badge corner">{asksWaiting}</span>}
         </button>
         <button className="card shortcut" onClick={() => goTo('bucket')}>
           <span className="shortcut-emoji" aria-hidden>

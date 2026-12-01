@@ -14,6 +14,8 @@ export interface TodoData {
   repeat?: Repeat | null
   /** When a repeating to-do was last ticked off (ISO time). */
   lastDoneAt?: string | null
+  /** Extra reminders before the time, in minutes (60, 30, 10, 5). Only with a time. */
+  remindBefore?: number[]
   /** A checklist inside the to-do ("pack: passport, charger…"). */
   steps?: TodoStep[]
 }
@@ -120,4 +122,11 @@ export function sortTodos(list: Item<TodoData>[], today: ISODate = iso(new Date(
     const k = key(a).localeCompare(key(b))
     return k !== 0 ? k : b.createdAt.localeCompare(a.createdAt)
   })
+}
+
+export const EARLY = [60, 30, 10, 5]
+
+/** "1 h", "30 min". */
+export function earlyLabel(min: number): string {
+  return min >= 60 ? t('{n} h', { n: min / 60 }) : t('{n} min', { n: min })
 }

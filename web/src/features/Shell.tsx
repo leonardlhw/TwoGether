@@ -35,6 +35,7 @@ const screens = {
   WishesScreen: () => import('./wishes/WishesScreen').then((m) => ({ default: m.WishesScreen })),
   MakeupScreen: () => import('./makeup/MakeupScreen').then((m) => ({ default: m.MakeupScreen })),
   BucketScreen: () => import('./bucket/BucketScreen').then((m) => ({ default: m.BucketScreen })),
+  AsksScreen: () => import('./asks/AsksScreen').then((m) => ({ default: m.AsksScreen })),
   ChoresScreen: () => import('./chores/ChoresScreen').then((m) => ({ default: m.ChoresScreen })),
   SleepScreen: () => import('./sleep/SleepScreen').then((m) => ({ default: m.SleepScreen })),
   SearchScreen: () => import('./search/SearchScreen').then((m) => ({ default: m.SearchScreen })),
@@ -61,6 +62,7 @@ const ShoppingScreen = lazy(screens.ShoppingScreen)
 const WishesScreen = lazy(screens.WishesScreen)
 const MakeupScreen = lazy(screens.MakeupScreen)
 const BucketScreen = lazy(screens.BucketScreen)
+const AsksScreen = lazy(screens.AsksScreen)
 const ChoresScreen = lazy(screens.ChoresScreen)
 const SleepScreen = lazy(screens.SleepScreen)
 const SearchScreen = lazy(screens.SearchScreen)
@@ -81,7 +83,7 @@ function preloadScreens() {
 }
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges' | 'avatar'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges' | 'avatar' | 'asks'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -103,6 +105,7 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   makeup: () => t('Kiss & make up'),
   moments: () => t('Moments'),
   bucket: () => t('Bucket list'),
+  asks: () => t('Can I?'),
   chores: () => t('Chores'),
   sleep: () => t('Sleep'),
   search: () => t('Search'),
@@ -117,7 +120,7 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap', 'match', 'questions', 'draw', 'badges', 'avatar']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap', 'match', 'questions', 'draw', 'badges', 'avatar', 'asks']
 
 function savedTab(): Tab {
   try {
@@ -241,6 +244,7 @@ export function Shell({ space }: { space: Space }) {
         {tab === 'moments' && <MomentsScreen space={space} />}
         {tab === 'makeup' && <MakeupScreen space={space} />}
         {tab === 'bucket' && <BucketScreen goTo={setTab} />}
+        {tab === 'asks' && <AsksScreen space={space} />}
         {tab === 'chores' && <ChoresScreen space={space} />}
         {tab === 'sleep' && <SleepScreen space={space} />}
         {tab === 'search' && <SearchScreen goTo={setTab} />}

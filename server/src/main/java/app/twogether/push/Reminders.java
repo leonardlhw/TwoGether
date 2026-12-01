@@ -40,8 +40,13 @@ public class Reminders {
     private final PushService push;
     private final Once once;
     private final JsonMapper json;
+    private final Notifier notifier;
+    private final app.twogether.live.LiveHub hub;
 
-    public Reminders(ItemRepository items, MemberRepository members, PushService push, Once once, JsonMapper json) {
+    public Reminders(ItemRepository items, MemberRepository members, PushService push, Once once, JsonMapper json, Notifier notifier,
+            app.twogether.live.LiveHub hub) {
+        this.notifier = notifier;
+        this.hub = hub;
         this.items = items;
         this.members = members;
         this.push = push;
@@ -49,7 +54,7 @@ public class Reminders {
         this.json = json;
     }
 
-    @Scheduled(initialDelay = 60_000, fixedDelay = 300_000)
+    @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
     public void tick() {
         try {
             run(Instant.now());
@@ -87,6 +92,37 @@ public class Reminders {
             }
             periodHeadsUp(space, all, prefs, now);
             makeupFollowUp(space, all, prefs, now);
+            silenceMeansYes(space, now);
+        }
+    }
+
+    /** "Can I?" with "silence means yes": nobody answered in time, so it's a YES (once). */
+    private void silenceMeansYes(UUID space, Instant now) {
+        for (Item ask : items.allOfKind(space, "ask")) {
+            JsonNode d = json.readTree(ask.data());
+            String until = d.path("silenceYesAt").asString("");
+            if (until.isBlank() || !d.path("answer").asString("").isBlank()) {
+                continue;
+            }
+            try {
+                if (now.isBefore(Instant.parse(until))) {
+                    continue;
+                }
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (!once.claim("askyes:" + ask.id())) {
+                continue;
+            }
+            tools.jackson.databind.node.ObjectNode next = (tools.jackson.databind.node.ObjectNode) d.deepCopy();
+            next.put("answer", "yes");
+            next.put("auto", true);
+            next.put("answeredAt", now.toString());
+            var at = app.twogether.common.Times.now();
+            Item after = new Item(ask.id(), ask.kind(), ask.ownerId(), ask.visibility(), next.toString(), ask.createdAt(), at, ask.spaceId());
+            items.update(ask.id(), ask.visibility(), after.data(), at);
+            hub.changed(space, "ask");
+            notifier.itemUpdated(ask, after, null);
         }
     }
 
@@ -287,6 +323,26 @@ public class Reminders {
                     due = java.time.LocalDateTime.parse(date + "T" + (time.isBlank() ? "09:00" : time)).atZone(zoneOf(prefs.get(m.id()))).toInstant();
                 } catch (RuntimeException e) {
                     continue;
+                }
+                // Early reminders I asked for (1 hour, 30, 10, 5 minutes before), only with a time set and
+                // only while it's still ahead: each once, in the 30 minutes after its moment.
+                if (!time.isBlank() && now.isBefore(due)) {
+                    for (JsonNode before : d.path("remindBefore")) {
+                        int min = before.asInt(0);
+                        if (min <= 0 || min > 24 * 60) {
+                            continue;
+                        }
+                        Instant at = due.minus(Duration.ofMinutes(min));
+                        if (now.isBefore(at) || Duration.between(at, now).toMinutes() >= 30) {
+                            continue;
+                        }
+                        if (!once.claim("td:" + todo.id() + ":" + m.id().toString().substring(0, 4) + ":" + Integer.toHexString((date + time).hashCode()) + ":" + min)) {
+                            continue;
+                        }
+                        String inEn = min >= 60 ? (min / 60) + (min >= 120 ? " hours" : " hour") : min + " min";
+                        String inZh = min >= 60 ? (min / 60) + " 小时" : min + " 分钟";
+                        push.notify(m.id(), new PushService.Message("⏰ In " + inEn + ": " + text, "At " + time + ".", "⏰ " + inZh + "后：" + text, time + " 开始。", "todo"));
+                    }
                 }
                 if (now.isBefore(due) || Duration.between(due, now).toHours() >= 6) {
                     continue;

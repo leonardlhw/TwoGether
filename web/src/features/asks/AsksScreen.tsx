@@ -1,0 +1,306 @@
+import { useState } from 'react'
+import { Field } from '../../components/Field'
+import { Sheet } from '../../components/Sheet'
+import { useSubmit } from '../../components/useSubmit'
+import { api } from '../../lib/api'
+import { timeAgo, todayISO } from '../../lib/dates'
+import { useItems } from '../../lib/hooks'
+import { t } from '../../lib/i18n'
+import { celebrate } from '../../lib/motion'
+import type { Item, Space } from '../../lib/types'
+import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
+import { AvatarScene } from '../avatar/AvatarScene'
+import { ANSWERS, answerOf, ASK_IDEAS, MAX_BEGS, monthScore, waitingForMe, type Answer, type AskData } from './askLogic'
+
+const SILENCE = [0, 15, 30, 60]
+
+/** "Can I…?": ask, and your partner says LET'S GO or NOOOOO, with your avatars acting it out. */
+export function AsksScreen({ space }: { space: Space }) {
+  const asks = useItems<AskData>('ask')
+  const avatars = useItems<AvatarData>('avatar')
+  const [asking, setAsking] = useState(false)
+  const partner = space.members.find((m) => m.id !== space.me)
+  const list = [...(asks.data ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const forMe = waitingForMe(list, space.me)
+  const mine = list.filter((a) => a.owner === space.me)
+  const answeredByMe = list.filter((a) => a.data.to === space.me && a.data.answer)
+  // Each person keeps the same look on every card (their avatar, or a default by gender / order).
+  const face = (id: string, _slot?: number) =>
+    avatarOf(avatars.data, id, Math.max(0, space.members.findIndex((m) => m.id === id)), space.members.find((m) => m.id === id)?.gender)
+  const nameOf = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? ''))
+  const month = todayISO().slice(0, 7)
+
+  return (
+    <div className="stack asks">
+      <section className="card hero asks-hero">
+        <h2>🙋 {t('Can I?')}</h2>
+        <p className="muted">{partner ? t('Ask {name}, and see if it’s LET’S GO or NOOOOO', { name: partner.displayName }) : t('Your partner has not joined yet.')}</p>
+        <button className="button primary" onClick={() => setAsking(true)} disabled={!partner}>
+          ✋ {t('Ask something')}
+        </button>
+      </section>
+
+      {forMe.length > 0 && (
+        <section className="stack">
+          <h2 className="section-title">📩 {forMe.length === 1 ? t('1 request for you') : t('{n} requests for you', { n: forMe.length })}</h2>
+          {forMe.map((a) => (
+            <AnswerCard key={a.id} ask={a} me={space.me} asker={face(a.owner, 1)} answerer={face(space.me, 0)} askerName={nameOf(a.owner)} onDone={asks.reload} />
+          ))}
+        </section>
+      )}
+
+      {mine.length > 0 && (
+        <section className="stack">
+          <h2 className="section-title">✋ {t('My requests')}</h2>
+          {mine.slice(0, 15).map((a) => (
+            <MyAskCard key={a.id} ask={a} me={face(space.me, 0)} them={face(a.data.to, 1)} theirName={nameOf(a.data.to)} onDone={asks.reload} />
+          ))}
+        </section>
+      )}
+
+      {answeredByMe.length > 0 && (
+        <section className="card">
+          <h2>🗂️ {t('I answered')}</h2>
+          <ul className="list ask-history">
+            {answeredByMe.slice(0, 10).map((a) => (
+              <li key={a.id}>
+                <span>
+                  {a.data.emoji} {a.data.title}
+                </span>
+                <span className="muted small">
+                  {answerOf(a.data.answer)?.emoji} {a.data.auto ? t('silence = yes') : t(answerOf(a.data.answer)?.label ?? '')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {list.some((a) => a.data.answer) && (
+        <section className="card">
+          <h2>🏆 {t('This month')}</h2>
+          <div className="ask-scores">
+            {space.members.map((m) => {
+              const s = monthScore(list, m.id, month)
+              return (
+                <div key={m.id} className="ask-score">
+                  <strong>{nameOf(m.id)}</strong>
+                  <span>
+                    🥳 {s.yes} · 🙅 {s.no}
+                    {s.other ? ` · 🤔 ${s.other}` : ''}
+                  </span>
+                  {s.title && <span className="tag">{t(s.title)}</span>}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {asking && partner && <AskSheet to={partner.id} onClose={() => setAsking(false)} onDone={asks.reload} />}
+    </div>
+  )
+}
+
+function AskSheet({ to, onClose, onDone }: { to: string; onClose: () => void; onDone: () => void }) {
+  const [emoji, setEmoji] = useState('🙋')
+  const [title, setTitle] = useState('')
+  const [note, setNote] = useState('')
+  const [silence, setSilence] = useState(0)
+  const { busy, error, run, setError } = useSubmit()
+
+  async function send(el: Element) {
+    if (!title.trim()) return setError(t('What do you want to ask?'))
+    const data: AskData = {
+      title: title.trim(),
+      emoji,
+      to,
+      answer: null,
+      begs: 0,
+      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(silence ? { silenceYesAt: new Date(Date.now() + silence * 60_000).toISOString() } : {}),
+    }
+    if (await run(() => api.addItem('ask', data))) {
+      celebrate(['🙋', '🤞', '✨'], el, 14)
+      onDone()
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`✋ ${t('Ask something')}`} onClose={onClose}>
+      <div className="form">
+        <div className="chips ask-ideas">
+          {ASK_IDEAS.map((i) => (
+            <button
+              key={i.title}
+              type="button"
+              className={title === t(i.title) ? 'chip selected' : 'chip'}
+              onClick={() => {
+                setEmoji(i.emoji)
+                setTitle(t(i.title))
+              }}
+            >
+              {i.emoji} {t(i.title)}
+            </button>
+          ))}
+        </div>
+        <Field label={t('Can I…')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={t('Nasi lemak for dinner?')} />
+        <Field label={t('Why? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} placeholder={t('I’ve been craving it all day 🥺')} />
+        <div className="field">
+          <span className="field-label">🤭 {t('Silence means yes')}</span>
+          <div className="chips">
+            {SILENCE.map((m) => (
+              <button key={m} type="button" className={silence === m ? 'chip selected' : 'chip'} aria-pressed={silence === m} onClick={() => setSilence(m)}>
+                {m ? t('after {n} min', { n: m }) : t('Off')}
+              </button>
+            ))}
+          </div>
+          <p className="field-hint">{t('If they don’t answer in time, it’s a YES.')}</p>
+        </div>
+        {error && <p className="error">{error}</p>}
+        <button className="button primary" onClick={(e) => send(e.currentTarget)} disabled={busy}>
+          {busy ? t('Sending…') : `🙋 ${t('Ask')}`}
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+/** A request for me: answer it (reason optional; "How about…" needs the other idea). */
+function AnswerCard(props: { ask: Item<AskData>; me: string; asker: AvatarData; answerer: AvatarData; askerName: string; onDone: () => void }) {
+  const { ask } = props
+  const [picked, setPicked] = useState<Answer | null>(null)
+  const [reason, setReason] = useState('')
+  const [counter, setCounter] = useState('')
+  const { busy, error, run, setError } = useSubmit()
+  const d = ask.data
+
+  async function answer(a: Answer, el: Element) {
+    if (a === 'counter' && !counter.trim()) return setError(t('What would you suggest?'))
+    const data: AskData = { ...d, answer: a, reason: reason.trim(), counter: a === 'counter' ? counter.trim() : '', answeredAt: new Date().toISOString(), auto: false }
+    if (await run(() => api.updateItem(ask.id, data))) {
+      celebrate(a === 'yes' ? ['🥳', '🎉', '✅'] : a === 'no' ? ['🙅', '❌', '💢'] : ['🤔', '💡'], el, a === 'yes' ? 24 : 14)
+      props.onDone()
+    }
+  }
+
+  return (
+    <article className="card ask-card incoming">
+      <AvatarScene left={props.asker} right={props.answerer} action={picked} speech={picked ? { side: 'right', text: t(answerOf(picked)!.speech) } : { side: 'left', text: t('Pleeease? 🥺') }} small />
+      <p className="eyebrow">
+        {t('{name} asks', { name: props.askerName })} · {timeAgo(ask.createdAt)}
+        {d.begs ? ` · 🥺×${d.begs}` : ''}
+      </p>
+      <h3 className="ask-title">
+        {d.emoji} {d.title}
+      </h3>
+      {d.note && <p className="muted">“{d.note}”</p>}
+      {d.silenceYesAt && <SilenceCountdown until={d.silenceYesAt} />}
+      <div className="ask-answers">
+        {ANSWERS.map((a) => (
+          <button
+            key={a.value}
+            type="button"
+            className={['ask-answer', `a-${a.value}`, picked === a.value && 'on'].filter(Boolean).join(' ')}
+            onClick={(e) => (picked === a.value && a.value !== 'counter' ? answer(a.value, e.currentTarget) : setPicked(a.value))}
+            disabled={busy}
+          >
+            <span aria-hidden>{a.emoji}</span> {t(a.label)}
+          </button>
+        ))}
+      </div>
+      {picked && (
+        <div className="ask-confirm">
+          {picked === 'counter' && <Field label={t('How about…')} value={counter} onChange={(e) => setCounter(e.target.value)} maxLength={60} placeholder={t('Chicken rice instead')} autoFocus />}
+          <Field label={t('Reason (optional)')} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={140} placeholder={picked === 'no' ? t('We had it yesterday 😤') : ''} />
+          <button className={`button primary a-${picked}`} onClick={(e) => answer(picked, e.currentTarget)} disabled={busy}>
+            {busy ? t('Sending…') : `${answerOf(picked)!.emoji} ${t('Send: {answer}', { answer: t(answerOf(picked)!.label) })}`}
+          </button>
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
+    </article>
+  )
+}
+
+/** Something I asked: waiting, or their answer acted out by the avatars. After a NO: puppy eyes. */
+function MyAskCard(props: { ask: Item<AskData>; me: AvatarData; them: AvatarData; theirName: string; onDone: () => void }) {
+  const { ask } = props
+  const d = ask.data
+  const a = answerOf(d.answer)
+  const [play, setPlay] = useState(0)
+  const { busy, run } = useSubmit()
+
+  async function beg(el: Element) {
+    if (await run(() => api.updateItem(ask.id, { ...d, answer: null, reason: '', counter: '', answeredAt: null, begs: (d.begs ?? 0) + 1 }))) {
+      celebrate(['🥺', '🙏', '💕'], el, 12)
+      props.onDone()
+    }
+  }
+  async function remove() {
+    if (await run(() => api.removeItem(ask.id))) props.onDone()
+  }
+
+  return (
+    <article className={a ? `card ask-card answered a-${a.value}` : 'card ask-card'} onClick={() => a && setPlay((p) => p + 1)}>
+      <AvatarScene
+        left={props.me}
+        right={props.them}
+        action={a?.value ?? null}
+        play={play}
+        speech={a ? { side: 'right', text: d.auto ? t('…(silence) = YES 🤭') : t(a.speech) } : { side: 'left', text: t('Can I? 🥺') }}
+        small
+      />
+      <h3 className="ask-title">
+        {d.emoji} {d.title}
+      </h3>
+      {!a ? (
+        <p className="muted small">
+          ⏳ {t('Waiting for {name}…', { name: props.theirName })}
+          {d.begs ? ` · 🥺×${d.begs}` : ''}
+        </p>
+      ) : (
+        <p className="ask-result">
+          <strong>
+            {a.emoji} {d.auto ? t('Silence means yes!') : d.answer === 'counter' ? t('How about {idea}?', { idea: d.counter ?? '' }) : t(a.label)}
+          </strong>
+          {d.reason && <span className="muted"> · “{d.reason}”</span>}
+        </p>
+      )}
+      {d.silenceYesAt && !a && <SilenceCountdown until={d.silenceYesAt} />}
+      <div className="row">
+        {d.answer === 'no' &&
+          ((d.begs ?? 0) < MAX_BEGS ? (
+            <button
+              className="button small primary"
+              onClick={(e) => {
+                e.stopPropagation()
+                void beg(e.currentTarget)
+              }}
+              disabled={busy}
+            >
+              🥺 {t('Puppy eyes')} ({MAX_BEGS - (d.begs ?? 0)})
+            </button>
+          ) : (
+            <span className="muted small">😤 {t('Fine, I give up…')}</span>
+          ))}
+        <button
+          className="link-button small"
+          onClick={(e) => {
+            e.stopPropagation()
+            void remove()
+          }}
+          disabled={busy}
+        >
+          {t('Remove')}
+        </button>
+      </div>
+    </article>
+  )
+}
+
+function SilenceCountdown({ until }: { until: string }) {
+  const left = Math.max(0, Math.round((new Date(until).getTime() - Date.now()) / 60_000))
+  return <p className="small ask-silence">🤭 {left > 0 ? t('Silence means yes in {n} min', { n: left }) : t('Silence means yes… any second now')}</p>
+}

@@ -6,6 +6,7 @@ import { t } from '../../lib/i18n'
 import { celebrate, floatText, haptic } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
 import { cycleInfo, type PeriodData } from '../body/periodLogic'
+import { waitingForMe, type AskData } from '../asks/askLogic'
 import type { Item, MoodData, Space } from '../../lib/types'
 import { forgottenPoop, formatDuration, poopSeconds, runningPoop, type PoopData } from '../body/bodyLogic'
 import { FAR_KM, WINDOWS, windowNow, type DailyCheckData } from '../closer/closerLogic'
@@ -42,6 +43,8 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
   const moods = useItems<MoodData>('mood', 60)
   const answers = useItems<AnswerData>('answer')
   const periods = useItems<PeriodData>('period')
+  const asks = useItems<AskData>('ask')
+  const asksForMe = waitingForMe(asks.data, space.me).length
   const [busy, setBusy] = useState<string | null>(null)
   const partner = space.members.find((m) => m.id !== space.me)
   const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1))
@@ -104,7 +107,7 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
     moods: moods.data ?? [],
     answers: answers.data ?? [],
   })
-  const left = todo.filter((x) => !x.done).length
+  const left = todo.filter((x) => !x.done).length + asksForMe
   const loaded = !!(taps.data && moods.data)
 
   async function act(id: string, work: () => Promise<unknown>, after: () => void) {
@@ -199,6 +202,18 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
         {loaded && <span className={left ? 'now-left' : 'now-left all'}>{left ? t('{n} left', { n: left }) : t('All done 💞')}</span>}
       </div>
       <ul className="now-todo">
+        {asksForMe > 0 && (
+          <li>
+            <button className="now-todo-row ask-row" onClick={() => goTo('asks')}>
+              <span className="now-check" aria-hidden />
+              <span className="now-icon" aria-hidden>
+                📩
+              </span>
+              <span className="now-text">{asksForMe === 1 ? t('1 request is waiting for your answer') : t('{n} requests are waiting for your answer', { n: asksForMe })}</span>
+              <span className="now-go">{t('Answer')}</span>
+            </button>
+          </li>
+        )}
         {todo.map((x) => (
           <li key={x.id}>
             <button className={x.done ? 'now-todo-row done' : 'now-todo-row'} onClick={(e) => !x.done && doIt(x.id, e.currentTarget)} disabled={x.done || busy === x.id} aria-pressed={x.done}>

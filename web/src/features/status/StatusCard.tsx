@@ -21,6 +21,13 @@ export function useNowTick() {
   return now
 }
 
+/** "3:00 PM" today; "Wed 3 Dec, 3:00 PM" on another day. */
+function untilLabel(iso: string): string {
+  const d = new Date(iso)
+  const sameDay = d.toDateString() === new Date().toDateString()
+  return sameDay ? clock(iso) : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(iso)}`
+}
+
 /** "💼 In a meeting · until 3:00 PM" (or without the time). */
 export function StatusLine({ status }: { status: Item<StatusData> }) {
   const lang = useLang()
@@ -28,7 +35,7 @@ export function StatusLine({ status }: { status: Item<StatusData> }) {
   return (
     <>
       <span aria-hidden>{s.emoji}</span> {statusText(s, lang)}
-      {s.until && <span className="status-until"> · {t('until {time}', { time: clock(s.until) })}</span>}
+      {s.until && <span className="status-until"> · {t('until {time}', { time: untilLabel(s.until) })}</span>}
     </>
   )
 }
@@ -94,14 +101,22 @@ function StatusSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [custom, setCustom] = useState('')
   const [emoji, setEmoji] = useState('🙊')
   const [minutes, setMinutes] = useState(60)
-  const { busy, error, run } = useSubmit()
+  /** A chosen end ("until Friday 6 pm"), as a local date-time; used when minutes is -1. */
+  const [pickUntil, setPickUntil] = useState(() => localInput(new Date(Date.now() + 3 * 3_600_000)))
+  const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
     e.preventDefault()
     const p = preset !== null ? STATUS_PRESETS[preset] : null
     const words = custom.trim()
     if (!p && !words) return
-    const data: StatusData = p ? { emoji: p.emoji, text: p.text, textZh: p.zh, until: untilFrom(minutes) } : { emoji: emoji.trim() || '🙊', text: words, textZh: words, until: untilFrom(minutes) }
+    let until = untilFrom(Math.max(0, minutes))
+    if (minutes === -1) {
+      const at = new Date(pickUntil)
+      if (!(at.getTime() > Date.now())) return setError(t('Pick a time that hasn’t passed yet.'))
+      until = at.toISOString()
+    }
+    const data: StatusData = p ? { emoji: p.emoji, text: p.text, textZh: p.zh, until } : { emoji: emoji.trim() || '🙊', text: words, textZh: words, until }
     if (await run(() => api.addItem('status', data))) {
       onSaved()
       onClose()
@@ -152,7 +167,13 @@ function StatusSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
                 {label(m)}
               </button>
             ))}
+            <button type="button" role="radio" aria-checked={minutes === -1} className={minutes === -1 ? 'chip selected' : 'chip'} onClick={() => setMinutes(-1)}>
+              🗓️ {t('Until…')}
+            </button>
           </div>
+          {minutes === -1 && (
+            <Field label={t('Until')} type="datetime-local" value={pickUntil} min={localInput(new Date())} onChange={(e) => setPickUntil(e.target.value)} />
+          )}
         </div>
         <p className="muted small">{t('Your partner sees it on Us and in chat, and gets a quiet heads-up.')}</p>
         {error && <p className="error">{error}</p>}
@@ -162,4 +183,10 @@ function StatusSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       </form>
     </Sheet>
   )
+}
+
+/** A Date as the value of a datetime-local input (this phone's time). */
+function localInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }

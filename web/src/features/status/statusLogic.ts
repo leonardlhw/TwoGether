@@ -33,6 +33,7 @@ export function currentStatus(items: Item<StatusData>[] | null | undefined, memb
   if (!latest || !latest.data.text.trim()) return null
   if (latest.data.until && new Date(latest.data.until).getTime() <= now) return null
   // A status with no end still fades after 12 hours, so a forgotten "In a meeting" doesn't stay for days.
+  // (One with a chosen end, even days away, lasts until then.)
   if (!latest.data.until && now - new Date(latest.createdAt).getTime() > 12 * 3_600_000) return null
   return latest
 }

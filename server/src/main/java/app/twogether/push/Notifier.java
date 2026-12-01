@@ -186,9 +186,19 @@ public class Notifier {
             case "chore_done" -> {
                 String title = data.path("title").asString("");
                 int points = data.path("points").asInt(1);
-                partners(from).forEach(id -> push.notify(id, new PushService.Message(
-                        "🧽 " + name + " did " + title + " (+" + points + ")", "Your turn to catch up? 😏",
-                        "🧽 " + name + " 完成了 " + title + "（+" + points + "）", "轮到你追分了吗？😏", "chores")));
+                String by = data.path("by").asString(from.id().toString());
+                partners(from).forEach(id -> {
+                    PushService.Message m = by.equals(id.toString())
+                            // Marked done on my behalf: I get the points.
+                            ? new PushService.Message("🧽 " + name + " ticked off " + title + " for you", "+" + points + " for you ⭐",
+                                    "🧽 " + name + " 帮你勾掉了 " + title, "你得到 +" + points + " ⭐", "chores")
+                            : "both".equals(by)
+                                    ? new PushService.Message("🧽 " + title + ": done together", name + " ticked it off · points for both ⭐",
+                                            "🧽 " + title + "：一起完成", name + " 勾掉了 · 两人都得分 ⭐", "chores")
+                                    : new PushService.Message("🧽 " + name + " did " + title + " (+" + points + ")", "Your turn to catch up? 😏",
+                                            "🧽 " + name + " 完成了 " + title + "（+" + points + "）", "轮到你追分了吗？😏", "chores");
+                    push.notify(id, m);
+                });
             }
             case "answer" -> {
                 // Don't give the answer away: they see it once they've answered too.
@@ -272,6 +282,15 @@ public class Notifier {
                             "🌸 " + name + " 的经期来了", "这几天多一点温柔和体贴 💗", "period")));
                 }
             }
+            case "ask" -> {
+                // "Can I?": straight to the person asked.
+                String title = (data.path("emoji").asString("🙋") + " " + data.path("title").asString("")).trim();
+                String note = data.path("note").asString("");
+                String to = data.path("to").asString("");
+                partners(from).filter(id -> id.toString().equals(to)).forEach(id -> push.notify(id, new PushService.Message(
+                        "🙋 " + name + " asks: " + title, note.isBlank() ? "Let's go or NOOOOO?" : note,
+                        "🙋 " + name + " 问：" + title, note.isBlank() ? "冲呀还是不要？" : note, "ask")));
+            }
             case "memory" -> {
                 String title = data.path("title").asString("");
                 if (!data.path("recap").asString("").isBlank()) {
@@ -314,10 +333,57 @@ public class Notifier {
         }
         if ("makeup".equals(after.kind())) {
             makeupUpdated(before, after, by);
+        } else if ("ask".equals(after.kind())) {
+            askUpdated(before, after, by);
         } else if ("chat".equals(after.kind()) && !after.ownerId().equals(by)) {
             chatReacted(before, after, by);
         } else {
             activityUpdated(before, after, by);
+        }
+    }
+
+    /**
+     * "Can I?" answered (let's go / NOOOO / maybe / how about…), begged again with puppy eyes, or
+     * auto-approved because nobody answered in time (`by` is then the server: null member).
+     */
+    private void askUpdated(Item before, Item after, UUID by) {
+        JsonNode old = json.readTree(before.data());
+        JsonNode now = json.readTree(after.data());
+        String title = (now.path("emoji").asString("🙋") + " " + now.path("title").asString("")).trim();
+        String answer = now.path("answer").asString("");
+        String reason = now.path("reason").asString("");
+        UUID asker = after.ownerId();
+        UUID asked;
+        try {
+            asked = UUID.fromString(now.path("to").asString(""));
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        String askerName = members.findById(asker).map(Member::shortName).orElse("");
+        String askedName = members.findById(asked).map(Member::shortName).orElse("");
+        boolean answeredNow = !answer.isBlank() && (!answer.equals(old.path("answer").asString("")) || !reason.equals(old.path("reason").asString("")));
+        if (answeredNow) {
+            boolean auto = now.path("auto").asBoolean(false);
+            String counter = now.path("counter").asString("");
+            PushService.Message m = switch (answer) {
+                case "yes" -> auto
+                        ? new PushService.Message("🤭 Silence means YES!", title + " · " + askedName + " didn't answer in time", "🤭 不说话就是答应啦！", title + " · " + askedName + " 没有及时回复", "ask")
+                        : new PushService.Message("🥳 " + askedName + " said LET'S GO!", reason.isBlank() ? title : title + " · " + reason, "🥳 " + askedName + " 说：冲呀！", reason.isBlank() ? title : title + " · " + reason, "ask");
+                case "no" -> new PushService.Message("🙅 " + askedName + " said NOOOOOO", reason.isBlank() ? title : title + " · " + reason, "🙅 " + askedName + " 说：不要！！！", reason.isBlank() ? title : title + " · " + reason, "ask");
+                case "maybe" -> new PushService.Message("🤔 " + askedName + " said maybe later", reason.isBlank() ? title : title + " · " + reason, "🤔 " + askedName + " 说：晚点再说", reason.isBlank() ? title : title + " · " + reason, "ask");
+                case "counter" -> new PushService.Message("💡 " + askedName + ": how about " + counter + "?", title, "💡 " + askedName + "：换成 " + counter + " 怎么样？", title, "ask");
+                default -> null;
+            };
+            if (m != null) {
+                push.notify(asker, m);
+                if (auto) {
+                    push.notify(asked, new PushService.Message("🤭 Too late, it's a YES", title, "🤭 来不及啦，已经答应了", title, "ask"));
+                }
+            }
+        } else if (now.path("begs").asInt(0) > old.path("begs").asInt(0)) {
+            int begs = now.path("begs").asInt(0);
+            push.notify(asked, new PushService.Message("🥺 " + askerName + " is begging" + (begs > 1 ? " (×" + begs + ")" : ""), title + " · pleeease?",
+                    "🥺 " + askerName + " 在撒娇" + (begs > 1 ? "（第 " + begs + " 次）" : ""), title + " · 求求你嘛？", "ask"));
         }
     }
 
