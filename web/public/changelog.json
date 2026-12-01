@@ -11,7 +11,12 @@
         "zh": "请求被回复时会弹窗告诉你，离开过也会补上"
       }
     ],
-    "fixed": [],
+    "fixed": [
+      {
+        "en": "The server uses less memory, so it shouldn't restart by itself",
+        "zh": "服务器更省内存，不会再自己重启"
+      }
+    ],
     "ui": true
   },
   {

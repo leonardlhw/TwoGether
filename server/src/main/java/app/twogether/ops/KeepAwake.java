@@ -28,15 +28,25 @@ public class KeepAwake {
         this.url = enabled && !baseUrl.isBlank() ? baseUrl.replaceAll("/+$", "") + "/api/status" : null;
     }
 
+    /** The last self-visit (when, and what came back), shown in /api/status to check it works. */
+    private static volatile String last = "none yet";
+
+    public static String lastVisit() {
+        return last;
+    }
+
     @Scheduled(initialDelay = 60_000, fixedDelay = 600_000)
     public void visit() {
         if (url == null) {
+            last = "off (not on Render)";
             return;
         }
         try {
-            http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build(),
-                    HttpResponse.BodyHandlers.discarding());
+            int status = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode();
+            last = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + " " + status;
         } catch (Exception e) {
+            last = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS) + " failed: " + e.getClass().getSimpleName();
             log.info("Keep-awake visit failed (tries again in 10 minutes): {}", e.toString());
         }
     }

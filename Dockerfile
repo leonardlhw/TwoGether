@@ -26,9 +26,11 @@ COPY --from=server /server/target/twogether-server-*.jar twogether.jar
 # Faster start (it matters on the free plan's small CPU): unpack the jar, start the app once to record
 # which classes it loads (a class-data-sharing archive), and reuse that record on every real start.
 RUN java -Djarmode=tools -jar twogether.jar extract --destination app && rm twogether.jar \
-    && cd app && (java -XX:ArchiveClassesAtExit=app.jsa -Dspring.context.exit=onRefresh -jar twogether.jar > /dev/null || true) \
+    && cd app && (java -XX:+UseSerialGC -XX:ArchiveClassesAtExit=app.jsa -Dspring.context.exit=onRefresh -jar twogether.jar > /dev/null || true) \
     && rm -rf data && mkdir data && chown twogether data
 WORKDIR /app/app
 USER twogether
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:SharedArchiveFile=app.jsa", "-XX:MaxRAMPercentage=75", "-jar", "twogether.jar"]
+# Stay well inside the free plan's 512 MB (going over gets the server killed and restarted):
+# a smaller heap, the lightest garbage collector, and caps on class metadata and compiled code.
+ENTRYPOINT ["java", "-XX:SharedArchiveFile=app.jsa", "-XX:MaxRAMPercentage=55", "-XX:+UseSerialGC", "-XX:MaxMetaspaceSize=160m", "-XX:ReservedCodeCacheSize=64m", "-Xss512k", "-jar", "twogether.jar"]

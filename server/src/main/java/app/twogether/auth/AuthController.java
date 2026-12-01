@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class AuthController {
 
-    public record StatusResponse(SpaceService.State state, String upSince) {}
+    public record StatusResponse(SpaceService.State state, String upSince, String lastSelfVisit, String memory) {}
 
     public record SetUpRequest(
             @NotBlank @Size(max = 40) String username,
@@ -76,7 +76,9 @@ public class AuthController {
 
     @GetMapping("/status")
     public StatusResponse status() {
-        return new StatusResponse(space.state(), STARTED.toString());
+        Runtime rt = Runtime.getRuntime();
+        String memory = (rt.totalMemory() - rt.freeMemory()) / 1_048_576 + " / " + rt.maxMemory() / 1_048_576 + " MB";
+        return new StatusResponse(space.state(), STARTED.toString(), app.twogether.ops.KeepAwake.lastVisit(), memory);
     }
 
     @PostMapping("/auth/setup")
