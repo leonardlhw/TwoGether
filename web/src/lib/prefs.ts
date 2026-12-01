@@ -25,6 +25,10 @@ export interface PrefsData {
   usLayout?: { order: string[]; hidden: string[] }
   /** Reminder messages I wrote myself. */
   waterCustom?: string[]
+  /** Share meals I log in Food to our chat (on unless false). */
+  shareMeals?: boolean
+  /** Share moments I post to our chat (on unless false). */
+  shareMoments?: boolean
 }
 
 export function myPrefs(items: Item<PrefsData>[] | null, me: string): Item<PrefsData> | null {

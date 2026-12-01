@@ -13,6 +13,8 @@ export interface MealLogData {
   photoId: string | null
   /** 3 = loved it, 2 = fine, 1 = meh, 0 = not rated. */
   rating: 0 | 1 | 2 | 3
+  /** false: don't also post it in our chat (only sent when adding). */
+  chat?: boolean
 }
 
 export const SLOTS: { id: Slot; emoji: string; label: string }[] = [

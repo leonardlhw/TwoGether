@@ -10,6 +10,7 @@ import { Segmented } from '../../components/Segmented'
 import { AppearanceCard } from './AppearanceCard'
 import { AppIconCard } from './AppIconCard'
 import { NotificationsCard } from './NotificationsCard'
+import { ShareToChatCard } from './ShareToChatCard'
 import { InviteExpiry } from './InviteExpiry'
 import { fullNameOf, type Space } from '../../lib/types'
 
@@ -27,6 +28,7 @@ export function MoreScreen({ space }: { space: Space }) {
       <AppearanceCard />
       <AppIconCard me={space.me} />
       <NotificationsCard me={space.me} />
+      <ShareToChatCard me={space.me} />
       <SpaceForm space={space} />
       <ProfileForm fullName={fullNameOf(me)} nickname={me.nickname ?? ''} birthday={me.birthday} gender={me.gender ?? ''} username={space.myUsername ?? null} />
       {!partner && space.inviteCode && (

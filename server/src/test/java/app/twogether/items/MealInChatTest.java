@@ -33,6 +33,8 @@ class MealInChatTest {
         String sam = call("POST", "/api/auth/setup", null, "{\"username\":\"sam\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}").get("token").asString();
         call("POST", "/api/items", sam, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-12-01\",\"slot\":\"dinner\",\"text\":\"Ramen\",\"who\":\"both\",\"place\":\"Ichiran\",\"photoId\":null,\"rating\":3}}");
         call("POST", "/api/items", sam, "{\"kind\":\"meal_log\",\"visibility\":\"private\",\"data\":{\"date\":\"2026-12-01\",\"slot\":\"snack\",\"text\":\"Secret cake\",\"who\":\"both\",\"place\":\"\",\"photoId\":null,\"rating\":0}}");
+        // "Also share in chat" unticked: stays out of the chat.
+        call("POST", "/api/items", sam, "{\"kind\":\"meal_log\",\"data\":{\"date\":\"2026-12-01\",\"slot\":\"lunch\",\"text\":\"Quiet salad\",\"who\":\"both\",\"place\":\"\",\"photoId\":null,\"rating\":0,\"chat\":false}}");
         JsonNode chat = call("GET", "/api/items?kind=chat", sam, null);
         java.util.List<String> meals = new java.util.ArrayList<>();
         for (JsonNode m : chat) if (m.get("data").has("meal")) meals.add(m.get("data").get("meal").get("text").asString() + "@" + m.get("data").get("meal").get("place").asString());

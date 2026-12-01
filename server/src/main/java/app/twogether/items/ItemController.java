@@ -162,6 +162,9 @@ public class ItemController {
             return;
         }
         JsonNode m = json.readTree(meal.data());
+        if (!m.path("chat").asBoolean(true)) {
+            return; // "Also share in chat" was unticked
+        }
         var card = json.createObjectNode();
         card.put("id", meal.id().toString());
         for (String f : new String[] {"date", "slot", "text", "who", "place"}) {

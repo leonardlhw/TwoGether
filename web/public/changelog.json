@@ -3,6 +3,17 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Settings → Share to chat: choose whether meals and moments you add also appear in chat (on by default), and untick \"Also share in chat\" for any single one",
+        "zh": "设置 → 分享到聊天：选择你添加的餐点和瞬间是否也出现在聊天里（默认开启），单次也可以取消勾选“同时分享到聊天”"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "When your partner opens your letter you get a phone notification and an in-app one, and it's listed in 🔔",
         "zh": "对方打开你的信时，手机和 App 里都会通知你，🔔 列表里也会显示"
       }

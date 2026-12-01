@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useSpace } from '../../lib/hooks'
+import { useShareDefault } from '../more/ShareToChatCard'
 import { api } from '../../lib/api'
 import { t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
@@ -16,6 +18,10 @@ export function MomentComposer({ onClose, onPosted }: { onClose: () => void; onP
   const [text, setText] = useState('')
   const [bg, setBg] = useState('rose')
   const [busy, setBusy] = useState(false)
+  const me = useSpace().data?.me ?? ''
+  const shareDefault = useShareDefault(me, 'shareMoments')
+  const [shareChat, setShareChat] = useState<boolean | null>(null)
+  const sharing = shareChat ?? shareDefault
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -47,8 +53,8 @@ export function MomentComposer({ onClose, onPosted }: { onClose: () => void; onP
           ? { photoId: await api.uploadPhoto(file), text: '', bg: '', caption: caption.trim() }
           : { photoId: null, text: text.trim(), bg, caption: '' }
       const posted = await api.addItem<MomentData>('moment', data)
-      // Let my partner know in chat too: a little card they can tap to watch it.
-      await api
+      // Let my partner know in chat too: a little card they can tap to watch it (unless I said no).
+      if (sharing) await api
         .addItem('chat', { moment: { id: posted.id, photoId: data.photoId, text: data.text, bg: data.bg, caption: data.caption } })
         .catch(() => {})
       celebrate(['📸', '✨', '💕'], null, 20)
@@ -132,6 +138,10 @@ export function MomentComposer({ onClose, onPosted }: { onClose: () => void; onP
                 maxLength={150}
               />
             )}
+            <label className="moment-share">
+              <input type="checkbox" checked={sharing} onChange={(e) => setShareChat(e.target.checked)} />
+              💬 {t('Also share in chat')}
+            </label>
             {error && <p className="story-error">{error}</p>}
             <div className="moment-actions">
               <button className="button" onClick={() => (mode === 'photo' ? fileInput.current?.click() : setMode('pick'))} disabled={busy}>

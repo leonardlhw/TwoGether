@@ -1,6 +1,7 @@
 import { Skeleton } from '../../components/Skeleton'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Avatar } from '../avatar/Avatar'
+import { useShareDefault } from '../more/ShareToChatCard'
 import { avatarOf, personEmoji, type AvatarData } from '../avatar/avatarLogic'
 import { Field } from '../../components/Field'
 import { PhotoViewer } from '../../components/PhotoViewer'
@@ -304,12 +305,21 @@ function MealSheet(props: {
   const photo = usePhotoUrl(photoId)
   const picker = usePhotoPicker((ids) => setPhotoId(ids[0] ?? null), { multiple: false })
   const { busy, error, run } = useSubmit()
+  const shareDefault = useShareDefault(space.me, 'shareMeals')
+  const [shareChat, setShareChat] = useState(shareDefault)
+  // My setting may load after the form opens: follow it until I change the box myself.
+  const touched = useRef(false)
+  useEffect(() => {
+    if (!touched.current) setShareChat(shareDefault)
+  }, [shareDefault])
 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
     const data: MealLogData = { date, slot, text: text.trim(), who, place: place.trim(), photoId, rating }
-    if (await run(() => (editing.item ? api.updateItem(editing.item.id, data) : api.addItem('meal_log', data)))) {
+    // Unticked: the server leaves it out of our chat.
+    const created = shareChat ? data : { ...data, chat: false }
+    if (await run(() => (editing.item ? api.updateItem(editing.item.id, data) : api.addItem('meal_log', created)))) {
       if (!editing.item) celebrate([SLOTS.find((s) => s.id === slot)!.emoji, '😋', '✨'], null, 14)
       props.onSaved(date)
       onClose()
@@ -396,6 +406,15 @@ function MealSheet(props: {
         </div>
         {picker.error && <p className="error">{picker.error}</p>}
         <Field label={t('Day')} type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        {!editing.item && (
+          <label className="check">
+            <input type="checkbox" checked={shareChat} onChange={(e) => {
+                touched.current = true
+                setShareChat(e.target.checked)
+              }} />
+            💬 {t('Also share in chat')}
+          </label>
+        )}
         {error && <p className="error">{error}</p>}
         <button className="button primary" disabled={busy || picker.busy || !text.trim()}>
           {busy ? t('Saving…') : editing.item ? t('Save') : t('Add')}
