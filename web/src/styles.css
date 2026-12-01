@@ -6017,3 +6017,11 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .quick-customise li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
 .quick-customise li.off { opacity: 0.55; }
 .quick-move { display: flex; gap: 4px; flex: none; }
+
+/* Opening the app with the sleep timer on: good morning (or still awake?) */
+.wake-popup.morning { border-color: #f6c453; }
+.wake-popup.short { border-color: #f0a35e; }
+.wake-popup.night { border-color: #7c83db; }
+.wake-icon { font-size: 3rem; line-height: 1; animation: wake-bob 2.4s ease-in-out infinite; }
+@keyframes wake-bob { 50% { transform: translateY(-5px) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .wake-icon { animation: none; } }

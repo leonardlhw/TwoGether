@@ -3,6 +3,17 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Open the app with your sleep timer on and it asks: good morning (with how long you slept, and a heads-up after a short night), not asleep yet (start again from now), going back to sleep, or I woke up earlier",
+        "zh": "睡眠计时开着时打开 App，会问你：早安（显示睡了多久，睡太少也会提醒）、还没睡着（从现在重新计时）、继续睡，或我更早就醒了"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Quick add (+ on Us): Going to bed / Good morning and the poop timer, one tap each",
         "zh": "快捷添加（“我们”页的 +）：新增“去睡觉 / 早安”和便便计时，一键完成"
       },
