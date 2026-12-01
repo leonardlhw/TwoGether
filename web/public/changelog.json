@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-01",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Shorter button in the good morning dialog: \"Not asleep yet\"",
+        "zh": "早安弹窗的按钮更简短：“还没睡着”"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
     "new": [
       {
         "en": "Open the app with your sleep timer on and it asks: good morning (with how long you slept, and a heads-up after a short night), not asleep yet (start again from now), going back to sleep, or I woke up earlier",

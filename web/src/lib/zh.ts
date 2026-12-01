@@ -1373,7 +1373,7 @@ export const zh: Record<string, string> = {
   "That’s a short night. Take it easy today 💛": "昨晚睡得太少了，今天别太累 💛",
   "Hope you slept well 💕": "希望你睡得好 💕",
   "I’m awake": "我醒了",
-  "Not asleep yet, start again from now": "还没睡着，从现在重新计时",
+  "Not asleep yet": "还没睡着",
   "Going back to sleep": "继续睡",
   "I woke up earlier…": "我更早就醒了……",
   "I woke up at": "我醒来的时间",

@@ -123,7 +123,7 @@ export function WakeUpPopup({ space }: { space: Space }) {
   )
   const notYetBtn = (
     <button className={notYet ? 'button primary' : 'button'} onClick={restart} disabled={busy}>
-      🌙 {t('Not asleep yet, start again from now')}
+      🌙 {t('Not asleep yet')}
     </button>
   )
 
