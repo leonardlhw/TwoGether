@@ -51,8 +51,11 @@ public class SpaceController {
     private final MemberRepository members;
     private final app.twogether.auth.TokenService tokens;
 
+    private final app.twogether.items.AutoLetters autoLetters;
+
     public SpaceController(SpaceService space, ItemRepository items, LiveHub hub, JsonMapper json, PushService push, MemberRepository members,
-            app.twogether.auth.TokenService tokens) {
+            app.twogether.auth.TokenService tokens, app.twogether.items.AutoLetters autoLetters) {
+        this.autoLetters = autoLetters;
         this.tokens = tokens;
         this.space = space;
         this.items = items;
@@ -64,7 +67,17 @@ public class SpaceController {
 
     @GetMapping("/space")
     public SpaceView get(@AuthenticationPrincipal UUID me) {
-        return space.view(me);
+        SpaceView view = space.view(me);
+        // Opening the app: back after 3+ days away? Then the partner's "welcome back" letters go out.
+        UUID mySpace = space.spaceOf(me);
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                autoLetters.seen(me, mySpace, java.time.Instant.now());
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(SpaceController.class).warn("Welcome-back letters failed: {}", e.toString());
+            }
+        });
+        return view;
     }
 
     /** Replaces our space's name and start date (send both). */

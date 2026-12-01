@@ -3,6 +3,21 @@
     "date": "2026-12-01",
     "new": [
       {
+        "en": "Automatic letters can now also be sent when your partner sends a kiss, says LET'S GO to your Can I?, does a chore, goes to bed, or comes back after 3+ days away",
+        "zh": "自动情书现在也可以在对方送亲亲、答应你的“可以吗？”、做家务、去睡觉，或离开 3 天以上再回来时送出"
+      },
+      {
+        "en": "Chat shows your partner's avatar face next to their name at the top",
+        "zh": "聊天顶部名字旁边会显示对方的头像"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-01",
+    "new": [
+      {
         "en": "Chores: tap Done and pick \"Sam did it 💕\" when your partner did it for you. The points go to them, with a thank-you notification",
         "zh": "家务：点“完成”后选“Sam 做的 💕”，对方帮你做的就记给对方，并收到一句谢谢"
       }

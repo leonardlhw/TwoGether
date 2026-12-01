@@ -15,8 +15,9 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Letters written ahead of time ("letter_auto", private to the writer until sent) that go out by
- * themselves when the partner does something: taps Thinking of you, sends the daily love, sends a
- * hug, or logs a rough/low mood. Once, or every time (at most once every 6 hours).
+ * themselves when the partner does something: taps Thinking of you, sends the daily love, a hug or
+ * a kiss, logs a rough/low mood, says LET'S GO to a "Can I?", does a chore, goes to bed, or comes
+ * back after 3+ days away. Once, or every time (at most once every 6 hours).
  */
 @Service
 public class AutoLetters {
@@ -29,39 +30,92 @@ public class AutoLetters {
     private final JsonMapper json;
     private final LiveHub hub;
     private final Notifier notifier;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
+    /** Away this long, then back: "welcome back" letters. */
+    static final Duration AWAY = Duration.ofDays(3);
 
-    public AutoLetters(ItemRepository items, JsonMapper json, LiveHub hub, Notifier notifier) {
+    public AutoLetters(ItemRepository items, JsonMapper json, LiveHub hub, Notifier notifier, org.springframework.jdbc.core.simple.JdbcClient jdbc) {
+        this.jdbc = jdbc;
         this.items = items;
         this.json = json;
         this.hub = hub;
         this.notifier = notifier;
     }
 
-    /** What kind of moment this new item is, for automatic letters (null: none). */
-    String triggerOf(Item item) {
+    /** Who did what, for automatic letters. */
+    record Moment(String trigger, UUID actor) {}
+
+    /** What kind of moment this new item is, and whose (null: none). */
+    Moment momentOf(Item item) {
         if (!item.isShared()) {
             return null;
         }
         JsonNode d = json.readTree(item.data());
-        return switch (item.kind()) {
+        UUID owner = item.ownerId();
+        String trigger = switch (item.kind()) {
             case "nudge" -> d.path("thinking").asBoolean(false) ? "thinking" : null;
             case "love_tap" -> "love";
-            case "chat" -> "hug".equals(d.path("avatar").path("action").asString("")) ? "hug" : null;
+            case "chat" -> switch (d.path("avatar").path("action").asString("")) {
+                case "hug" -> "hug";
+                case "kiss" -> "kiss";
+                default -> null;
+            };
             case "mood" -> d.path("level").asInt(3) <= 2 ? "sad" : null;
+            case "sleep" -> d.path("end").isNull() || d.path("end").asString("").isBlank() ? "bedtime" : null;
+            case "chore_done" -> d.path("bonus").asBoolean(false) ? null : "chore";
             default -> null;
         };
+        if (trigger == null) {
+            return null;
+        }
+        // A chore counts for whoever did it (I can tick "Sam did it"); done together counts for nobody.
+        if ("chore".equals(trigger)) {
+            String by = d.path("by").asString("");
+            if ("both".equals(by)) {
+                return null;
+            }
+            try {
+                return new Moment(trigger, by.isBlank() ? owner : UUID.fromString(by));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+        return new Moment(trigger, owner);
+    }
+
+    /** Kept for the tests and older callers: just the kind of moment. */
+    String triggerOf(Item item) {
+        Moment m = momentOf(item);
+        return m == null ? null : m.trigger();
     }
 
     /** Someone did something: send any letter their partner prepared for that moment. */
-    public synchronized void onCreated(Item item) {
-        String trigger = triggerOf(item);
-        if (trigger == null || item.spaceId() == null) {
+    public void onCreated(Item item) {
+        Moment m = momentOf(item);
+        if (m != null && item.spaceId() != null) {
+            fire(item.spaceId(), m.actor(), m.trigger());
+        }
+    }
+
+    /** A change: "Can I?" answered LET'S GO by the person asked (not "silence means yes"). */
+    public void onUpdated(Item before, Item after, UUID by) {
+        if (!"ask".equals(after.kind()) || after.spaceId() == null || by == null) {
             return;
         }
-        UUID by = item.ownerId();
+        JsonNode old = json.readTree(before.data());
+        JsonNode now = json.readTree(after.data());
+        boolean saidYes = "yes".equals(now.path("answer").asString("")) && !"yes".equals(old.path("answer").asString(""))
+                && !now.path("auto").asBoolean(false);
+        if (saidYes) {
+            fire(after.spaceId(), by, "yes");
+        }
+    }
+
+    /** Sends every letter in `space` written for `actor` that this moment (`trigger`) unlocks. */
+    public synchronized void fire(UUID space, UUID by, String trigger) {
         Instant now = Instant.now();
         for (Item template : items.allOfKindEverywhere(KIND)) {
-            if (!item.spaceId().equals(template.spaceId()) || template.ownerId().equals(by)) {
+            if (!space.equals(template.spaceId()) || template.ownerId().equals(by)) {
                 continue;
             }
             JsonNode t = json.readTree(template.data());
@@ -104,6 +158,40 @@ public class AutoLetters {
             hub.changed(template.spaceId(), Letters.KIND);
             hub.changed(template.spaceId(), KIND, template.ownerId());
             notifier.itemCreated(sentLetter);
+        }
+    }
+
+    /**
+     * The app was opened by `member`. Remembers when (at most every 10 minutes); if their last visit
+     * was 3+ days ago, sends their "welcome back" letters.
+     */
+    public void seen(UUID member, UUID space, Instant now) {
+        if (member == null || space == null) {
+            return;
+        }
+        String key = "seen:" + member;
+        Instant last = jdbc.sql("select setting_value from app_settings where setting_name = ?").param(key).query(String.class).optional()
+                .map(v -> {
+                    try {
+                        return Instant.parse(v);
+                    } catch (RuntimeException e) {
+                        return null;
+                    }
+                })
+                .orElse(null);
+        if (last != null && Duration.between(last, now).compareTo(Duration.ofMinutes(10)) < 0) {
+            return;
+        }
+        int changed = jdbc.sql("update app_settings set setting_value = ? where setting_name = ?").params(now.toString(), key).update();
+        if (changed == 0) {
+            try {
+                jdbc.sql("insert into app_settings (setting_name, setting_value) values (?, ?)").params(key, now.toString()).update();
+            } catch (RuntimeException e) {
+                return; // the other phone just did it
+            }
+        }
+        if (last != null && Duration.between(last, now).compareTo(AWAY) >= 0) {
+            fire(space, member, "back");
         }
     }
 }

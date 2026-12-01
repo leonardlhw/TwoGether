@@ -235,6 +235,7 @@ public class ItemController {
         items.update(id, updated.visibility(), updated.data(), updated.updatedAt());
         announce(updated, old.isShared() || updated.isShared());
         later(() -> notifier.itemUpdated(old, updated, me));
+        later(() -> autoLetters.onUpdated(old, updated, me));
         watchBudget(updated);
         return updated;
     }

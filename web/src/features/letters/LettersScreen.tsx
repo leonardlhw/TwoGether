@@ -39,6 +39,11 @@ const AUTO_REASONS: Record<AutoLetterData['trigger'], string> = {
   love: '❤️ You sent {name} your love, and this was waiting for you',
   hug: '🤗 You sent {name} a hug, so here’s one back in words',
   sad: '😢 You were feeling low, so {name} left this to cheer you up',
+  kiss: '😘 You sent {name} a kiss, and this one came back',
+  yes: '🥳 You said LET’S GO to {name}, so here’s a thank-you',
+  chore: '🧽 You did a chore, so {name} left you a thank-you',
+  bedtime: '🌙 Bedtime, so {name} left you a goodnight letter',
+  back: '🏡 You’ve been away a few days, and {name} missed you',
 }
 export const AUTO_REASON_TEXTS = Object.values(AUTO_REASONS)
 export function autoReason(trigger: AutoLetterData['trigger'] | undefined, name: string): string | null {
@@ -382,7 +387,7 @@ export interface AutoLetterData {
   to: string
   title: string
   body: string
-  trigger: 'thinking' | 'love' | 'hug' | 'sad'
+  trigger: 'thinking' | 'love' | 'hug' | 'sad' | 'kiss' | 'yes' | 'chore' | 'bedtime' | 'back'
   /** Send it only the first time, or every time (at most every 6 hours). */
   once: boolean
   sentCount?: number
@@ -394,6 +399,11 @@ const TRIGGERS: { value: AutoLetterData['trigger']; emoji: string; label: string
   { value: 'love', emoji: '❤️', label: 'When they send the daily love' },
   { value: 'hug', emoji: '🤗', label: 'When they send a hug' },
   { value: 'sad', emoji: '😢', label: 'When they’re feeling low' },
+  { value: 'kiss', emoji: '😘', label: 'When they send a kiss' },
+  { value: 'yes', emoji: '🥳', label: 'When they say LET’S GO to your Can I?' },
+  { value: 'chore', emoji: '🧽', label: 'When they do a chore' },
+  { value: 'bedtime', emoji: '🌙', label: 'When they go to bed' },
+  { value: 'back', emoji: '🏡', label: 'When they’re back after 3+ days away' },
 ]
 export const AUTO_TRIGGER_LABELS = TRIGGERS.map((x) => x.label)
 

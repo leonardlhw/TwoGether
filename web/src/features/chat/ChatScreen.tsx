@@ -1,5 +1,6 @@
 import { actionOf, avatarOf, type AvatarData } from '../avatar/avatarLogic'
 import { AvatarScene } from '../avatar/AvatarScene'
+import { Avatar as AvatarFigure } from '../avatar/Avatar'
 import { describeEvent, logChatEvent, type ChatEventData } from './chatEvents'
 import { nearBottom, onAnyScroll, scroller, scrollToBottom } from '../../lib/scroll'
 import { currentStatus, type StatusData } from '../status/statusLogic'
@@ -146,6 +147,23 @@ export function preview(d: ChatData): string {
 }
 
 /** "online" / "typing…" under the partner's name at the top of the chat. */
+/** My partner's avatar face at the top of the chat (like on Us), with the green dot when they're online. */
+export function ChatFace({ space }: { space: Space }) {
+  const partner = space.members.find((m) => m.id !== space.me)
+  const avatars = useItems<AvatarData>('avatar')
+  const { online } = usePresence(partner?.id)
+  if (!partner) return null
+  const index = Math.max(0, space.members.findIndex((m) => m.id === partner.id))
+  return (
+    <span className="chat-face" aria-hidden>
+      <span className="chat-face-img">
+        <AvatarFigure data={avatarOf(avatars.data, partner.id, index, partner.gender)} full={false} />
+      </span>
+      {online && <span className="chat-face-dot" />}
+    </span>
+  )
+}
+
 export function ChatPresence({ space }: { space: Space }) {
   const partner = space.members.find((m) => m.id !== space.me)
   const { online, typing } = usePresence(partner?.id)

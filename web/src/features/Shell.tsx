@@ -9,7 +9,7 @@ import { useSyncTimeZone } from '../lib/prefs'
 import { PullToRefresh } from '../components/PullToRefresh'
 import { t } from '../lib/i18n'
 import type { Space } from '../lib/types'
-import { ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
+import { ChatFace, ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
 import { markChat, statusOf, type ChatStatusData } from './chat/chatStatus'
 import { LeaveBanner } from './more/LeaveBanner'
 import { InAppBanner } from '../components/InAppBanner'
@@ -206,6 +206,7 @@ export function Shell({ space }: { space: Space }) {
             ‹
           </button>
         )}
+        {tab === 'chat' && <ChatFace space={space} />}
         <div className="title-block">
           <h1>{title}</h1>
           {tab === 'chat' && <ChatPresence space={space} />}

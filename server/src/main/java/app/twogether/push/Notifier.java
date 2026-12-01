@@ -412,6 +412,11 @@ public class Notifier {
             case "love" -> "You sent " + name + " your love, and this was waiting for you";
             case "hug" -> "You sent " + name + " a hug, so here's one back in words";
             case "sad" -> "You were feeling low, so " + name + " left this to cheer you up";
+            case "kiss" -> "You sent " + name + " a kiss, and this one came back";
+            case "yes" -> "You said LET'S GO to " + name + ", so here's a thank-you";
+            case "chore" -> "You did a chore, so " + name + " left you a thank-you";
+            case "bedtime" -> "Bedtime, so " + name + " left you a goodnight letter";
+            case "back" -> "You've been away a few days, and " + name + " missed you";
             default -> name + " wrote it ahead of time, just for this moment";
         };
         String whyZh = switch (trigger) {
@@ -419,6 +424,11 @@ public class Notifier {
             case "love" -> "你给 " + name + " 送了爱，这封信一直在等你";
             case "hug" -> "你给 " + name + " 一个抱抱，这是用文字回给你的抱抱";
             case "sad" -> "你心情不好，" + name + " 留了这封信给你打气";
+            case "kiss" -> "你给 " + name + " 一个亲亲，这封信回给你";
+            case "yes" -> "你答应了 " + name + "，这是一封谢谢信";
+            case "chore" -> "你做了家务，" + name + " 留了一封谢谢信";
+            case "bedtime" -> "睡觉时间到，" + name + " 留了一封晚安信";
+            case "back" -> "你离开了几天，" + name + " 好想你";
             default -> name + " 提前写好了，就为了这一刻";
         };
         String suffix = title.isBlank() ? "" : " · " + title;
