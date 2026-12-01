@@ -663,8 +663,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
             }}
             aria-label={newWhileAway ? t('{n} new messages, go to the latest', { n: newWhileAway }) : t('Go to the latest message')}
           >
-            {newWhileAway > 0 && <span className="chat-latest-count">{newWhileAway > 99 ? '99+' : newWhileAway}</span>}
-            <span aria-hidden>↓</span>
+            {newWhileAway > 0 ? <span aria-hidden>{newWhileAway > 99 ? '99+' : newWhileAway}</span> : <span aria-hidden>↓</span>}
           </button>,
           document.body,
         )}

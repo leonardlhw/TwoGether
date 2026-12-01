@@ -5681,7 +5681,7 @@ button.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent)
 
 /* Chat: back to the latest message, with how many new ones came in. */
 .chat-latest {
-  position: fixed; left: 50%; transform: translateX(-50%); z-index: 905;
+  position: fixed; right: 14px; z-index: 1000;
   bottom: calc(var(--composer-h, 64px) + var(--tabbar-h, 64px) + 14px + var(--kb, 0px));
   width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: 1.2rem; font-weight: 700;
@@ -5696,3 +5696,6 @@ body.chat-typing .chat-latest { bottom: calc(var(--composer-h, 64px) + env(safe-
   min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff);
   font-size: 0.75rem; font-weight: 700; line-height: 22px; text-align: center;
 }
+
+/* New messages: just the number (in the accent colour), no arrow. */
+.chat-latest.has-new { font-size: 0.95rem; }
