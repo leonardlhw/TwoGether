@@ -3,6 +3,22 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Chat photos: see it big first and type words on it (like a moment), then send. The words show on the photo in chat and in the notification",
+        "zh": "聊天照片：先大图预览，可以在上面写字（像动态一样）再发送，文字会显示在聊天照片上和通知里"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Chat stays at the bottom when a photo you just sent finishes loading",
+        "zh": "刚发的照片加载完后，聊天会停在最底部"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Plan to eat: a phone reminder to both of you half an hour before the planned meal (breakfast 7:30, lunch 11:30, snack 3 pm, dinner 5:30 pm, supper 9:30 pm; no meal picked: 10 am)",
         "zh": "想吃清单：计划的那一餐前半小时提醒你们俩（早餐 7:30、午餐 11:30、零食 15:00、晚餐 17:30、宵夜 21:30；没选哪一餐则上午 10 点）"
       }

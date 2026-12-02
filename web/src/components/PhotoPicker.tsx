@@ -8,14 +8,14 @@ import { uploadPhotos } from '../lib/photos'
  */
 export function usePhotoPicker(
   onUploaded: (photoIds: string[]) => void | Promise<void>,
-  options: { multiple?: boolean; max?: number; type?: 'image/jpeg' | 'image/png'; limit?: number } = {},
+  options: { multiple?: boolean; max?: number; type?: 'image/jpeg' | 'image/png'; limit?: number; review?: (files: File[]) => void } = {},
 ) {
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const multiple = options.multiple ?? true
 
-  async function handle(files: FileList) {
+  async function handle(files: FileList | File[]) {
     setError(null)
     const chosen = [...files].slice(0, options.limit ?? 30)
     try {
@@ -38,7 +38,11 @@ export function usePhotoPicker(
       hidden
       onChange={(e) => {
         const files = e.target.files
-        if (files?.length) handle(files)
+        // With a review step (e.g. add words first), hand the photos over; upload() sends them later.
+        if (files?.length) {
+          if (options.review) options.review([...files].slice(0, options.limit ?? 30))
+          else void handle(files)
+        }
         e.target.value = ''
       }}
     />
@@ -50,5 +54,5 @@ export function usePhotoPicker(
       : t('Uploading…')
     : null
 
-  return { pick: () => input.current?.click(), busy: progress !== null, status, error, element }
+  return { pick: () => input.current?.click(), upload: handle, busy: progress !== null, status, error, element }
 }

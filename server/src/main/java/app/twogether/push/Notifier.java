@@ -93,6 +93,9 @@ public class Notifier {
                 } else if (!sticker.isBlank()) {
                     body = "😊 Sent a sticker";
                     bodyZh = "😊 发了一个贴图";
+                } else if (!data.path("caption").asString("").isBlank()) {
+                    body = "📷 " + data.path("caption").asString(); // a photo with words on it
+                    bodyZh = body;
                 } else {
                     body = "📷 Photo";
                     bodyZh = "📷 照片";

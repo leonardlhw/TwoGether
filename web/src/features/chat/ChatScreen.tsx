@@ -42,6 +42,8 @@ import { VoiceNote } from './VoiceNote'
 export interface ChatData {
   text?: string
   photoId?: string
+  /** Words on the photo (typed before sending, like a moment). */
+  caption?: string
   /** See stickers.ts: 'e:🥰', 'w:Miss you 🥺' or 'p:<photoId>'. */
   sticker?: string
   /** A voice message (stored like a photo) and its length in seconds. */
@@ -138,7 +140,7 @@ export function preview(d: ChatData): string {
   if (d.doodle) return `✏️ ${t('Doodle')}`
   if (d.unsent) return `🚫 ${t('Message unsent')}`
   if (d.viewOnce) return `📸 ${t('View-once photo')}`
-  if (d.photoId) return `📷 ${t('Photo')}`
+  if (d.photoId) return `📷 ${d.caption || t('Photo')}`
   if (d.moment) return `📸 ${t('Shared a moment')}`
   if (d.meal) return `${SLOTS.find((x) => x.id === d.meal!.slot)?.emoji ?? '🍽️'} ${d.meal.text}`
   if (d.avatar) return `${actionOf(d.avatar.action).emoji} ${t(actionOf(d.avatar.action).label)}`
@@ -312,10 +314,18 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   const closeDoodle = useCallback(() => setDoodling(false), [])
   const closeTheme = useCallback(() => setThemeOpen(false), [])
   const closeActions = useCallback(() => setActing(null), [])
-  const photos = usePhotoPicker(async (ids) => {
-    for (const photoId of ids) await api.addItem<ChatData>('chat', { photoId })
-    props.onSent()
-  })
+  // Photos: look first and add words on them (like a moment), then send.
+  const [reviewing, setReviewing] = useState<File[] | null>(null)
+  const captionRef = useRef('')
+  const photos = usePhotoPicker(
+    async (ids) => {
+      const caption = captionRef.current.trim()
+      for (const [i, photoId] of ids.entries()) await api.addItem<ChatData>('chat', i === 0 && caption ? { photoId, caption } : { photoId })
+      captionRef.current = ''
+      props.onSent()
+    },
+    { review: (files) => setReviewing(files) },
+  )
   const viewOncePicker = usePhotoPicker(async (ids) => {
     if (ids[0]) await api.addItem<ChatData>('chat', { photoId: ids[0], viewOnce: true, viewed: false })
     props.onSent()
@@ -412,8 +422,11 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
     const toBottom = () => scrollToBottom()
     toBottom()
     const timers = [60, 250, 600].map((ms) => setTimeout(toBottom, ms))
-    const onLoad = () => {
-      if (Date.now() - openedAt.current < 2500 || nearBottom(160)) toBottom()
+    const onLoad = (e: Event) => {
+      // The newest message's photo grew once it loaded: stay at the bottom if we were there.
+      const newest = [...document.querySelectorAll('.bubble')].at(-1)
+      const newestGrew = atBottom.current && e.target instanceof Node && !!newest?.contains(e.target)
+      if (Date.now() - openedAt.current < 2500 || nearBottom(160) || newestGrew) toBottom()
     }
     document.addEventListener('load', onLoad, true) // images load without bubbling, so listen while capturing
     return () => {
@@ -902,6 +915,18 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
           }}
         />
       )}
+      {reviewing && (
+        <PhotoCaptionSheet
+          files={reviewing}
+          onClose={() => setReviewing(null)}
+          onSend={(caption) => {
+            captionRef.current = caption
+            const files = reviewing
+            setReviewing(null)
+            void photos.upload(files)
+          }}
+        />
+      )}
       {photoMenu && (
         <Sheet title={t('Send a photo')} onClose={() => setPhotoMenu(false)}>
           <div className="action-list">
@@ -1246,7 +1271,7 @@ function Message(props: {
     >
       {d.bot && <span className="bot-name">🤖 TwoGether AI</span>}
       {quote}
-      {d.photoId && <ChatPhoto photoId={d.photoId} onOpen={props.onOpenPhoto} />}
+      {d.photoId && <ChatPhoto photoId={d.photoId} caption={d.caption} onOpen={props.onOpenPhoto} />}
       {d.moment && <MomentCard moment={d.moment} onOpen={() => props.onOpenMoment(d.moment!.id)} />}
       {d.meal && <MealCard meal={d.meal} nameOf={props.nameOf} />}
       {d.audioId && (
@@ -1301,19 +1326,71 @@ function dayLabel(iso: string) {
   return formatDate(day, today)
 }
 
-function ChatPhoto({ photoId, onOpen }: { photoId: string; onOpen: () => void }) {
+function ChatPhoto({ photoId, caption, onOpen }: { photoId: string; caption?: string; onOpen: () => void }) {
   const url = usePhotoUrl(photoId)
-  return url ? (
+  if (!url) return <span className="chat-photo-loading" />
+  const img = (
     <img
       src={url}
-      alt=""
+      alt={caption ?? ''}
       onClick={(e) => {
         e.stopPropagation()
         onOpen()
       }}
     />
-  ) : (
-    <span className="chat-photo-loading" />
+  )
+  if (!caption) return img
+  return (
+    <span className="chat-photo-captioned">
+      {img}
+      <span className="chat-photo-caption">{caption}</span>
+    </span>
+  )
+}
+
+/** Before sending photos: see the first one big and type words on it, like a moment. */
+function PhotoCaptionSheet({ files, onClose, onSend }: { files: File[]; onClose: () => void; onSend: (caption: string) => void }) {
+  const [caption, setCaption] = useState('')
+  const [preview, setPreview] = useState('')
+  useEffect(() => {
+    const url = URL.createObjectURL(files[0])
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [files])
+  return createPortal(
+    <div className="story composer-story" role="dialog" aria-modal="true" aria-label={t('Send a photo')}>
+      <div className="story-card">
+        <div className="story-top">
+          <div className="story-head">
+            <strong>{files.length > 1 ? t('{n} photos', { n: files.length }) : t('Photo')}</strong>
+            <button className="story-close" onClick={onClose} aria-label={t('Close')}>
+              ×
+            </button>
+          </div>
+        </div>
+        <div className="story-media">
+          {preview && <img className="story-bg" src={preview} alt="" aria-hidden />}
+          {preview && <img className="story-photo" src={preview} alt="" />}
+          {caption.trim() && <p className="story-caption">{caption}</p>}
+        </div>
+        <div className="story-bottom">
+          <form
+            className="story-reply"
+            onSubmit={(e) => {
+              e.preventDefault()
+              onSend(caption)
+            }}
+          >
+            <input autoFocus value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={t('Type something on it…')} aria-label={t('Type something on it…')} maxLength={150} />
+            <button type="submit" aria-label={t('Send')}>
+              ↑
+            </button>
+          </form>
+          {files.length > 1 && <p className="muted small photo-caption-hint">{t('The words go on the first photo.')}</p>}
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
 

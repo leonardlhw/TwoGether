@@ -6120,3 +6120,11 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .ask-then-lines ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.9rem; }
 .ask-action { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
 .ask-action legend { padding: 0 6px; font-weight: 700; font-size: 0.9rem; }
+
+/* Words on a chat photo (typed before sending, like a moment) */
+.chat-photo-captioned { position: relative; display: block; }
+.chat-photo-caption {
+  position: absolute; left: 8px; right: 8px; bottom: 10px; text-align: center; color: #fff; font-weight: 700;
+  font-size: 0.95rem; line-height: 1.3; text-shadow: 0 1px 6px rgb(0 0 0 / 0.75); overflow-wrap: anywhere; pointer-events: none;
+}
+.photo-caption-hint { margin: 0; text-align: center; color: #fffc; }

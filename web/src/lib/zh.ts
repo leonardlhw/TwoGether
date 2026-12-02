@@ -506,6 +506,8 @@ export const zh: Record<string, string> = {
   "active {when}": "{when}在线",
   "Add your pet": "添加宠物",
   "Pet ID": "宠物 ID",
+  "Type something on it…": "在照片上写点什么…",
+  "The words go on the first photo.": "文字会写在第一张照片上。",
   "{meal}: {what}": "{meal}：{what}",
   "Plan to eat: {what}": "想吃：{what}",
   "A YES also adds:": "答应的话还会加上：",
