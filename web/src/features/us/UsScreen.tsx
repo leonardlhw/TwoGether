@@ -1,5 +1,5 @@
 import { removeWithUndo } from '../../lib/toast'
-import { Fragment, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { showToast } from '../../lib/toast'
 import { Sheet } from '../../components/Sheet'
@@ -49,6 +49,7 @@ import { MonthsaryCard } from './MonthsaryCard'
 import { QuickAdd } from './QuickAdd'
 import { LoveCheckIn } from './LoveCheckIn'
 import { MomentsBar } from '../moments/MomentsBar'
+import { onOpenMyMood } from './moodEvents'
 import { CheckInCard } from './CheckInCard'
 import { latestMood, moodDays, moodFor, MOOD_REASONS, MOODS, quickReplies, reasonOf, topReasons } from './moods'
 import { t } from '../../lib/i18n'
@@ -371,6 +372,8 @@ const NOTE_MS = 24 * 3_600_000
  */
 function MoodNote({ member, mine, latest, onSaved }: { member: Member; mine: boolean; latest: Item<MoodData> | null; onSaved: () => void }) {
   const [open, setOpen] = useState(false)
+  // "How I'm feeling today" in Do now opens my form too.
+  useEffect(() => (mine ? onOpenMyMood(() => setOpen(true)) : undefined), [mine])
   const fresh = latest && Date.now() - new Date(latest.createdAt).getTime() < NOTE_MS ? latest : null
   if (!fresh && !mine) return null
   const m = fresh ? moodFor(fresh.data.level) : null

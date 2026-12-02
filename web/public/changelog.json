@@ -4,6 +4,17 @@
     "new": [],
     "fixed": [
       {
+        "en": "\"How I'm feeling today\" in Do now opens the mood form again",
+        "zh": "“现在要做”里的“今天的心情”又可以打开心情表单了"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-12-02",
+    "new": [],
+    "fixed": [
+      {
         "en": "Bigger Save button in the mood note, repeating status and quick add forms, like the others",
         "zh": "心情便签、重复状态和快捷添加表单的保存按钮变大了，和其他一致"
       }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { showToast } from '../../lib/toast'
 import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
+import { openMyMood } from './moodEvents'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { celebrate, floatText, haptic } from '../../lib/motion'
@@ -152,11 +153,14 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
         celebrate([win.emoji, '💕'], el, 10)
         checks.reload()
       })
+    } else if (id === 'mood') {
+      // My mood is set from my note bubble on the moments row: open that form straight away.
+      openMyMood()
     } else {
-      // Mood and the question are answered in their own cards.
-      const target = document.querySelector(id === 'mood' ? '.mood-grid' : '.question-card')
+      // The question is answered in its own card.
+      const target = document.querySelector('.question-card')
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      else goTo(id === 'mood' ? 'us' : 'questions')
+      else goTo('questions')
     }
   }
 
