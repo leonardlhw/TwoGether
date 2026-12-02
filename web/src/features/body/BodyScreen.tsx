@@ -15,7 +15,7 @@ import { WaterBottle } from './WaterBottle'
 import type { Item, Member, Space } from '../../lib/types'
 import {
   fillWaterMessage, forgottenPoop, formatDuration, goalOf, poopAt, WATER_MESSAGES, poopSeconds, poopsOn, runningPoop, waterOn, waterStreak, week,
-  POOP_FEELS, POOP_TYPES, type BodyGoalData, type PoopData, type WaterData,
+  POOP_FEELS, POOP_TYPES, quickWaterMl, SIP_ML, type BodyGoalData, type PoopData, type WaterData,
 } from './bodyLogic'
 
 /** Ticks every second while `on`, so running timers count up. */
@@ -103,7 +103,11 @@ export function BodyScreen({ space }: { space: Space }) {
           )}
         </p>
         <WaterBottle ml={waterOn(all.water, space.me, today)} goal={goal.waterMl} />
-        <div className="water-buttons">
+        <div className="water-buttons three">
+          <button className="water-button sip" onClick={(e) => drink(SIP_ML, e.currentTarget)} disabled={busy}>
+            <span aria-hidden>💧</span>
+            {t('Sip')} +{SIP_ML} ml
+          </button>
           <button className="water-button" onClick={(e) => drink(goal.glassMl, e.currentTarget)} disabled={busy}>
             <span aria-hidden>🥛</span>+{goal.glassMl} ml
           </button>
@@ -114,6 +118,7 @@ export function BodyScreen({ space }: { space: Space }) {
         {myWaterToday.length > 0 && (
           <button className="button small" onClick={undoDrink} disabled={busy}>↶ {t('Undo last drink')}</button>
         )}
+        <QuickWaterPick goals={goals.data} me={space.me} onSaved={goals.reload} />
         {partner && <RemindPartner me={space.me} partner={partner} ml={waterOn(all.water, partner.id, today)} goalMl={goalOf(goals.data, partner.id).waterMl} />}
       </section>
 
@@ -459,12 +464,68 @@ function PoopSheet(props: { item: Item<PoopData> | null; onClose: () => void; on
   )
 }
 
+/** What the + on Us adds when I tap water: a sip, a glass, a bottle, or my own amount. */
+function QuickWaterPick({ goals, me, onSaved }: { goals: Item<BodyGoalData>[] | null; me: string; onSaved: () => void }) {
+  const item = goals?.find((g) => g.owner === me) ?? null
+  const goal = goalOf(goals, me)
+  const current = quickWaterMl(goal)
+  const options = [...new Set([SIP_ML, goal.glassMl, 500])].sort((a, b) => a - b)
+  const [custom, setCustom] = useState(false)
+  const [amount, setAmount] = useState('')
+  const { busy, error, run } = useSubmit()
+  async function pick(ml: number) {
+    if (!goals) return // not loaded yet: don't replace my saved targets
+    const data: BodyGoalData = { ...goal, ...item?.data, quickMl: ml }
+    if (await run(() => (item ? api.updateItem(item.id, data) : api.addItem('body_goal', data)))) {
+      setCustom(false)
+      onSaved()
+    }
+  }
+  const icon = (ml: number) => (ml <= 100 ? '💧' : ml < 500 ? '🥛' : '🍶')
+  return (
+    <div className="quick-water">
+      <span className="field-label">⚡ {t('+ on Us adds')}</span>
+      <div className="chips">
+        {options.map((ml) => (
+          <button key={ml} type="button" className={current === ml && !custom ? 'chip selected' : 'chip'} onClick={() => pick(ml)} disabled={busy}>
+            {icon(ml)} {ml} ml
+          </button>
+        ))}
+        {!options.includes(current) && !custom && (
+          <button type="button" className="chip selected" onClick={() => setCustom(true)}>
+            {icon(current)} {current} ml
+          </button>
+        )}
+        <button type="button" className={custom ? 'chip selected' : 'chip'} onClick={() => setCustom(true)}>
+          ✏️ {t('Custom…')}
+        </button>
+      </div>
+      {custom && (
+        <form
+          className="inline-form quick-water-custom"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const ml = Math.round(Number(amount))
+            if (ml >= 10 && ml <= 3000) pick(ml)
+          }}
+        >
+          <input className="input" type="number" inputMode="numeric" min={10} max={3000} step={10} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="300" aria-label={t('Amount (ml)')} autoFocus />
+          <button className="button small primary" disabled={busy || !amount}>
+            {t('Save')}
+          </button>
+        </form>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
+  )
+}
+
 function GoalSheet(props: { item: Item<BodyGoalData> | null; onClose: () => void; onSaved: () => void }) {
   const [g, setG] = useState<BodyGoalData>(goalOf(props.item ? [props.item] : [], props.item?.owner ?? ''))
   const { busy, error, run } = useSubmit()
 
   async function save() {
-    const data: BodyGoalData = { ...props.item?.data, waterMl: Math.max(250, g.waterMl || 2000), glassMl: Math.max(50, g.glassMl || 250), poops: Math.max(0, g.poops || 0) }
+    const data: BodyGoalData = { ...props.item?.data, ...(g.quickMl ? { quickMl: g.quickMl } : {}), waterMl: Math.max(250, g.waterMl || 2000), glassMl: Math.max(50, g.glassMl || 250), poops: Math.max(0, g.poops || 0) }
     if (await run(() => (props.item ? api.updateItem(props.item.id, data) : api.addItem('body_goal', data)))) {
       props.onSaved()
       props.onClose()

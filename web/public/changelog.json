@@ -3,6 +3,17 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Water: a \"Sip +50 ml\" button, and choose what the + on Us adds (sip, glass, bottle or your own amount)",
+        "zh": "喝水：新增“一小口 +50 ml”，还可以选择“我们”页 + 添加多少（一小口、一杯、一瓶或自定义）"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Repeating statuses: e.g. \"💻 Working\" on weekdays 9:00–18:00, on and off by itself",
         "zh": "重复状态：例如工作日 9:00–18:00 自动显示“💻 工作中”"
       },

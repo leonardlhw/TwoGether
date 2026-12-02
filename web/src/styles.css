@@ -6034,3 +6034,11 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .repeat-status.off { opacity: 0.55; }
 .schedule-form { padding: 10px; border: 1px solid var(--border); border-radius: 14px; }
 .status-auto { font-size: 0.8em; opacity: 0.8; }
+
+/* Water: three buttons (sip, glass, two glasses), and what the + on Us adds */
+.water-buttons.three { grid-template-columns: repeat(3, 1fr); }
+.water-buttons.three .water-button { font-size: 0.85rem; }
+.water-button.sip span { font-size: 1.4rem; }
+.quick-water { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.quick-water-custom { display: flex; gap: 8px; margin: 0; }
+.quick-water-custom .input { flex: 1; min-width: 0; }

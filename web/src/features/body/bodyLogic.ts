@@ -40,6 +40,16 @@ export interface BodyGoalData {
   sleepHours?: number
   /** 'HH:MM': a "time for bed" reminder then (unless I've already said good night). */
   bedtime?: string | null
+  /** What the + on Us adds when I tap water (ml); my glass if not set. */
+  quickMl?: number
+}
+
+/** A sip of water. */
+export const SIP_ML = 50
+
+/** What the + on Us adds for water: my choice, or my glass. */
+export function quickWaterMl(g: BodyGoalData): number {
+  return g.quickMl && g.quickMl > 0 ? g.quickMl : g.glassMl
 }
 
 export const DEFAULT_GOAL: BodyGoalData = { waterMl: 2000, glassMl: 250, poops: 1 }

@@ -8,7 +8,7 @@ import { t } from '../../lib/i18n'
 import { setIntent } from '../../lib/intent'
 import { celebrate, floatText } from '../../lib/motion'
 import type { NudgeData, Space } from '../../lib/types'
-import { formatDuration, goalOf, poopSeconds, runningPoop, type BodyGoalData, type PoopData, type WaterData } from '../body/bodyLogic'
+import { formatDuration, goalOf, poopSeconds, quickWaterMl, runningPoop, type BodyGoalData, type PoopData, type WaterData } from '../body/bodyLogic'
 import { asleepNow, type SleepData } from '../sleep/sleepLogic'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { showToast } from '../../lib/toast'
@@ -62,7 +62,7 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
     setClosingSoon(false)
     setError(null)
   }, [setError])
-  const glass = goalOf(goals.data, space.me).glassMl
+  const glass = quickWaterMl(goalOf(goals.data, space.me))
 
   async function water(el: Element) {
     if (await run(() => api.addItem<WaterData>('water', { ml: glass }))) {
@@ -122,7 +122,7 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
     expense: { icon: '💸', label: t('Expense'), go: () => { setIntent('add-expense'); close(); goTo('money') } },
     todo: { icon: '✅', label: t('To-do'), go: () => { setIntent('add-todo'); close(); goTo('plan') } },
     meal: { icon: '🍽️', label: t('Meal'), go: () => { setIntent('add-meal'); close(); goTo('food') } },
-    water: { icon: '💧', label: `+${glass} ml`, go: (el) => water(el) },
+    water: { icon: glass <= 100 ? '💧' : glass < 500 ? '🥛' : '🍶', label: glass <= 100 ? `${t('Sip')} +${glass} ml` : `+${glass} ml`, go: (el) => water(el) },
     moment: { icon: '📸', label: t('Moment'), go: () => setMode('moment') },
     shopping: { icon: '🛒', label: t('To buy'), go: () => setMode('shopping') },
     thinking: { icon: '💭', label: t('Thinking of you'), go: (el) => thinking(el) },
