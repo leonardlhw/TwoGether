@@ -348,7 +348,7 @@ function MoodForm({ latest, onSaved, onCancel }: { latest: Item<MoodData> | null
             {t('Only me')}
           </label>
           {error && <p className="error">{error}</p>}
-          <div className="row">
+          <div className="form-actions">
             <button className="button primary" disabled={busy}>
               {busy ? t('Saving…') : t('Save: {mood}', { mood: t(moodFor(level).label) })}
             </button>

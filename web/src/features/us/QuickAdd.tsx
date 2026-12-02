@@ -235,7 +235,7 @@ function CustomiseQuick({ chosen, onBack, onSave }: { chosen: string[]; onBack: 
           )
         })}
       </ul>
-      <div className="row">
+      <div className="form-actions">
         <button className="button primary" onClick={() => onSave(order.filter((id) => on.has(id)))} disabled={on.size === 0}>
           {t('Save')}
         </button>

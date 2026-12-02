@@ -376,7 +376,7 @@ function ScheduleForm({ item, onDone, onCancel }: { item: Item<StatusScheduleDat
         <Field label={t('To')} type="time" value={to} onChange={(e) => setTo(e.target.value)} hint={to < from ? t('Ends the next morning') : undefined} />
       </div>
       {error && <p className="error">{error}</p>}
-      <div className="row">
+      <div className="form-actions">
         <button type="button" className="button primary" onClick={save} disabled={busy}>
           {t('Save')}
         </button>

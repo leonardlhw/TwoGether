@@ -6042,3 +6042,7 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .quick-water { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
 .quick-water-custom { display: flex; gap: 8px; margin: 0; }
 .quick-water-custom .input { flex: 1; min-width: 0; }
+
+/* A form's buttons: Save full width like everywhere else, the others underneath it */
+.form-actions { display: grid; gap: 8px; margin-top: 4px; }
+.form-actions .button { width: 100%; }

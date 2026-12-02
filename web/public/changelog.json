@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-02",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Bigger Save button in the mood note, repeating status and quick add forms, like the others",
+        "zh": "心情便签、重复状态和快捷添加表单的保存按钮变大了，和其他一致"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [
       {
         "en": "Water: a \"Sip +50 ml\" button, and choose what the + on Us adds (sip, glass, bottle or your own amount)",
