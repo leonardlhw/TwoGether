@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from '../../lib/types'
-import { caringCount, cycleHistory, dayStatus, dayTip, daysLate, monthDays, pmsSoon, worstDay, type CareAskData, type CareData, type PeriodDayData } from './careLogic'
+import { periodProblem, caringCount, cycleHistory, dayStatus, dayTip, daysLate, monthDays, pmsSoon, worstDay, type CareAskData, type CareData, type PeriodDayData } from './careLogic'
 import type { PeriodData } from './periodLogic'
 
 const item = <T,>(data: T, owner = 'her', id = Math.random().toString()): Item<T> =>
@@ -19,7 +19,7 @@ describe('period care', () => {
 
   it('lists past cycles newest first with their lengths', () => {
     const rows = cycleHistory([period('2026-09-01', '2026-09-05'), period('2026-09-29', '2026-10-02'), period('2026-10-27')], 'her')
-    expect(rows).toEqual([
+    expect(rows).toMatchObject([
       { start: '2026-10-27', length: null, cycle: null },
       { start: '2026-09-29', length: 4, cycle: 28 },
       { start: '2026-09-01', length: 5, cycle: 28 },
@@ -83,5 +83,16 @@ describe('period calendar', () => {
     expect(dec[0]).toBeNull()
     expect(dec[1]).toBe('2026-12-01')
     expect(dec.length).toBe(1 + 31)
+  })
+})
+
+describe('editing a past period', () => {
+  const periods = [period('2026-10-01', '2026-10-05'), period('2026-10-29', '2026-11-02')]
+  it('checks the dates', () => {
+    expect(periodProblem(periods, 'her', '2026-10-02', '2026-10-06', '2026-11-10', periods[0].id)).toBeNull()
+    expect(periodProblem(periods, 'her', '2026-10-05', '2026-10-03', '2026-11-10')).toBe('The end can’t be before the start.')
+    expect(periodProblem(periods, 'her', '2026-11-20', null, '2026-11-10')).toBe('It can’t be in the future.')
+    expect(periodProblem(periods, 'her', '2026-10-27', '2026-10-30', '2026-11-10', periods[0].id)).toBe('It overlaps another period.')
+    expect(periodProblem(periods, 'him', '2026-10-27', '2026-10-30', '2026-11-10')).toBeNull()
   })
 })

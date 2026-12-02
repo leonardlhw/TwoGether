@@ -23,6 +23,7 @@ import {
   dayTip,
   daysLate,
   needOf,
+  periodProblem,
   pmsSoon,
   worstDay,
   type CareAskData,
@@ -100,8 +101,8 @@ export function PeriodScreen({ space }: { space: Space }) {
           }}
         />
       )}
-      {mine && <History periods={list} owner={space.me} title={t('My cycles')} />}
-      {theirs && partner && <History periods={list} owner={partner.id} title={t('{name}’s cycles', { name: partner.displayName })} />}
+      {mine && <History periods={list} owner={space.me} title={t('My cycles')} onChanged={periods.reload} />}
+      {theirs && partner && <History periods={list} owner={partner.id} title={t('{name}’s cycles', { name: partner.displayName })} onChanged={periods.reload} />}
     </div>
   )
 }
@@ -164,7 +165,7 @@ function MyCycle({ space, cycle, periods, dayLogs, onChanged }: { space: Space; 
       </div>
       {(cycle.dayOfPeriod || pms) && <FeelToday key={dayLogs.find((l) => whose(l) === space.me && l.data.date === today)?.id ?? 'new'} me={space.me} onPeriod={!!cycle.dayOfPeriod} logs={dayLogs} onChanged={onChanged} />}
       {error && <p className="error">{error}</p>}
-      {adding && <AddPeriodSheet who={space.me} me={space.me} list={periods.filter((p) => whose(p) === space.me)} onClose={() => setAdding(false)} onSaved={onChanged} />}
+      {adding && <AddPeriodSheet who={space.me} me={space.me} allPeriods={periods} list={periods.filter((p) => whose(p) === space.me)} onClose={() => setAdding(false)} onSaved={onChanged} />}
     </section>
   )
 }
@@ -435,7 +436,7 @@ function PartnerCycle({
         </div>
       </div>
       {error && <p className="error">{error}</p>}
-      {adding && <AddPeriodSheet who={partner.id} me={space.me} list={periods.filter((p) => whose(p) === partner.id)} onClose={() => setAdding(false)} onSaved={onChanged} />}
+      {adding && <AddPeriodSheet who={partner.id} me={space.me} allPeriods={periods} list={periods.filter((p) => whose(p) === partner.id)} onClose={() => setAdding(false)} onSaved={onChanged} />}
       {stocking && <RestockSheet onClose={() => setStocking(false)} />}
     </section>
   )
@@ -476,9 +477,10 @@ function RestockSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** Past cycles: when each started, how long it lasted, and the cycle length; plus the averages. */
-function History({ periods, owner, title }: { periods: Item<PeriodData>[]; owner: string; title: string }) {
+function History({ periods, owner, title, onChanged }: { periods: Item<PeriodData>[]; owner: string; title: string; onChanged: () => void }) {
   const rows = cycleHistory(periods, owner)
   const [all, setAll] = useState(false)
+  const [editing, setEditing] = useState<Item<PeriodData> | null>(null)
   if (rows.length === 0) return null
   const info = cycleInfo(periods, owner, todayISO())
   const shown = all ? rows : rows.slice(0, 4)
@@ -488,12 +490,17 @@ function History({ periods, owner, title }: { periods: Item<PeriodData>[]; owner
       <p className="muted small">{t('Average: {cycle}-day cycle, lasts {length} days', { cycle: info.cycle, length: info.length })}</p>
       <ul className="list period-history">
         {shown.map((r) => (
-          <li key={r.start}>
-            <span>{formatDate(r.start)}</span>
-            <span className="muted small">
-              {r.length ? t('{n} days', { n: r.length }) : t('ongoing')}
-              {r.cycle ? ` · ${t('{n}-day cycle', { n: r.cycle })}` : ''}
-            </span>
+          <li key={r.id}>
+            <button className="period-row" onClick={() => setEditing(periods.find((p) => p.id === r.id) ?? null)}>
+              <span>{formatDate(r.start)}</span>
+              <span className="muted small">
+                {r.length ? t('{n} days', { n: r.length }) : t('ongoing')}
+                {r.cycle ? ` · ${t('{n}-day cycle', { n: r.cycle })}` : ''}
+              </span>
+              <span className="chevron" aria-hidden>
+                ›
+              </span>
+            </button>
           </li>
         ))}
       </ul>
@@ -502,18 +509,71 @@ function History({ periods, owner, title }: { periods: Item<PeriodData>[]; owner
           {all ? t('Show less') : t('Show all {n}', { n: rows.length })}
         </button>
       )}
+      <p className="field-hint">{t('Tap one to change its dates or remove it.')}</p>
+      {editing && <EditPeriodSheet item={editing} periods={periods} onClose={() => setEditing(null)} onSaved={onChanged} />}
     </section>
   )
 }
 
-function AddPeriodSheet({ who, me, list, onClose, onSaved }: { who: string; me: string; list: Item<PeriodData>[]; onClose: () => void; onSaved: () => void }) {
+/** Change a period's dates (or mark it still going), or remove it. */
+function EditPeriodSheet({ item, periods, onClose, onSaved }: { item: Item<PeriodData>; periods: Item<PeriodData>[]; onClose: () => void; onSaved: () => void }) {
+  const today = todayISO()
+  const [start, setStart] = useState(item.data.start)
+  const [end, setEnd] = useState(item.data.end ?? '')
+  const [going, setGoing] = useState(!item.data.end)
+  const { busy, error, run, setError } = useSubmit()
+
+  async function save() {
+    const problem = periodProblem(periods, whose(item), start, going ? null : end || null, today, item.id)
+    if (problem) return setError(t(problem))
+    if (!going && !end) return setError(t('Pick when it ended, or tick “Still going”.'))
+    if (await run(() => api.updateItem<PeriodData>(item.id, { ...item.data, start, end: going ? null : end }))) {
+      onSaved()
+      onClose()
+    }
+  }
+  async function remove() {
+    if (window.confirm(t('Delete this period?')) && (await run(() => api.removeItem(item.id)))) {
+      onSaved()
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`✏️ ${t('Edit period')}`} onClose={onClose}>
+      <div className="form">
+        <div className="due-fields">
+          <Field label={t('Started')} type="date" value={start} max={today} onChange={(e) => setStart(e.target.value)} />
+          {!going && <Field label={t('Ended')} type="date" value={end} min={start} max={today} onChange={(e) => setEnd(e.target.value)} />}
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={going} onChange={(e) => setGoing(e.target.checked)} />
+          {t('Still going')}
+        </label>
+        {error && <p className="error">{error}</p>}
+        <div className="form-actions">
+          <button className="button primary" onClick={save} disabled={busy}>
+            {t('Save')}
+          </button>
+        </div>
+        <button className="button danger" onClick={remove} disabled={busy}>
+          🗑 {t('Delete this period')}
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+function AddPeriodSheet({ who, me, list, allPeriods, onClose, onSaved }: { who: string; me: string; list: Item<PeriodData>[]; allPeriods: Item<PeriodData>[]; onClose: () => void; onSaved: () => void }) {
+  const [editing, setEditing] = useState<Item<PeriodData> | null>(null)
   const today = todayISO()
   const [start, setStart] = useState(addDays(today, -28))
   const [end, setEnd] = useState(addDays(today, -24))
   const { busy, error, run, setError } = useSubmit()
 
   async function save() {
-    if (end && end < start) return setError(t('The end can’t be before the start.'))
+    const problem = periodProblem(allPeriods, who, start, end || null, today)
+    if (problem) return setError(t(problem))
     const data: PeriodData = { start, end: end || null }
     if (who !== me) data.who = who
     if (await run(() => api.addItem<PeriodData>('period', data))) {
@@ -543,10 +603,10 @@ function AddPeriodSheet({ who, me, list, onClose, onSaved }: { who: string; me: 
           <ul className="list period-list">
             {[...list].reverse().slice(0, 8).map((p) => (
               <li key={p.id}>
-                <span>
+                <button className="link-button" onClick={() => setEditing(p)}>
                   {formatDate(p.data.start)}
-                  {p.data.end ? ` – ${formatDate(p.data.end)}` : ''}
-                </span>
+                  {p.data.end ? ` – ${formatDate(p.data.end)}` : ''} ✏️
+                </button>
                 <button className="icon-button" onClick={() => remove(p)} aria-label={t('Delete')}>
                   ×
                 </button>
@@ -555,6 +615,7 @@ function AddPeriodSheet({ who, me, list, onClose, onSaved }: { who: string; me: 
           </ul>
         )}
       </div>
+      {editing && <EditPeriodSheet item={editing} periods={allPeriods} onClose={() => setEditing(null)} onSaved={onSaved} />}
     </Sheet>
   )
 }

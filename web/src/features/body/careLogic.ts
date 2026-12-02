@@ -102,6 +102,7 @@ export function worstDay(periods: Item<PeriodData>[], days: Item<PeriodDayData>[
 }
 
 export interface CycleRow {
+  id: string
   start: ISODate
   /** Days it lasted (null while still going or never ended). */
   length: number | null
@@ -114,6 +115,7 @@ export function cycleHistory(periods: Item<PeriodData>[], owner: string): CycleR
   const mine = periods.filter((p) => whose(p) === owner).sort((a, b) => a.data.start.localeCompare(b.data.start))
   return mine
     .map((p, i) => ({
+      id: p.id,
       start: p.data.start,
       length: p.data.end ? daysBetween(p.data.start, p.data.end) + 1 : null,
       cycle: i + 1 < mine.length ? daysBetween(p.data.start, mine[i + 1].data.start) : null,
@@ -128,6 +130,19 @@ export function daysLate(periods: Item<PeriodData>[], owner: string, cycle: numb
   const due = addDays(last.data.start, cycle)
   const late = daysBetween(due, today)
   return late > 7 ? late : 0
+}
+
+/** Why a period's dates can't be saved (null if fine): end before start, in the future, or overlapping another. */
+export function periodProblem(periods: Item<PeriodData>[], owner: string, start: ISODate, end: ISODate | null, today: ISODate, editingId?: string): string | null {
+  if (!start) return 'Pick when it started.'
+  if (start > today || (end && end > today)) return 'It can’t be in the future.'
+  if (end && end < start) return 'The end can’t be before the start.'
+  const clash = periods.some((p) => {
+    if (p.id === editingId || whose(p) !== owner) return false
+    const otherEnd = p.data.end ?? addDays(p.data.start, 9)
+    return start <= otherEnd && (end ?? addDays(start, 9)) >= p.data.start
+  })
+  return clash ? 'It overlaps another period.' : null
 }
 
 /** Within the few days before it's due (PMS time), and not on it. */

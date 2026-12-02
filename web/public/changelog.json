@@ -3,6 +3,22 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Period history: tap a past period to change its dates or remove it (also from \"Add an earlier one\")",
+        "zh": "经期记录：点过去的经期可以改日期或删除（“补记之前的”里也可以）"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Period dates are checked: not in the future, end after start, and no overlap with another period",
+        "zh": "经期日期会检查：不能是将来、结束不能早于开始、不能和另一次重叠"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Chat photos: see it big first and type words on it (like a moment), then send. The words show on the photo in chat and in the notification",
         "zh": "聊天照片：先大图预览，可以在上面写字（像动态一样）再发送，文字会显示在聊天照片上和通知里"
       }
