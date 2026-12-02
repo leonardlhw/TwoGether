@@ -31,6 +31,8 @@ export interface PrefsData {
   shareMoments?: boolean
   /** The + on Us: which quick actions I see, in my order (ids from QUICK_ACTIONS). */
   quickAdd?: string[]
+  /** Every quick action there was when I last customised (newer ones show up for me too). */
+  quickAddKnown?: string[]
 }
 
 export function myPrefs(items: Item<PrefsData>[] | null, me: string): Item<PrefsData> | null {

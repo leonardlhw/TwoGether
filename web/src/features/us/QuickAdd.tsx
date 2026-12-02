@@ -28,6 +28,7 @@ export async function sendThinkingOfYou(space: Space, el?: Element | null) {
 /** Every quick action the + can show, in the default order (each of us picks and orders our own). */
 export const QUICK_ACTIONS: { id: string; icon: string; label: string }[] = [
   { id: 'expense', icon: '💸', label: 'Expense' },
+  { id: 'ask', icon: '🙋', label: 'Can I?' },
   { id: 'todo', icon: '✅', label: 'To-do' },
   { id: 'meal', icon: '🍽️', label: 'Meal' },
   { id: 'water', icon: '💧', label: 'Water' },
@@ -46,7 +47,11 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
   const [mode, setMode] = useState<'menu' | 'shopping' | 'moment' | 'customise'>('menu')
   const prefs = useItems<PrefsData>('prefs')
   const myPref = myPrefs(prefs.data, space.me)
-  const chosen = (myPref?.data.quickAdd ?? DEFAULT_QUICK).filter((id) => DEFAULT_QUICK.includes(id))
+  // My own list; actions added to the app after I customised it are shown too (I can hide them again).
+  const known = myPref?.data.quickAddKnown ?? ['expense', 'todo', 'meal', 'water', 'moment', 'shopping', 'thinking', 'sleep', 'poop']
+  const chosen = myPref?.data.quickAdd
+    ? [...myPref.data.quickAdd.filter((id) => DEFAULT_QUICK.includes(id)), ...DEFAULT_QUICK.filter((id) => !known.includes(id) && !myPref.data.quickAdd!.includes(id))]
+    : DEFAULT_QUICK
   const sleeps = useItems<SleepData>('sleep')
   const poops = useItems<PoopData>('poop')
   const asleep = asleepNow([...(sleeps.data ?? [])].reverse(), space.me)
@@ -120,6 +125,7 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
 
   const all: Record<string, { icon: string; label: string; go: (el: HTMLElement) => void }> = {
     expense: { icon: '💸', label: t('Expense'), go: () => { setIntent('add-expense'); close(); goTo('money') } },
+    ask: { icon: '🙋', label: t('Can I?'), go: () => { setIntent('add-ask'); close(); goTo('asks') } },
     todo: { icon: '✅', label: t('To-do'), go: () => { setIntent('add-todo'); close(); goTo('plan') } },
     meal: { icon: '🍽️', label: t('Meal'), go: () => { setIntent('add-meal'); close(); goTo('food') } },
     water: { icon: glass <= 100 ? '💧' : glass < 500 ? '🥛' : '🍶', label: glass <= 100 ? `${t('Sip')} +${glass} ml` : `+${glass} ml`, go: (el) => water(el) },
@@ -174,7 +180,7 @@ export function QuickAdd({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
           chosen={chosen}
           onBack={() => setMode('menu')}
           onSave={(list) =>
-            savePrefs(myPref, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...myPref?.data, quickAdd: list })
+            savePrefs(myPref, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...myPref?.data, quickAdd: list, quickAddKnown: DEFAULT_QUICK })
               .then(() => {
                 prefs.reload()
                 setMode('menu')

@@ -6151,3 +6151,8 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .odds-bar { height: 6px; border-radius: 3px; background: rgb(127 127 127 / 0.2); overflow: hidden; }
 .odds-bar > span { display: block; height: 100%; background: #ff6b8b; border-radius: 3px; }
 .odds-tile.preg .odds-bar > span { background: #39b77a; }
+.ask-action-item { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.ask-action-item .ask-action-line { border: 0; border-radius: 0; background: none; }
+.ask-action-item.open .ask-action-line { border-bottom: 1px solid var(--border); }
+.ask-action-item .ask-action { border: 0; border-radius: 0; padding: 10px 12px 12px; }
+.ask-action-chevron { color: var(--muted); font-size: 1.15rem; padding: 0 4px; }

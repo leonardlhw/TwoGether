@@ -3,6 +3,22 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Us ＋ menu: 🙋 Can I? opens the ask form straight away (also shows for people who customised their ＋ menu)",
+        "zh": "“我们”页 ＋ 菜单：🙋 可以吗？直接打开提问（自定义过 ＋ 菜单的人也会看到）"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Can I?: every \"If yes, also…\" action opens and closes by tapping its header, any number at a time (new ones start open)",
+        "zh": "可以吗？：每个“答应的话，还要…”动作点标题就能展开或收起，可同时展开多个（新加的会先展开）"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Period calendar: tap a day to see the chance of a period and the chance of pregnancy that day (a rough estimate from your cycles)",
         "zh": "经期日历：点日期可以看到当天来经期的机会和怀孕机会（根据周期粗略估算）"
       },

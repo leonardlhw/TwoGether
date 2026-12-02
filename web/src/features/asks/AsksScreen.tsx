@@ -1,5 +1,6 @@
 import { removeWithUndo } from '../../lib/toast'
 import { useState } from 'react'
+import { takeIntent } from '../../lib/intent'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
@@ -20,7 +21,8 @@ const SILENCE = [0, 15, 30, 60]
 export function AsksScreen({ space }: { space: Space }) {
   const asks = useItems<AskData>('ask')
   const avatars = useItems<AvatarData>('avatar')
-  const [asking, setAsking] = useState(false)
+  // Opened from the ＋ on Us: straight to asking.
+  const [asking, setAsking] = useState(() => takeIntent('add-ask'))
   const partner = space.members.find((m) => m.id !== space.me)
   const list = [...(asks.data ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const forMe = waitingForMe(list, space.me)
