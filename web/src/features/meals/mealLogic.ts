@@ -46,14 +46,16 @@ export const SLOTS: { id: Slot; emoji: string; label: string }[] = [
 export const RATINGS = ['', '😕', '🙂', '😋'] as const
 export const RATING_LABELS = ['', 'Meh', 'Fine', 'Loved it'] as const
 
-/** The meal you're most likely logging right now, from the time of day. */
+/**
+ * The meal you're most likely logging, from the time of day: breakfast 4:00–11:30, lunch
+ * 11:30–17:00, dinner 17:00–22:00, supper 22:00–4:00. (Snacks are only ever picked by hand.)
+ */
 export function slotForTime(date = new Date()): Slot {
   const m = date.getHours() * 60 + date.getMinutes()
   if (m < 4 * 60) return 'supper'
-  if (m < 10 * 60 + 30) return 'breakfast'
-  if (m < 15 * 60) return 'lunch'
-  if (m < 17 * 60) return 'snack'
-  if (m < 21 * 60 + 30) return 'dinner'
+  if (m < 11 * 60 + 30) return 'breakfast'
+  if (m < 17 * 60) return 'lunch'
+  if (m < 22 * 60) return 'dinner'
   return 'supper'
 }
 

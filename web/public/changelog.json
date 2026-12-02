@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-02",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Meals picked by time: breakfast 4:00–11:30, lunch 11:30–17:00, dinner 17:00–22:00, supper 22:00–4:00 (snacks only by hand)",
+        "zh": "按时间选餐：早餐 4:00–11:30，午餐 11:30–17:00，晚餐 17:00–22:00，宵夜 22:00–4:00（零食只能手动选）"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-12-02",
     "new": [
       {
         "en": "Food: \"Add what I paid\" opens the spending form right after, with the food, Food category and day filled in",

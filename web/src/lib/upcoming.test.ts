@@ -416,7 +416,7 @@ describe('meal diary', () => {
 
   it('guesses the meal from the time of day', () => {
     const at = (h: number, min = 0) => slotForTime(new Date(2026, 10, 29, h, min))
-    expect([at(2), at(8), at(10, 29), at(12), at(16), at(19), at(23)]).toEqual(['supper', 'breakfast', 'breakfast', 'lunch', 'snack', 'dinner', 'supper'])
+    expect([at(2), at(8), at(11, 29), at(12), at(16), at(19), at(23)]).toEqual(['supper', 'breakfast', 'breakfast', 'lunch', 'lunch', 'dinner', 'supper'])
   })
 
   it('counts this week’s meals, the ones together, and days logged (snacks aside)', () => {
