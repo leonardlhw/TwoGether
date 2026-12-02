@@ -139,3 +139,51 @@ export function pmsSoon(daysUntilNext: number | null, onPeriod: boolean): boolea
 export function caringCount(care: Item<CareData>[], asks: Item<CareAskData>[], me: string): number {
   return care.filter((c) => c.owner === me).length + asks.filter((a) => a.owner !== me && a.data.answer === 'done').length
 }
+
+export type DayKind = 'period' | 'predicted' | 'pms' | null
+
+export interface DayStatus {
+  kind: DayKind
+  /** Day N of the (logged or predicted) period. */
+  day: number | null
+  /** The logged period this day belongs to, if any. */
+  period: Item<PeriodData> | null
+}
+
+/**
+ * What a calendar day is for `owner`: a logged period day, a predicted one (from today on), or the
+ * PMS days just before a predicted start. Predictions repeat for the following cycles too.
+ */
+export function dayStatus(periods: Item<PeriodData>[], owner: string, date: ISODate, today: ISODate, cycle: number, length: number): DayStatus {
+  const mine = periods.filter((p) => whose(p) === owner).sort((a, b) => a.data.start.localeCompare(b.data.start))
+  for (const p of mine) {
+    if (date < p.data.start) continue
+    // Ongoing: up to today (at most 10 days); ended: up to its end.
+    const end = p.data.end ?? (p.data.start <= today ? minDate(today, addDays(p.data.start, 9)) : p.data.start)
+    if (date <= end) return { kind: 'period', day: daysBetween(p.data.start, date) + 1, period: p }
+  }
+  const last = mine.filter((p) => p.data.start <= today).at(-1)
+  if (!last || date < today) return { kind: null, day: null, period: null }
+  // The next starts after the last one, skipping any that were missed.
+  let start = addDays(last.data.start, cycle)
+  const ongoing = !last.data.end && daysBetween(last.data.start, today) < 10
+  while (addDays(start, length - 1) < today && !ongoing) start = addDays(start, cycle)
+  for (let i = 0; i < 12; i++, start = addDays(start, cycle)) {
+    if (date < addDays(start, -3)) break
+    if (date < start) return { kind: 'pms', day: null, period: null }
+    if (date <= addDays(start, length - 1)) return { kind: 'predicted', day: daysBetween(start, date) + 1, period: null }
+  }
+  return { kind: null, day: null, period: null }
+}
+
+const minDate = (a: ISODate, b: ISODate) => (a < b ? a : b)
+
+/** The days to show for a month (Monday first), padded with nulls before the 1st. */
+export function monthDays(year: number, month: number): (ISODate | null)[] {
+  const first = new Date(year, month, 1)
+  const pad = (first.getDay() + 6) % 7
+  const count = new Date(year, month + 1, 0).getDate()
+  const out: (ISODate | null)[] = Array(pad).fill(null)
+  for (let d = 1; d <= count; d++) out.push(`${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
+  return out
+}

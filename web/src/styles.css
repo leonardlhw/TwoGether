@@ -6071,3 +6071,31 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .chores-takeover { font-weight: 600; }
 .card .care-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .care-button.done:disabled { opacity: 1; }
+
+/* 🌸 Cycle calendar */
+.cycle-cal { display: grid; gap: 10px; }
+.cycle-head .period-big { margin: 0; }
+.cycle-head .muted { margin: 2px 0 0; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; }
+.cal-nav .icon-button { font-size: 1.4rem; width: 40px; height: 40px; }
+.cal-title { background: none; border: 0; font-weight: 700; font-size: 1rem; color: inherit; padding: 6px 10px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-weekday { text-align: center; font-size: 0.72rem; color: var(--muted); padding-bottom: 2px; }
+.cal-day {
+  position: relative; aspect-ratio: 1; border: 0; border-radius: 50%; background: none; color: inherit;
+  font-size: 0.9rem; font-variant-numeric: tabular-nums; display: grid; place-items: center; padding: 0;
+}
+.cal-day.period { background: #ff6b8b; color: #fff; font-weight: 700; }
+.cal-day.predicted { border: 2px dashed #ff6b8b; color: #ff6b8b; font-weight: 600; }
+.cal-day.pms { background: rgb(255 107 139 / 0.14); }
+.cal-day.today { box-shadow: 0 0 0 2px var(--text, currentColor); }
+.cal-day.period.today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px #ff6b8b; }
+.cal-dot { position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.cal-day.period .cal-dot { background: #fff; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; color: var(--muted); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend .cal-dot { position: static; margin: 0; }
+.cal-swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.cal-swatch.period { background: #ff6b8b; }
+.cal-swatch.predicted { border: 2px dashed #ff6b8b; width: 8px; height: 8px; }
+.cal-swatch.pms { background: rgb(255 107 139 / 0.25); }

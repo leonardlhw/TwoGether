@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from '../../lib/types'
-import { caringCount, cycleHistory, dayTip, daysLate, pmsSoon, worstDay, type CareAskData, type CareData, type PeriodDayData } from './careLogic'
+import { caringCount, cycleHistory, dayStatus, dayTip, daysLate, monthDays, pmsSoon, worstDay, type CareAskData, type CareData, type PeriodDayData } from './careLogic'
 import type { PeriodData } from './periodLogic'
 
 const item = <T,>(data: T, owner = 'her', id = Math.random().toString()): Item<T> =>
@@ -48,5 +48,40 @@ describe('period care', () => {
     const care = [item<CareData>({ action: 'drink', to: 'her', date: '2026-11-01' }, 'him'), item<CareData>({ action: 'hug', to: 'him', date: '2026-11-01' }, 'her')]
     const asks = [item<CareAskData>({ need: 'hotwater', date: '2026-11-01', answer: 'done' }), item<CareAskData>({ need: 'chocolate', date: '2026-11-01', answer: 'coming' })]
     expect(caringCount(care, asks, 'him')).toBe(2)
+  })
+})
+
+describe('period calendar', () => {
+  const periods = [period('2026-10-01', '2026-10-05'), period('2026-10-29', '2026-11-02')]
+  const at = (date: string, today = '2026-11-10') => dayStatus(periods, 'her', date, today, 28, 5)
+
+  it('marks logged days with their day number', () => {
+    expect(at('2026-10-29')).toMatchObject({ kind: 'period', day: 1 })
+    expect(at('2026-11-02')).toMatchObject({ kind: 'period', day: 5 })
+    expect(at('2026-11-03').kind).toBeNull()
+  })
+
+  it('predicts the next periods and the PMS days before them', () => {
+    // next start 28 days after 29 Oct = 26 Nov
+    expect(at('2026-11-22').kind).toBeNull()
+    expect(at('2026-11-23').kind).toBe('pms')
+    expect(at('2026-11-26')).toMatchObject({ kind: 'predicted', day: 1 })
+    expect(at('2026-11-30')).toMatchObject({ kind: 'predicted', day: 5 })
+    expect(at('2026-12-01').kind).toBeNull()
+    expect(at('2026-12-24')).toMatchObject({ kind: 'predicted', day: 1 })
+  })
+
+  it('never predicts in the past, and an ongoing period runs to today', () => {
+    expect(at('2026-11-05').kind).toBeNull()
+    const ongoing = [period('2026-11-08')]
+    expect(dayStatus(ongoing, 'her', '2026-11-10', '2026-11-10', 28, 5)).toMatchObject({ kind: 'period', day: 3 })
+    expect(dayStatus(ongoing, 'her', '2026-11-11', '2026-11-10', 28, 5).kind).toBeNull()
+  })
+
+  it('lays out a month Monday first', () => {
+    const dec = monthDays(2026, 11) // 1 Dec 2026 is a Tuesday
+    expect(dec[0]).toBeNull()
+    expect(dec[1]).toBe('2026-12-01')
+    expect(dec.length).toBe(1 + 31)
   })
 })

@@ -3,6 +3,17 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Period: a month calendar showing period days, the predicted next period and PMS days. Tap any day to log or fix it",
+        "zh": "经期：月历显示经期、预测的下次经期和经前期，点任意日期就能记录或修改"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Period: \"How I feel today\" (cramps, tired, cravings…) and flow, PMS and late notes, and a history of past cycles",
         "zh": "经期：“我今天的感觉”（肚子痛、累、嘴馋…）和经量，经前期与推迟提醒，以及过往经期记录"
       },

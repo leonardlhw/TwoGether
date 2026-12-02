@@ -5,7 +5,9 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { addDays, formatDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { getLang, t } from '../../lib/i18n'
+import { Segmented } from '../../components/Segmented'
+import { DAY_SHORT } from '../bucket/bucketDays'
 import type { Item, Member, Space } from '../../lib/types'
 import type { ShoppingData } from '../shopping/ShoppingScreen'
 import {
@@ -16,6 +18,8 @@ import {
   SYMPTOMS,
   careOf,
   cycleHistory,
+  dayStatus,
+  monthDays,
   dayTip,
   daysLate,
   needOf,
@@ -52,8 +56,11 @@ export function PeriodScreen({ space }: { space: Space }) {
     )
   }
 
+  const people = [mine ? me : undefined, theirs ? partner : undefined].filter((m): m is Member => !!m)
+
   return (
     <div className="stack">
+      <CycleCalendar space={space} people={people} periods={list} dayLogs={days.data ?? []} onChanged={() => periods.reload()} />
       {mine && (
         <MyCycle
           space={space}
@@ -132,8 +139,7 @@ function MyCycle({ space, cycle, periods, dayLogs, onChanged }: { space: Space; 
     <section className="card period-card">
       <h2>🌸 {t('My cycle')}</h2>
       <div className="period-me">
-        <p className="period-big">{statusLine(cycle, late)}</p>
-        {!cycle.dayOfPeriod && cycle.next && !late && <p className="muted small">{t('Around {date} · {cycle}-day cycle', { date: formatDate(cycle.next, today), cycle: cycle.cycle })}</p>}
+        {late > 0 && <p className="period-big">{statusLine(cycle, late)}</p>}
         {late > 0 && <p className="period-note">🕊️ {t('No worries, cycles shift. If it keeps happening, it’s worth a check-up.')}</p>}
         {pms && <p className="period-note">🌙 {t('PMS days: be gentle with yourself. It may start in {n} days.', { n: cycle.daysUntilNext ?? 0 })}</p>}
         {cycle.dayOfPeriod ? (
@@ -548,6 +554,210 @@ function AddPeriodSheet({ who, me, list, onClose, onSaved }: { who: string; me: 
             ))}
           </ul>
         )}
+      </div>
+    </Sheet>
+  )
+}
+
+/** A month calendar: logged period days, predicted ones, PMS days, today. Tap a day to log or fix it. */
+function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: Space; people: Member[]; periods: Item<PeriodData>[]; dayLogs: Item<PeriodDayData>[]; onChanged: () => void }) {
+  const today = todayISO()
+  const [who, setWho] = useState(people[0]?.id ?? space.me)
+  const [month, setMonth] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 }))
+  const [open, setOpen] = useState<string | null>(null)
+  const person = people.find((p) => p.id === who) ?? people[0]
+  if (!person) return null
+  const info = cycleInfo(periods, person.id, today)
+  const cells = monthDays(month.y, month.m)
+  const title = new Date(month.y, month.m, 1).toLocaleDateString(getLang() === 'zh' ? 'zh-CN' : 'en', { month: 'long', year: 'numeric' })
+  const mine = person.id === space.me
+  const status = (date: string) => dayStatus(periods, person.id, date, today, info.cycle, info.length)
+  const move = (n: number) => setMonth(({ y, m }) => ({ y: m + n < 0 ? y - 1 : m + n > 11 ? y + 1 : y, m: (m + n + 12) % 12 }))
+  const headline = info.dayOfPeriod
+    ? mine
+      ? t('Day {n} of my period', { n: info.dayOfPeriod })
+      : t('{name}: day {n}', { name: person.displayName, n: info.dayOfPeriod })
+    : info.next
+      ? info.daysUntilNext === 0
+        ? t('Might start today')
+        : t('Next in about {n} days', { n: info.daysUntilNext ?? 0 })
+      : t('Tap a day to log a period')
+
+  return (
+    <section className="card cycle-cal">
+      {people.length > 1 && (
+        <Segmented
+          value={who}
+          options={people.map((p) => ({ value: p.id, label: p.id === space.me ? t('Me') : p.displayName }))}
+          onChange={setWho}
+          label={t('Whose cycle')}
+        />
+      )}
+      <div className="cycle-head">
+        <div>
+          <p className="period-big">🌸 {headline}</p>
+          {info.next && !info.dayOfPeriod && (
+            <p className="muted small">{t('Around {date} · {cycle}-day cycle', { date: formatDate(info.next, today), cycle: info.cycle })}</p>
+          )}
+        </div>
+      </div>
+      <div className="cal-nav">
+        <button className="icon-button" onClick={() => move(-1)} aria-label={t('Previous month')}>
+          ‹
+        </button>
+        <button className="cal-title" onClick={() => setMonth({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 })}>
+          {title}
+        </button>
+        <button className="icon-button" onClick={() => move(1)} aria-label={t('Next month')}>
+          ›
+        </button>
+      </div>
+      <div className="cal-grid" role="grid">
+        {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+          <span key={d} className="cal-weekday">
+            {t(DAY_SHORT[d])}
+          </span>
+        ))}
+        {cells.map((date, i) => {
+          if (!date) return <span key={`pad-${i}`} />
+          const st = status(date)
+          const felt = dayLogs.some((l) => whose(l) === person.id && l.data.date === date && (l.data.symptoms.length > 0 || l.data.flow))
+          const cls = ['cal-day', st.kind ?? '', date === today ? 'today' : '', st.day === 1 ? 'first' : ''].filter(Boolean).join(' ')
+          return (
+            <button key={date} className={cls} onClick={() => setOpen(date)} aria-label={`${formatDate(date)}${st.kind ? ` · ${t(KIND_LABEL[st.kind])}` : ''}`}>
+              {Number(date.slice(8))}
+              {felt && <i className="cal-dot" aria-hidden />}
+            </button>
+          )
+        })}
+      </div>
+      <div className="cal-legend">
+        <span>
+          <i className="cal-swatch period" /> {t('Period')}
+        </span>
+        <span>
+          <i className="cal-swatch predicted" /> {t('Predicted')}
+        </span>
+        <span>
+          <i className="cal-swatch pms" /> {t('PMS')}
+        </span>
+        <span>
+          <i className="cal-dot" /> {t('Feelings logged')}
+        </span>
+      </div>
+      {open && (
+        <DaySheet
+          date={open}
+          person={person}
+          mine={mine}
+          me={space.me}
+          status={status(open)}
+          length={info.length}
+          log={dayLogs.find((l) => whose(l) === person.id && l.data.date === open)}
+          onClose={() => setOpen(null)}
+          onChanged={onChanged}
+        />
+      )}
+    </section>
+  )
+}
+
+const KIND_LABEL: Record<NonNullable<ReturnType<typeof dayStatus>['kind']>, string> = {
+  period: 'Period',
+  predicted: 'Predicted',
+  pms: 'PMS',
+}
+
+/** One calendar day: what it is, and (up to today) start, end or delete a period there. */
+function DaySheet({
+  date,
+  person,
+  mine,
+  me,
+  status,
+  length,
+  log,
+  onClose,
+  onChanged,
+}: {
+  date: string
+  person: Member
+  mine: boolean
+  me: string
+  status: ReturnType<typeof dayStatus>
+  length: number
+  log: Item<PeriodDayData> | undefined
+  onClose: () => void
+  onChanged: () => void
+}) {
+  const today = todayISO()
+  const { busy, error, run } = useSubmit()
+  const past = date <= today
+  const p = status.period
+
+  async function startHere() {
+    // A past start: assume the usual length (still going if that reaches today).
+    const end = date < today ? addDays(date, length - 1) : null
+    const data: PeriodData = { start: date, end: end && end < today ? end : null }
+    if (person.id !== me) data.who = person.id
+    if (await run(() => api.addItem<PeriodData>('period', data))) {
+      onChanged()
+      onClose()
+    }
+  }
+  async function endHere() {
+    if (p && (await run(() => api.updateItem<PeriodData>(p.id, { ...p.data, end: date })))) {
+      onChanged()
+      onClose()
+    }
+  }
+  async function remove() {
+    if (p && window.confirm(t('Delete this period?')) && (await run(() => api.removeItem(p.id)))) {
+      onChanged()
+      onClose()
+    }
+  }
+
+  const what =
+    status.kind === 'period'
+      ? t('Period · day {n}', { n: status.day ?? 1 })
+      : status.kind === 'predicted'
+        ? t('Predicted period · day {n}', { n: status.day ?? 1 })
+        : status.kind === 'pms'
+          ? t('PMS days: the period may start soon')
+          : t('No period')
+
+  return (
+    <Sheet title={`🌸 ${formatDate(date, today)}`} onClose={onClose}>
+      <div className="form">
+        <p className="period-big">{mine ? what : `${person.displayName} · ${what}`}</p>
+        {log && (log.data.symptoms.length > 0 || log.data.flow) && (
+          <p className="period-feel-line">
+            {log.data.symptoms
+              .map((id) => SYMPTOMS.find((s) => s.id === id))
+              .filter(Boolean)
+              .map((s) => `${s!.emoji} ${t(s!.label)}`)
+              .join(' · ')}
+            {log.data.flow ? ` · ${t('Flow')}: ${t(FLOWS.find((f) => f.id === log.data.flow)!.label)}` : ''}
+          </p>
+        )}
+        {error && <p className="error">{error}</p>}
+        {past && !p && (
+          <button className="button primary" onClick={startHere} disabled={busy}>
+            🩸 {mine ? t('My period started this day') : t('{name}’s period started this day', { name: person.displayName })}
+          </button>
+        )}
+        {p && date >= p.data.start && p.data.end !== date && past && (
+          <button className="button primary" onClick={endHere} disabled={busy}>
+            {t('It ended this day')}
+          </button>
+        )}
+        {p && (
+          <button className="button danger" onClick={remove} disabled={busy}>
+            {t('Delete this period')}
+          </button>
+        )}
+        {!past && <p className="field-hint">{t('Predictions get better with every period you log.')}</p>}
       </div>
     </Sheet>
   )
