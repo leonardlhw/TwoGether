@@ -10,7 +10,6 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { playSound } from '../../lib/sound'
-import { PeriodCard } from './PeriodCard'
 import { WaterBottle } from './WaterBottle'
 import type { Item, Member, Space } from '../../lib/types'
 import {
@@ -174,8 +173,6 @@ export function BodyScreen({ space }: { space: Space }) {
       </section>
 
       <WeekCard water={all.water} poops={all.poops} people={people} goals={goals.data} me={space.me} />
-
-      <PeriodCard space={space} />
 
       {fixing && <PoopSheet item={fixing === 'new' ? null : fixing} onClose={closeFix} onSaved={poops.reload} />}
       {editingGoal && <GoalSheet item={goals.data?.find((g) => g.owner === space.me) ?? null} onClose={closeGoal} onSaved={goals.reload} />}

@@ -92,7 +92,7 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
   // A partner's period (only if they share it): a gentle reminder to be extra sweet.
   if (partner) {
     const cycle = cycleInfo(periods.data ?? [], partner.id, today)
-    if (cycle.dayOfPeriod) live.push({ key: 'period', icon: '🌸', text: t('{name}: day {n} of their period. Be extra gentle 💗', { name: partner.displayName, n: cycle.dayOfPeriod }), tab: 'body' })
+    if (cycle.dayOfPeriod) live.push({ key: 'period', icon: '🌸', text: t('{name}: day {n} of their period. Be extra gentle 💗', { name: partner.displayName, n: cycle.dayOfPeriod }), tab: 'period' })
   }
   const talk = openTalk(talks.data)
   if (talk) live.push({ key: 'talk', icon: '🕊️', text: t('Make-up talk open: {topic}', { topic: talk.data.topic }), tab: 'makeup' })

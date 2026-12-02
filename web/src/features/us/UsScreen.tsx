@@ -18,6 +18,7 @@ import { openTalk, type MakeupData } from '../makeup/makeupLogic'
 import { bucketCounts, type BucketData } from '../bucket/BucketScreen'
 import { choreStatus, weekPoints, weekStart, type ChoreData, type ChoreDoneData } from '../chores/choresLogic'
 import { asleepNow, type SleepData } from '../sleep/sleepLogic'
+import { cycleInfo, type PeriodData } from '../body/periodLogic'
 import { nextOccasion } from '../wishes/WishesScreen'
 import { jarState, type HabitData, type SlipData } from '../habits/habitLogic'
 import { useItems } from '../../lib/hooks'
@@ -627,6 +628,21 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const water = useItems<WaterData>('water')
   const goals = useItems<BodyGoalData>('body_goal')
   const pets = useItems<PetData>('pet').data ?? []
+  const periods = useItems<PeriodData>('period').data ?? []
+  const meMember = space.members.find((m) => m.id === space.me)
+  const myCycle = cycleInfo(periods, space.me, today)
+  const theirCycle = partnerId ? cycleInfo(periods, partnerId, today) : null
+  const showCycle = meMember?.gender !== 'male' || !!myCycle.last || !!theirCycle?.last
+  const cycleText = myCycle.dayOfPeriod
+    ? t('Day {n} of my period', { n: myCycle.dayOfPeriod })
+    : theirCycle?.dayOfPeriod
+      ? t('{name}: day {n}', { name: partnerFirst, n: theirCycle.dayOfPeriod })
+      : myCycle.next && myCycle.daysUntilNext !== null
+        ? t('Next in about {n} days', { n: myCycle.daysUntilNext })
+        : theirCycle?.next && theirCycle.daysUntilNext !== null
+          ? t('{name}: in {n} days', { name: partnerFirst, n: theirCycle.daysUntilNext })
+          : t('Track your cycle')
+  const cycleNow = !!(myCycle.dayOfPeriod || theirCycle?.dayOfPeriod)
 
   return (
     <>
@@ -677,6 +693,18 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           <span className="shortcut-label">{t('Water & poop')}</span>
           <span className="muted small">💧 {(waterOn(water.data ?? [], space.me, today) / 1000).toFixed(1)} / {(goalOf(goals.data, space.me).waterMl / 1000).toFixed(1)} L</span>
         </button>
+        {showCycle && (
+          <button
+            className="card shortcut"
+            onClick={() => goTo('period')}
+          >
+            <span className="shortcut-emoji" aria-hidden>
+              🌸
+            </span>
+            <span className="shortcut-label">{t('Period')}</span>
+            <span className={cycleNow ? 'small accent' : 'muted small'}>{cycleText}</span>
+          </button>
+        )}
         <button className="card shortcut" onClick={() => goTo('pets')}>
           <span className="shortcut-emoji" aria-hidden>
             🐾

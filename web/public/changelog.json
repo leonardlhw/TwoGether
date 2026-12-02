@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-02",
+    "new": [
+      {
+        "en": "🌸 Period is now its own page, with a shortcut on Us showing the day or how many days until the next one",
+        "zh": "🌸 经期现在是独立页面，“我们”页的快捷入口会显示第几天或还有几天"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Chinese: Bucket list is now 人生清单, so it's no longer named the same as Wishlist",
+        "zh": "中文里“Bucket list”改为“人生清单”，不再和愿望清单同名"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [],
     "fixed": [
       {

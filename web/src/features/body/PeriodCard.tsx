@@ -14,6 +14,15 @@ import { cycleInfo, type PeriodData } from './periodLogic'
  * Shared by default so my partner gets a gentle heads-up (each log can be kept private instead).
  * Shown to me unless my gender is set to male; my partner sees theirs if they share it.
  */
+/** The 🌸 Period page (opened from the shortcut on Us). */
+export function PeriodScreen({ space }: { space: Space }) {
+  return (
+    <div className="stack">
+      <PeriodCard space={space} />
+    </div>
+  )
+}
+
 export function PeriodCard({ space }: { space: Space }) {
   const periods = useItems<PeriodData>('period')
   const [adding, setAdding] = useState(false)
