@@ -3,6 +3,21 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Food: new 🗓️ Plan to eat tab, what and where to eat next (today, tomorrow, this weekend, someday), with What to eat (the wheel) inside",
+        "zh": "吃饭：新的 🗓️ 想吃清单，记下下次想吃什么、去哪吃（今天、明天、周末、改天），“吃什么”转盘也在里面"
+      },
+      {
+        "en": "Can I?: tick \"If yes, add it to Plan to eat\". When it's a YES (or silence means yes), the plan is added automatically",
+        "zh": "可以吗？：勾选“答应的话，加到想吃清单”，对方答应（或不回复就算答应）后会自动加进去"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "What she needs now is first in \"Going on now\" for her partner, with one-tap \"On my way\" then \"Done\"",
         "zh": "她现在需要的东西会排在对方“正在发生”的第一位，一键回“出发了”再点“完成”"
       },

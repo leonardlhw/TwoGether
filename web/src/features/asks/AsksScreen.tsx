@@ -11,6 +11,7 @@ import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
 import { AvatarScene } from '../avatar/AvatarScene'
+import { emptyPlan, PlanFields, planData, planLine, type PlanDraft } from '../food/PlanToEat'
 import { ANSWERS, answerOf, ASK_IDEAS, MAX_BEGS, monthScore, waitingForMe, type Answer, type AskData } from './askLogic'
 
 const SILENCE = [0, 15, 30, 60]
@@ -126,10 +127,18 @@ function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskDa
   const [note, setNote] = useState(d0?.note ?? '')
   // Editing: keep its "silence means yes" deadline unless I pick a new one.
   const [silence, setSilence] = useState(d0?.silenceYesAt ? -1 : 0)
+  // "If yes, add to Plan to eat" (optional).
+  const [planOn, setPlanOn] = useState(!!d0?.then)
+  const [plan, setPlan] = useState<PlanDraft>(() =>
+    d0?.then ? { what: d0.then.data.what, where: d0.then.data.where, when: d0.then.data.when, picked: d0.then.data.when === 'date' ? d0.then.data.day : '', slot: d0.then.data.slot } : emptyPlan(),
+  )
   const { busy, error, run, setError } = useSubmit()
 
   async function send(el: Element) {
     if (!title.trim()) return setError(t('What do you want to ask?'))
+    if (planOn && !plan.what.trim() && !plan.where.trim()) return setError(t('What would you like to eat?'))
+    if (planOn && plan.when === 'date' && !plan.picked) return setError(t('Pick a day.'))
+    const p = planData(plan)
     const data: AskData = {
       ...d0,
       title: title.trim(),
@@ -139,6 +148,7 @@ function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskDa
       begs: d0?.begs ?? 0,
       note: note.trim() || undefined,
       silenceYesAt: silence === -1 ? (d0?.silenceYesAt ?? null) : silence ? new Date(Date.now() + silence * 60_000).toISOString() : null,
+      then: planOn ? { kind: 'food_plan', data: { what: p.what, where: p.where, when: p.when, day: p.day, slot: p.slot } } : null,
     }
     if (await run(() => (item ? api.updateItem(item.id, data) : api.addItem('ask', data)))) {
       celebrate(['🙋', '🤞', '✨'], el, 14)
@@ -159,6 +169,11 @@ function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskDa
               onClick={() => {
                 setEmoji(i.emoji)
                 setTitle(t(i.title))
+                // A food idea: ready to go on our Plan to eat (they can untick it).
+                if (i.food) {
+                  setPlanOn(true)
+                  setPlan((d) => ({ ...d, what: t(i.food!.what), slot: i.food!.slot }))
+                }
               }}
             >
               {i.emoji} {t(i.title)}
@@ -167,6 +182,13 @@ function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskDa
         </div>
         <Field label={t('Can I…')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={t('Nasi lemak for dinner?')} />
         <Field label={t('Why? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} placeholder={t('I’ve been craving it all day 🥺')} />
+        <div className="ask-then">
+          <label className="check">
+            <input type="checkbox" checked={planOn} onChange={(e) => setPlanOn(e.target.checked)} />
+            🍽️ {t('If yes, add it to Plan to eat')}
+          </label>
+          {planOn && <PlanFields draft={plan} onChange={setPlan} />}
+        </div>
         <div className="field">
           <span className="field-label">🤭 {t('Silence means yes')}</span>
           <div className="chips">
@@ -223,6 +245,7 @@ function AnswerCard(props: { ask: Item<AskData>; askerName: string; onAct: Act; 
         {d.emoji} {d.title}
       </h3>
       {d.note && <p className="muted">“{d.note}”</p>}
+      {d.then && <p className="ask-then-line">🍽️ {t('YES adds to Plan to eat:')} {planLine(d.then.data)}</p>}
       {d.silenceYesAt && <SilenceCountdown until={d.silenceYesAt} />}
       <div className="ask-answers">
         {ANSWERS.map((a) => (
@@ -292,6 +315,11 @@ function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; o
             {a.emoji} {d.auto ? t('Silence means yes!') : d.answer === 'counter' ? t('How about {idea}?', { idea: d.counter ?? '' }) : t(a.label)}
           </strong>
           {d.reason && <span className="muted"> · “{d.reason}”</span>}
+        </p>
+      )}
+      {d.then && (
+        <p className="ask-then-line">
+          🍽️ {d.thenItemId ? t('Added to Plan to eat:') : t('If yes, goes on Plan to eat:')} {planLine(d.then.data)}
         </p>
       )}
       {d.silenceYesAt && !a && <SilenceCountdown until={d.silenceYesAt} />}

@@ -67,9 +67,11 @@ public class ItemController {
     private final app.twogether.auth.AttemptLimiter limiter;
     private final BudgetWatch budget;
     private final AutoLetters autoLetters;
+    private final AskActions askActions;
 
     public ItemController(ItemRepository items, LiveHub hub, Notifier notifier, JsonMapper json, MemberRepository members,
-            app.twogether.auth.AttemptLimiter limiter, BudgetWatch budget, AutoLetters autoLetters) {
+            app.twogether.auth.AttemptLimiter limiter, BudgetWatch budget, AutoLetters autoLetters, AskActions askActions) {
+        this.askActions = askActions;
         this.autoLetters = autoLetters;
         this.budget = budget;
         this.limiter = limiter;
@@ -242,6 +244,7 @@ public class ItemController {
         announce(updated, old.isShared() || updated.isShared());
         later(() -> notifier.itemUpdated(old, updated, me));
         later(() -> autoLetters.onUpdated(old, updated, me));
+        later(() -> askActions.onUpdated(old, updated));
         watchBudget(updated);
         return updated;
     }

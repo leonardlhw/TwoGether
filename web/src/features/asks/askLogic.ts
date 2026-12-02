@@ -1,4 +1,6 @@
 import type { Item } from '../../lib/types'
+import type { FoodPlanData } from '../food/foodPlanLogic'
+import type { Slot } from '../meals/mealLogic'
 
 /** "Can I…?": one of us asks, the other says LET'S GO, NOOOOO, maybe, or suggests something else. */
 export interface AskData {
@@ -19,17 +21,25 @@ export interface AskData {
   auto?: boolean
   /** "Let me think a moment…": the person asked saw it and will answer later. */
   thinkingAt?: string | null
+  /** Optional: what to add when it's a YES (added by the server, once). */
+  then?: AskThen | null
+  /** The record that YES added. */
+  thenItemId?: string
 }
+
+/** Something an approved request adds to another part of the app. */
+export type AskThen = { kind: 'food_plan'; data: Omit<FoodPlanData, 'done' | 'fromAsk'> }
 
 export type Answer = 'yes' | 'no' | 'maybe' | 'counter'
 
 export const MAX_BEGS = 3
 
-export const ASK_IDEAS: { emoji: string; title: string }[] = [
-  { emoji: '🍛', title: 'Nasi lemak for dinner?' },
-  { emoji: '🧋', title: 'Bubble tea?' },
-  { emoji: '🍕', title: 'Order pizza tonight?' },
-  { emoji: '🍰', title: 'Dessert?' },
+/** Quick ideas; the food ones come with a plan to eat (ticked for you, untick if not wanted). */
+export const ASK_IDEAS: { emoji: string; title: string; food?: { what: string; slot: Slot | null } }[] = [
+  { emoji: '🍛', title: 'Nasi lemak for dinner?', food: { what: 'Nasi lemak', slot: 'dinner' } },
+  { emoji: '🧋', title: 'Bubble tea?', food: { what: 'Bubble tea', slot: 'snack' } },
+  { emoji: '🍕', title: 'Order pizza tonight?', food: { what: 'Pizza', slot: 'dinner' } },
+  { emoji: '🍰', title: 'Dessert?', food: { what: 'Dessert', slot: 'snack' } },
   { emoji: '🎮', title: 'One more game?' },
   { emoji: '🛍️', title: 'Can I buy this?' },
   { emoji: '😴', title: 'Sleep in tomorrow?' },

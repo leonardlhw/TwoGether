@@ -1,3 +1,4 @@
+import { planLine } from '../food/PlanToEat'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSubmit } from '../../components/useSubmit'
@@ -100,6 +101,7 @@ export function AskResultPopup({ space, goTo }: { space: Space; goTo: (tab: Tab)
         </p>
         <h2>{headline}</h2>
         {d.reason && <p className="muted">“{d.reason}”</p>}
+        {d.then && d.answer === 'yes' && <p className="ask-then-line">🍽️ {t('Added to Plan to eat:')} {planLine(d.then.data)}</p>}
         <div className="ask-popup-actions">
           {d.answer === 'no' && (d.begs ?? 0) < MAX_BEGS && (
             <button className="button primary" onClick={(e) => beg(e.currentTarget)} disabled={busy}>

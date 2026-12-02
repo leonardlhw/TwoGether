@@ -6099,3 +6099,19 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .cal-swatch.period { background: #ff6b8b; }
 .cal-swatch.predicted { border: 2px dashed #ff6b8b; width: 8px; height: 8px; }
 .cal-swatch.pms { background: rgb(255 107 139 / 0.25); }
+
+/* 🗓️ Plan to eat */
+.plan-eat .row.space-between { justify-content: space-between; align-items: center; }
+.plan-eat h2 { margin: 0; }
+.plan-list { margin-top: 8px; }
+.plan-list li { display: block; }
+.plan-group { margin: 10px 0 4px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.plan-list li.missed .plan-group { color: var(--danger, #e05a5a); }
+.plan-row { display: flex; align-items: center; gap: 8px; }
+.plan-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 6px 0; text-align: left; color: inherit; }
+.plan-main > span:last-child { display: grid; min-width: 0; }
+.plan-main strong { overflow-wrap: anywhere; }
+.plan-emoji { font-size: 1.5rem; }
+.plan-list.done li { padding: 4px 0; }
+.ask-then { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.ask-then-line { margin: 6px 0 0; font-size: 0.9rem; }

@@ -42,9 +42,11 @@ public class Reminders {
     private final JsonMapper json;
     private final Notifier notifier;
     private final app.twogether.live.LiveHub hub;
+    private final app.twogether.items.AskActions askActions;
 
     public Reminders(ItemRepository items, MemberRepository members, PushService push, Once once, JsonMapper json, Notifier notifier,
-            app.twogether.live.LiveHub hub) {
+            app.twogether.live.LiveHub hub, app.twogether.items.AskActions askActions) {
+        this.askActions = askActions;
         this.notifier = notifier;
         this.hub = hub;
         this.items = items;
@@ -123,6 +125,7 @@ public class Reminders {
             items.update(ask.id(), ask.visibility(), after.data(), at);
             hub.changed(space, "ask");
             notifier.itemUpdated(ask, after, null);
+            askActions.onUpdated(ask, after);
         }
     }
 

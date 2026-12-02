@@ -13,6 +13,7 @@ import { MealsDiary } from '../meals/MealsDiary'
 import { Wheel } from './Wheel'
 import { pickWeighted, placeWeight } from './wheelLogic'
 import type { MealLogData } from '../meals/mealLogic'
+import { emptyPlan, PlansCard, type PlanDraft } from './PlanToEat'
 
 export interface PlaceData {
   name: string
@@ -37,16 +38,18 @@ const AGAIN_LABEL = { yes: 'Would eat again', maybe: 'Maybe again', no: 'Not aga
 
 const VIEW_KEY = 'twogether.foodView'
 
-/** Food: our meal diary (what we ate) and the wheel (what to eat). */
+/** Food: our meal diary (what we ate), and plan to eat (where and what next, with the wheel). */
 export function FoodScreen({ space }: { space: Space }) {
-  const [view, setViewNow] = useState<'diary' | 'wheel'>(() => {
+  const [view, setViewNow] = useState<'diary' | 'plan'>(() => {
     try {
-      return localStorage.getItem(VIEW_KEY) === 'wheel' ? 'wheel' : 'diary'
+      const saved = localStorage.getItem(VIEW_KEY)
+      return saved === 'plan' || saved === 'wheel' ? 'plan' : 'diary'
     } catch {
       return 'diary'
     }
   })
-  const setView = (v: 'diary' | 'wheel') => {
+  const [prefill, setPrefill] = useState<PlanDraft | null>(null)
+  const setView = (v: 'diary' | 'plan') => {
     setViewNow(v)
     try {
       localStorage.setItem(VIEW_KEY, v)
@@ -62,15 +65,23 @@ export function FoodScreen({ space }: { space: Space }) {
         onChange={setView}
         options={[
           { value: 'diary', label: `🍽️ ${t('Meal diary')}` },
-          { value: 'wheel', label: `🎡 ${t('What to eat')}` },
+          { value: 'plan', label: `🗓️ ${t('Plan to eat')}` },
         ]}
       />
-      {view === 'diary' ? <MealsDiary space={space} /> : <FoodWheel />}
+      {view === 'diary' ? (
+        <MealsDiary space={space} />
+      ) : (
+        <>
+          <PlansCard space={space} prefill={prefill} onPrefillUsed={() => setPrefill(null)} />
+          <h2 className="section-title">🎡 {t('What to eat')}</h2>
+          <FoodWheel onPlan={(name) => setPrefill({ ...emptyPlan(), where: name })} />
+        </>
+      )}
     </div>
   )
 }
 
-function FoodWheel() {
+function FoodWheel({ onPlan }: { onPlan: (place: string) => void }) {
   const places = useItems<PlaceData>('place')
   const meals = useItems<MealData>('meal', 50)
   const logs = useItems<MealLogData>('meal_log')
@@ -79,7 +90,7 @@ function FoodWheel() {
 
   return (
     <>
-      <SpinCard places={list} meals={history} logs={logs.data ?? []} onEaten={meals.reload} />
+      <SpinCard places={list} meals={history} logs={logs.data ?? []} onEaten={meals.reload} onPlan={onPlan} />
       <PlacesCard places={list} meals={history} onChange={places.reload} />
       {history.length > 0 && (
         <section className="card">
@@ -104,7 +115,7 @@ function lastEaten(placeId: string, meals: Item<MealData>[], today: ISODate): nu
   return meal ? daysBetween(meal.data.date, today) : null
 }
 
-function SpinCard({ places, meals, logs, onEaten }: { places: Item<PlaceData>[]; meals: Item<MealData>[]; logs: Item<MealLogData>[]; onEaten: () => void }) {
+function SpinCard({ places, meals, logs, onEaten, onPlan }: { places: Item<PlaceData>[]; meals: Item<MealData>[]; logs: Item<MealLogData>[]; onEaten: () => void; onPlan: (place: string) => void }) {
   const today = todayISO()
   const [maxPrice, setMaxPrice] = useState<'1' | '2' | '3'>('3')
   const [fresh, setFresh] = useState(true)
@@ -166,6 +177,9 @@ function SpinCard({ places, meals, logs, onEaten }: { places: Item<PlaceData>[];
               <div className="row center">
                 <button className="button primary" onClick={eatHere} disabled={busy}>
                   {t("Let's eat here")}
+                </button>
+                <button className="button" onClick={() => onPlan(winner.data.name)}>
+                  📌 {t('Plan it')}
                 </button>
                 <button className="button" onClick={spin}>
                   {t('Spin again')}
