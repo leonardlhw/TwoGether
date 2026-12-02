@@ -3,6 +3,22 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Plan to eat shows on Us in Today on its day (e.g. \"Dinner: Nasi lemak · 📍 Village Park\"); tap it to open the plan",
+        "zh": "想吃清单会在当天出现在“我们”页的今天里（如“晚餐：椰浆饭 · 📍 Village Park”），点一下打开清单"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "The date in Today now follows the app language",
+        "zh": "“今天”里的日期会跟着 App 语言显示"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Can I?: \"If yes, also…\". A YES can add up to 4 things for you: Plan to eat, a timetable event (with a status while it's on), a status for a while, spending, shopping list, wishlist, a to-do for your partner, a trip, a bucket list dream or a countdown",
         "zh": "可以吗？：“答应的话，还要…”。对方答应后最多自动加 4 样：想吃清单、时间表活动（进行中自动设状态）、一段时间的状态、支出、购物清单、愿望清单、给对方的待办、旅行、人生清单或倒数"
       },

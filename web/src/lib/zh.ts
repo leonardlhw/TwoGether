@@ -506,6 +506,8 @@ export const zh: Record<string, string> = {
   "active {when}": "{when}在线",
   "Add your pet": "添加宠物",
   "Pet ID": "宠物 ID",
+  "{meal}: {what}": "{meal}：{what}",
+  "Plan to eat: {what}": "想吃：{what}",
   "A YES also adds:": "答应的话还会加上：",
   "me": "我",
   "Added for you:": "已经帮你加好：",
