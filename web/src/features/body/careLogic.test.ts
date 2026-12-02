@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from '../../lib/types'
-import { periodProblem, caringCount, cycleHistory, dayStatus, dayTip, daysLate, monthDays, pmsSoon, worstDay, type CareAskData, type CareData, type PeriodDayData } from './careLogic'
+import { dayOdds, periodProblem, caringCount, cycleHistory, dayStatus, dayTip, daysLate, monthDays, pmsSoon, worstDay, type CareAskData, type CareData, type PeriodDayData } from './careLogic'
 import type { PeriodData } from './periodLogic'
 
 const item = <T,>(data: T, owner = 'her', id = Math.random().toString()): Item<T> =>
@@ -94,5 +94,27 @@ describe('editing a past period', () => {
     expect(periodProblem(periods, 'her', '2026-11-20', null, '2026-11-10')).toBe('It can’t be in the future.')
     expect(periodProblem(periods, 'her', '2026-10-27', '2026-10-30', '2026-11-10', periods[0].id)).toBe('It overlaps another period.')
     expect(periodProblem(periods, 'him', '2026-10-27', '2026-10-30', '2026-11-10')).toBeNull()
+  })
+})
+
+describe('day odds', () => {
+  // 28-day cycles; last started 29 Oct, so the next is due 26 Nov and ovulation is around 12 Nov.
+  const periods = [period('2026-09-03', '2026-09-07'), period('2026-10-01', '2026-10-05'), period('2026-10-29', '2026-11-02')]
+  const odds = (date: string) => dayOdds(periods, 'her', date, '2026-11-05', 28, 5)
+
+  it('logged period days are certain, and not fertile', () => {
+    expect(odds('2026-10-30')).toMatchObject({ period: 100, pregnancy: 1, level: 'low' })
+  })
+
+  it('the fertile window peaks at ovulation', () => {
+    expect(odds('2026-11-12')).toMatchObject({ pregnancy: 33, level: 'high', fromOvulation: 0 })
+    expect(odds('2026-11-07')).toMatchObject({ pregnancy: 10, level: 'medium', fromOvulation: -5 })
+    expect(odds('2026-11-20')).toMatchObject({ pregnancy: 2, level: 'low', fromOvulation: null })
+  })
+
+  it('the predicted start is likely, and less so further away', () => {
+    expect(odds('2026-11-27').period).toBeGreaterThan(70)
+    expect(odds('2026-11-20').period).toBeLessThan(10)
+    expect(odds('2026-11-15').period).toBe(0)
   })
 })

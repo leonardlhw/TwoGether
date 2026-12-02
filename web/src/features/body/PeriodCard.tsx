@@ -19,6 +19,8 @@ import {
   careOf,
   cycleHistory,
   dayStatus,
+  dayOdds,
+  type DayOdds,
   monthDays,
   dayTip,
   daysLate,
@@ -633,6 +635,7 @@ function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: 
   const title = new Date(month.y, month.m, 1).toLocaleDateString(getLang() === 'zh' ? 'zh-CN' : 'en', { month: 'long', year: 'numeric' })
   const mine = person.id === space.me
   const status = (date: string) => dayStatus(periods, person.id, date, today, info.cycle, info.length)
+  const odds = (date: string) => dayOdds(periods, person.id, date, today, info.cycle, info.length)
   const move = (n: number) => setMonth(({ y, m }) => ({ y: m + n < 0 ? y - 1 : m + n > 11 ? y + 1 : y, m: (m + n + 12) % 12 }))
   const headline = info.dayOfPeriod
     ? mine
@@ -683,7 +686,9 @@ function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: 
           if (!date) return <span key={`pad-${i}`} />
           const st = status(date)
           const felt = dayLogs.some((l) => whose(l) === person.id && l.data.date === date && (l.data.symptoms.length > 0 || l.data.flow))
-          const cls = ['cal-day', st.kind ?? '', date === today ? 'today' : '', st.day === 1 ? 'first' : ''].filter(Boolean).join(' ')
+          const o = st.kind === 'period' ? null : odds(date)
+          const fertile = o && o.level !== 'low' ? (o.fromOvulation === 0 ? 'ovulation' : 'fertile') : ''
+          const cls = ['cal-day', st.kind ?? '', fertile, date === today ? 'today' : '', st.day === 1 ? 'first' : ''].filter(Boolean).join(' ')
           return (
             <button key={date} className={cls} onClick={() => setOpen(date)} aria-label={`${formatDate(date)}${st.kind ? ` · ${t(KIND_LABEL[st.kind])}` : ''}`}>
               {Number(date.slice(8))}
@@ -703,6 +708,9 @@ function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: 
           <i className="cal-swatch pms" /> {t('PMS')}
         </span>
         <span>
+          <i className="cal-swatch fertile" /> {t('Fertile')}
+        </span>
+        <span>
           <i className="cal-dot" /> {t('Feelings logged')}
         </span>
       </div>
@@ -713,6 +721,7 @@ function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: 
           mine={mine}
           me={space.me}
           status={status(open)}
+          odds={odds(open)}
           length={info.length}
           log={dayLogs.find((l) => whose(l) === person.id && l.data.date === open)}
           onClose={() => setOpen(null)}
@@ -722,6 +731,8 @@ function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: 
     </section>
   )
 }
+
+const LEVEL = { low: 'Low chance', medium: 'Some chance', high: 'High chance' } as const
 
 const KIND_LABEL: Record<NonNullable<ReturnType<typeof dayStatus>['kind']>, string> = {
   period: 'Period',
@@ -736,6 +747,7 @@ function DaySheet({
   mine,
   me,
   status,
+  odds,
   length,
   log,
   onClose,
@@ -746,6 +758,7 @@ function DaySheet({
   mine: boolean
   me: string
   status: ReturnType<typeof dayStatus>
+  odds: DayOdds
   length: number
   log: Item<PeriodDayData> | undefined
   onClose: () => void
@@ -792,6 +805,34 @@ function DaySheet({
     <Sheet title={`🌸 ${formatDate(date, today)}`} onClose={onClose}>
       <div className="form">
         <p className="period-big">{mine ? what : `${person.displayName} · ${what}`}</p>
+        <div className="odds">
+          <div className="odds-tile">
+            <span className="odds-label">🩸 {t('Period chance')}</span>
+            <strong>{odds.period}%</strong>
+            <span className="odds-bar" aria-hidden>
+              <span style={{ width: `${odds.period}%` }} />
+            </span>
+          </div>
+          <div className={`odds-tile preg ${odds.level}`}>
+            <span className="odds-label">🤰 {t('Pregnancy chance')}</span>
+            <strong>
+              {odds.pregnancy < 3 ? '<3%' : `~${odds.pregnancy}%`} <small>{t(LEVEL[odds.level])}</small>
+            </strong>
+            <span className="odds-bar" aria-hidden>
+              <span style={{ width: `${Math.min(100, odds.pregnancy * 3)}%` }} />
+            </span>
+          </div>
+        </div>
+        {odds.fromOvulation !== null && (
+          <p className="muted small">
+            {odds.fromOvulation === 0
+              ? `🥚 ${t('Likely ovulation day')}`
+              : odds.fromOvulation < 0
+                ? `🌱 ${t('Fertile window: {n} days before ovulation', { n: -odds.fromOvulation })}`
+                : `🌱 ${t('Fertile window: the day after ovulation')}`}
+          </p>
+        )}
+        <p className="field-hint">⚠️ {t('A rough estimate from the logged cycles, for unprotected sex that day. Not a way to prevent or plan pregnancy.')}</p>
         {log && (log.data.symptoms.length > 0 || log.data.flow) && (
           <p className="period-feel-line">
             {log.data.symptoms

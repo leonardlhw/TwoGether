@@ -6136,3 +6136,18 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .ask-action-summary > span:nth-child(2) { flex: 1; min-width: 0; display: grid; }
 .ask-action-summary .muted { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ask-action-done { justify-self: end; }
+
+/* Period calendar: fertile window and the day's odds */
+.cal-day.fertile { box-shadow: inset 0 -3px 0 #39b77a; }
+.cal-day.ovulation { box-shadow: inset 0 0 0 2px #39b77a; color: #39b77a; font-weight: 700; }
+.cal-day.fertile.today, .cal-day.ovulation.today { box-shadow: inset 0 -3px 0 #39b77a, 0 0 0 2px var(--text, currentColor); }
+.cal-swatch.fertile { background: #39b77a; height: 4px; border-radius: 2px; }
+.odds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.odds-tile { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.odds-label { font-size: 0.78rem; color: var(--muted); }
+.odds-tile strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.odds-tile strong small { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.odds-tile.preg.high strong small { color: #39b77a; }
+.odds-bar { height: 6px; border-radius: 3px; background: rgb(127 127 127 / 0.2); overflow: hidden; }
+.odds-bar > span { display: block; height: 100%; background: #ff6b8b; border-radius: 3px; }
+.odds-tile.preg .odds-bar > span { background: #39b77a; }

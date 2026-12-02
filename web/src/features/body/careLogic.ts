@@ -202,3 +202,80 @@ export function monthDays(year: number, month: number): (ISODate | null)[] {
   for (let d = 1; d <= count; d++) out.push(`${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`)
   return out
 }
+
+/**
+ * Roughly how likely one act of unprotected sex on a day leads to pregnancy, by days from ovulation
+ * (the well-known fertile-window study by Wilcox et al., NEJM 1995, rounded). Outside it: very low.
+ */
+const PREGNANCY_BY_DAY: Record<number, number> = { [-5]: 10, [-4]: 16, [-3]: 14, [-2]: 27, [-1]: 31, 0: 33, 1: 5 }
+
+export interface DayOdds {
+  /** 0–100: how likely this day is a period day (100 when logged). */
+  period: number
+  /** 0–100, rough: chance of pregnancy from unprotected sex that day. */
+  pregnancy: number
+  level: 'low' | 'medium' | 'high'
+  /** Days from the expected ovulation (0 = ovulation day), when it's near. */
+  fromOvulation: number | null
+  /** Whether it's a guess (no periods logged yet: everything is). */
+  estimate: boolean
+}
+
+/** Standard normal cumulative probability (Abramowitz–Stegun approximation). */
+function phi(x: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x))
+  const d = 0.3989423 * Math.exp((-x * x) / 2)
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))))
+  return x > 0 ? 1 - p : p
+}
+
+/** How much cycles vary (days), from the logged ones; at least 1.5. */
+export function cycleSpread(periods: Item<PeriodData>[], owner: string): number {
+  const starts = periods.filter((p) => whose(p) === owner).map((p) => p.data.start).sort()
+  const gaps: number[] = []
+  for (let i = 1; i < starts.length; i++) {
+    const g = daysBetween(starts[i - 1], starts[i])
+    if (g >= 15 && g <= 60) gaps.push(g)
+  }
+  if (gaps.length < 2) return 2.5
+  const mean = gaps.reduce((s, g) => s + g, 0) / gaps.length
+  const sd = Math.sqrt(gaps.reduce((s, g) => s + (g - mean) ** 2, 0) / (gaps.length - 1))
+  return Math.max(1.5, sd)
+}
+
+/** Period chance and pregnancy chance for one day of `owner`'s cycle. */
+export function dayOdds(periods: Item<PeriodData>[], owner: string, date: ISODate, today: ISODate, cycle: number, length: number): DayOdds {
+  const mine = periods.filter((p) => whose(p) === owner).sort((a, b) => a.data.start.localeCompare(b.data.start))
+  const status = dayStatus(periods, owner, date, today, cycle, length)
+  const estimate = mine.length === 0
+  // Period: logged days are certain; past days without one, none; ahead, a spread around the prediction.
+  let period = 0
+  if (status.kind === 'period') period = 100
+  else if (date >= today && mine.length) {
+    const last = mine.filter((p) => p.data.start <= today).at(-1) ?? mine[0]
+    const spread = cycleSpread(periods, owner)
+    let best = 0
+    for (let k = 1; k <= 12; k++) {
+      const start = addDays(last.data.start, cycle * k)
+      if (start < addDays(today, -length)) continue
+      const sd = spread * Math.sqrt(k)
+      const offset = daysBetween(start, date) // where this day falls if it starts on time
+      // It's a period day if the start lands between (date - length + 1) and date.
+      const p = phi((offset + 0.5) / sd) - phi((offset - length + 0.5) / sd)
+      best = Math.max(best, p)
+      if (daysBetween(date, start) > 3 * sd + length) break
+    }
+    period = Math.round(best * 100)
+  }
+  // Pregnancy: around ovulation, about 14 days before the next period starts.
+  let next: ISODate | null = mine.find((p) => p.data.start > date)?.data.start ?? null
+  if (!next && mine.length) {
+    next = addDays(mine.at(-1)!.data.start, cycle)
+    while (next <= date) next = addDays(next, cycle)
+  }
+  const fromOvulation = next ? daysBetween(addDays(next, -14), date) : null
+  const near = fromOvulation !== null && fromOvulation >= -5 && fromOvulation <= 1
+  const pregnancy = status.kind === 'period' ? 1 : near ? PREGNANCY_BY_DAY[fromOvulation!] : next ? 2 : 0
+  const level = pregnancy >= 20 ? 'high' : pregnancy >= 8 ? 'medium' : 'low'
+  return { period, pregnancy, level, fromOvulation: near ? fromOvulation : null, estimate }
+}

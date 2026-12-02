@@ -1,6 +1,21 @@
 [
   {
     "date": "2026-12-02",
+    "new": [
+      {
+        "en": "Period calendar: tap a day to see the chance of a period and the chance of pregnancy that day (a rough estimate from your cycles)",
+        "zh": "经期日历：点日期可以看到当天来经期的机会和怀孕机会（根据周期粗略估算）"
+      },
+      {
+        "en": "The fertile window is marked in green on the calendar, with the likely ovulation day ringed",
+        "zh": "日历用绿色标出易孕期，可能的排卵日会圈起来"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [],
     "fixed": [
       {
