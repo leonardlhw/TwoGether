@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Field } from '../../components/Field'
 import { addDays, formatDate, todayISO } from '../../lib/dates'
 import { t } from '../../lib/i18n'
@@ -230,15 +231,31 @@ export function ActionPicker({
   draft,
   onDraft,
   partnerName,
+  askTitle = '',
 }: {
   picked: ActionId[]
   onPick: (p: ActionId[]) => void
   draft: ActionDraft
   onDraft: (d: ActionDraft) => void
   partnerName: string
+  askTitle?: string
 }) {
+  // One line per picked action; only the one being edited is open (picking one opens it).
+  const [open, setOpen] = useState<ActionId | null>(null)
   const set = (patch: Partial<ActionDraft>) => onDraft({ ...draft, ...patch })
-  const toggle = (id: ActionId) => onPick(picked.includes(id) ? picked.filter((x) => x !== id) : picked.length >= MAX_ACTIONS ? picked : [...picked, id])
+  const toggle = (id: ActionId) => {
+    if (picked.includes(id)) {
+      onPick(picked.filter((x) => x !== id))
+      if (open === id) setOpen(null)
+    } else if (picked.length < MAX_ACTIONS) {
+      onPick([...picked, id])
+      setOpen(id)
+    }
+  }
+  const summary = (id: ActionId) => {
+    const line = thenLine(toThens([id], draft, '', '', askTitle)[0], { me: '', them: partnerName })
+    return line.slice(line.indexOf(':') + 1).trim() || t('Tap to add details')
+  }
   const titleField = (label: string) => <Field label={label} value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={60} />
   const dateField = (label = t('Day')) => <Field label={label} type="date" value={draft.date} onChange={(e) => set({ date: e.target.value })} />
 
@@ -255,10 +272,28 @@ export function ActionPicker({
       <p className="field-hint">{t('Optional. When they say YES, these are added for you (up to {n}).', { n: MAX_ACTIONS })}</p>
       {picked.map((id) => {
         const a = ACTIONS.find((x) => x.id === id)!
+        const name = id === 'todo' ? t('To-do for {name}', { name: partnerName }) : t(a.label)
+        if (open !== id) {
+          return (
+            <div key={id} className="ask-action-line">
+              <button type="button" className="ask-action-summary" onClick={() => setOpen(id)} aria-label={t('Edit {what}', { what: name })}>
+                <span aria-hidden>{a.emoji}</span>
+                <span>
+                  <strong>{name}</strong>
+                  <span className="muted small">{summary(id)}</span>
+                </span>
+                <span aria-hidden>✏️</span>
+              </button>
+              <button type="button" className="icon-button" onClick={() => toggle(id)} aria-label={t('Remove {what}', { what: name })}>
+                ×
+              </button>
+            </div>
+          )
+        }
         return (
           <fieldset key={id} className="ask-action">
             <legend>
-              {a.emoji} {id === 'todo' ? t('To-do for {name}', { name: partnerName }) : t(a.label)}
+              {a.emoji} {name}
             </legend>
             {id === 'food' && <PlanFields draft={draft.food} onChange={(food) => set({ food })} />}
             {(id === 'money' || id === 'wish') && (
@@ -330,6 +365,9 @@ export function ActionPicker({
                 {dateField()}
               </>
             )}
+            <button type="button" className="button small ask-action-done" onClick={() => setOpen(null)}>
+              ✓ {t('Done')}
+            </button>
           </fieldset>
         )
       })}

@@ -189,7 +189,7 @@ function AskSheet({ me, to, toName, item, onClose, onDone }: { me: string; to: s
         </div>
         <Field label={t('Can I…')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={t('Nasi lemak for dinner?')} />
         <Field label={t('Why? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} placeholder={t('I’ve been craving it all day 🥺')} />
-        <ActionPicker picked={picked} onPick={setPicked} draft={draft} onDraft={setDraft} partnerName={toName} />
+        <ActionPicker picked={picked} onPick={setPicked} draft={draft} onDraft={setDraft} partnerName={toName} askTitle={title} />
         <div className="field">
           <span className="field-label">🤭 {t('Silence means yes')}</span>
           <div className="chips">

@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-02",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Can I?: each \"If yes, also…\" action is a one-line summary; tap ✏️ to open it (one at a time), × to remove it, so the form stays short",
+        "zh": "可以吗？：每个“答应的话，还要…”动作都缩成一行摘要，点 ✏️ 打开修改（一次只开一个），点 × 移除，表单不再很长"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [
       {
         "en": "Period history: tap a past period to change its dates or remove it (also from \"Add an earlier one\")",
