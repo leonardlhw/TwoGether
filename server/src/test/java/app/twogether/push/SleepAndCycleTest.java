@@ -142,6 +142,40 @@ class SleepAndCycleTest {
         }
     }
 
+    @Test
+    void plannedMealsAreRemindedBeforeTheMeal() throws Exception {
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex4\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}").get("token").asString();
+        BlockingQueue<byte[]> inbox = new LinkedBlockingQueue<>();
+        HttpServer pushService = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        pushService.createContext("/f", ex -> {
+            inbox.add(ex.getRequestBody().readAllBytes());
+            ex.sendResponseHeaders(201, -1);
+            ex.close();
+        });
+        pushService.start();
+        KeyPair phone = WebPushCrypto.newKeyPair();
+        byte[] auth = new byte[16];
+        new SecureRandom().nextBytes(auth);
+        call("POST", "/api/push/subscribe", alex, "{\"endpoint\":\"http://localhost:" + pushService.getAddress().getPort() + "/f\",\"keys\":{\"p256dh\":\""
+                + WebPushCrypto.toBase64Url(WebPushCrypto.rawPublicKey(phone.getPublic())) + "\",\"auth\":\"" + WebPushCrypto.toBase64Url(auth) + "\"}}");
+        java.time.ZoneId kl = java.time.ZoneId.of("Asia/Kuala_Lumpur");
+        LocalDate tomorrow = LocalDate.now(kl).plusDays(1);
+        try {
+            call("POST", "/api/items", alex, "{\"kind\":\"food_plan\",\"data\":{\"what\":\"Nasi lemak\",\"where\":\"Village Park\",\"when\":\"tomorrow\",\"day\":\"" + tomorrow + "\",\"slot\":\"dinner\",\"done\":false}}");
+            call("POST", "/api/items", alex, "{\"kind\":\"food_plan\",\"data\":{\"what\":\"Sushi\",\"where\":\"\",\"when\":\"tomorrow\",\"day\":\"" + tomorrow + "\",\"slot\":\"lunch\",\"done\":true}}");
+            titles(inbox, phone, auth);
+            java.time.Instant beforeIt = tomorrow.atTime(17, 20).atZone(kl).toInstant();
+            reminders.run(beforeIt);
+            assertThat(titles(inbox, phone, auth)).noneMatch(x -> x.contains("plan:"));
+            reminders.run(beforeIt.plusSeconds(20 * 60));
+            reminders.run(beforeIt.plusSeconds(30 * 60));
+            // Once, for the dinner; the lunch we already ate isn't reminded.
+            assertThat(titles(inbox, phone, auth).stream().filter(x -> x.contains("plan:"))).containsExactly("🍲 Dinner plan: Nasi lemak");
+        } finally {
+            pushService.stop(0);
+        }
+    }
+
     private List<String> titles(BlockingQueue<byte[]> inbox, KeyPair phone, byte[] auth) throws Exception {
         List<String> out = new ArrayList<>();
         byte[] body;

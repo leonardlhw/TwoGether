@@ -3,6 +3,17 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Plan to eat: a phone reminder to both of you half an hour before the planned meal (breakfast 7:30, lunch 11:30, snack 3 pm, dinner 5:30 pm, supper 9:30 pm; no meal picked: 10 am)",
+        "zh": "想吃清单：计划的那一餐前半小时提醒你们俩（早餐 7:30、午餐 11:30、零食 15:00、晚餐 17:30、宵夜 21:30；没选哪一餐则上午 10 点）"
+      }
+    ],
+    "fixed": [],
+    "ui": false
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Plan to eat shows on Us in Today on its day (e.g. \"Dinner: Nasi lemak · 📍 Village Park\"); tap it to open the plan",
         "zh": "想吃清单会在当天出现在“我们”页的今天里（如“晚餐：椰浆饭 · 📍 Village Park”），点一下打开清单"
       }

@@ -95,6 +95,61 @@ public class Reminders {
             periodHeadsUp(space, all, prefs, now);
             makeupFollowUp(space, all, prefs, now);
             silenceMeansYes(space, now);
+            foodPlans(space, all, prefs, now);
+        }
+    }
+
+    /** When a planned meal's reminder goes out (local time): half an hour before the meal. No meal picked: 10 am. */
+    static final Map<String, java.time.LocalTime> MEAL_REMINDER = Map.of(
+            "breakfast", java.time.LocalTime.of(7, 30),
+            "lunch", java.time.LocalTime.of(11, 30),
+            "snack", java.time.LocalTime.of(15, 0),
+            "dinner", java.time.LocalTime.of(17, 30),
+            "supper", java.time.LocalTime.of(21, 30));
+    static final java.time.LocalTime PLAN_DEFAULT = java.time.LocalTime.of(10, 0);
+
+    /**
+     * Plan to eat: on its day, a reminder to both of us before that meal ("🍲 Dinner plan: Nasi lemak ·
+     * Village Park"). Once each, within 2 hours of its time, and never for a plan added after that time.
+     */
+    private void foodPlans(UUID space, List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
+        for (Item plan : items.allOfKind(space, "food_plan")) {
+            if (!plan.isShared()) {
+                continue;
+            }
+            JsonNode d = json.readTree(plan.data());
+            String day = d.path("day").asString("");
+            if (day.isBlank() || d.path("done").asBoolean(false)) {
+                continue;
+            }
+            String slot = d.path("slot").asString("");
+            String[] meal = switch (slot) {
+                case "breakfast" -> new String[] {"🍳", "Breakfast", "早餐"};
+                case "lunch" -> new String[] {"🍱", "Lunch", "午餐"};
+                case "dinner" -> new String[] {"🍲", "Dinner", "晚餐"};
+                case "supper" -> new String[] {"🌙", "Supper", "宵夜"};
+                case "snack" -> new String[] {"🧋", "Snack", "零食"};
+                default -> new String[] {"🗓️", "Food", "吃饭"};
+            };
+            String what = d.path("what").asString("");
+            String where = d.path("where").asString("");
+            for (Member m : all) {
+                Instant at;
+                try {
+                    at = LocalDate.parse(day).atTime(MEAL_REMINDER.getOrDefault(slot, PLAN_DEFAULT)).atZone(zoneOf(prefs.get(m.id()))).toInstant();
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                if (now.isBefore(at) || Duration.between(at, now).toHours() >= 2 || plan.createdAt().toInstant().isAfter(at)) {
+                    continue;
+                }
+                if (!once.claim("fp:" + plan.id() + ":" + m.id().toString().substring(0, 8))) {
+                    continue;
+                }
+                push.notify(m.id(), new PushService.Message(
+                        meal[0] + " " + meal[1] + " plan: " + what, where.isBlank() ? "From your Plan to eat 😋" : "📍 " + where + " · from your Plan to eat 😋",
+                        meal[0] + " " + meal[2] + "计划：" + what, where.isBlank() ? "来自想吃清单 😋" : "📍 " + where + " · 来自想吃清单 😋", "food"));
+            }
         }
     }
 
