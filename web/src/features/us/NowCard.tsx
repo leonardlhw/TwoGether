@@ -101,12 +101,45 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
     // What she asked for today and isn't done yet.
     for (const a of (careAsks.data ?? []).filter((x) => x.owner === partner.id && x.data.date === today && x.data.answer !== 'done')) {
       const n = needOf(a.data.need)
-      live.push({ key: `care-ask-${a.id}`, icon: n?.emoji ?? '💗', text: t('{name} needs: {what}', { name: partner.displayName, what: t(n?.label ?? '') }), tab: 'period', warn: !a.data.answer })
+      const next = a.data.answer === 'coming' ? 'done' : 'coming'
+      // First in the list: what she needs right now matters most.
+      live.unshift({
+        key: `care-ask-${a.id}`,
+        icon: n?.emoji ?? '💗',
+        text: t('{name} needs: {what}', { name: partner.displayName, what: t(n?.label ?? '') }),
+        tab: 'period',
+        warn: true, // stands out until it's done
+        // Answer right here: "on my way", then "done".
+        action: {
+          label: next === 'coming' ? `🏃 ${t('On my way')}` : `💗 ${t('Done')}`,
+          run: () => void api.updateItem<CareAskData>(a.id, { ...a.data, answer: next }).then(careAsks.reload),
+        },
+      })
     }
     // Care I got today that I haven't thanked yet.
     for (const c of (care.data ?? []).filter((x) => x.data.to === space.me && x.data.date === today && !x.data.thanks)) {
       const action = careOf(c.data.action)
-      live.push({ key: `care-${c.id}`, icon: action?.emoji ?? '💗', text: t(action?.sent ?? '', { name: partner.displayName }), tab: 'period' })
+      live.push({
+        key: `care-${c.id}`,
+        icon: action?.emoji ?? '💗',
+        text: t(action?.sent ?? '', { name: partner.displayName }),
+        tab: 'period',
+        action: { label: `💗 ${t('Thank you')}`, run: () => void api.updateItem<CareData>(c.id, { ...c.data, thanks: true }).then(care.reload) },
+      })
+    }
+    // My own request today: show that it's on the way (and let me thank them once it's done).
+    for (const a of (careAsks.data ?? []).filter((x) => x.owner === space.me && x.data.date === today && x.data.answer && !x.data.thanks)) {
+      const n = needOf(a.data.need)
+      live.push({
+        key: `my-ask-${a.id}`,
+        icon: a.data.answer === 'done' ? '💗' : '🏃',
+        text:
+          a.data.answer === 'done'
+            ? t('{name} brought your {what}', { name: partner.displayName, what: t(n?.label ?? '').toLowerCase() })
+            : t('{name} is on the way with your {what}', { name: partner.displayName, what: t(n?.label ?? '').toLowerCase() }),
+        tab: 'period',
+        action: { label: `💗 ${t('Thank you')}`, run: () => void api.updateItem<CareAskData>(a.id, { ...a.data, thanks: true }).then(careAsks.reload) },
+      })
     }
   }
   const talk = openTalk(talks.data)

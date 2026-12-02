@@ -3,6 +3,26 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "What she needs now is first in \"Going on now\" for her partner, with one-tap \"On my way\" then \"Done\"",
+        "zh": "她现在需要的东西会排在对方“正在发生”的第一位，一键回“出发了”再点“完成”"
+      },
+      {
+        "en": "She sees \"Alex is on the way\" / \"Alex brought your…\" and care she got, with a Thank you button",
+        "zh": "她会看到“Alex 正带着…赶来”/“Alex 给你带来了…”以及收到的照顾，并可一键说谢谢"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Badges with a first goal of one now read \"Write your first letter\" instead of \"Write 1 letters\"",
+        "zh": "目标为 1 的徽章改为“写第一封信”这样的说法"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Period: a month calendar showing period days, the predicted next period and PMS days. Tap any day to log or fix it",
         "zh": "经期：月历显示经期、预测的下次经期和经前期，点任意日期就能记录或修改"
       }

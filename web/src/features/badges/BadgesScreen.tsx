@@ -17,7 +17,7 @@ import type { TodoData } from '../plan/todoLogic'
 import type { AnswerData } from '../question/questionLogic'
 import type { Tab } from '../Shell'
 import type { SleepData } from '../sleep/sleepLogic'
-import { badges, level, nextTier, streak, streakDays, type Badge, type BadgeInput } from './badgeLogic'
+import { badges, level, nextTier, streak, streakDays, type Badge, type BadgeInput, badgeHow } from './badgeLogic'
 
 const SEEN_KEY = 'twogether.badgesSeen'
 
@@ -133,7 +133,7 @@ function BadgeUnlock({ input }: { input: BadgeInput }) {
         <p className="eyebrow">{t('New badge!')}</p>
         <BadgeMedal badge={show} big />
         <h2>{t(show.title)}</h2>
-        <p className="muted">{t(show.how, { n: show.tiers[level(show) - 1] })}</p>
+        <p className="muted">{t(badgeHow(show, show.tiers[level(show) - 1]), { n: show.tiers[level(show) - 1] })}</p>
         <button className="button primary" onClick={() => setShow(null)}>
           🏆 {t('Yay!')}
         </button>
@@ -195,7 +195,7 @@ export function BadgesScreen({ space }: { space: Space }) {
               <div key={b.id} className={level(b) ? 'award earned' : 'award'}>
                 <BadgeMedal badge={b} />
                 <strong>{t(b.title)}</strong>
-                <span className="muted small">{next ? t(b.how, { n: next }) : t('All levels done! 👑')}</span>
+                <span className="muted small">{next ? t(badgeHow(b, next), { n: next }) : t('All levels done! 👑')}</span>
                 {next && (
                   <span className="badge-progress" aria-label={`${b.value} / ${next}`}>
                     <span style={{ width: `${Math.min(100, ((b.value - prev) / (next - prev)) * 100)}%` }} />

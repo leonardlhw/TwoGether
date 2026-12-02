@@ -100,6 +100,8 @@ export interface Badge {
   title: string
   /** What it's for, with {n} for the next goal. */
   how: string
+  /** The same when the goal is 1 ("Write your first letter", not "Write 1 letters"). */
+  howOne?: string
   tiers: number[]
   value: number
 }
@@ -118,17 +120,17 @@ export function badges(input: BadgeInput, today: ISODate = todayISO()): Badge[] 
     { id: 'question', emoji: '🗨️', title: 'Deep talks', how: 'Both answer the daily question {n} days in a row', tiers: [3, 7, 30], value: best(days.question) },
     { id: 'water', emoji: '💧', title: 'Hydrated', how: 'Hit your water goal {n} days in a row', tiers: [3, 7, 30], value: best(days.water) },
     { id: 'meals', emoji: '🍽️', title: 'Food diary', how: 'Log meals {n} days in a row', tiers: [3, 7, 30], value: best(days.meals) },
-    { id: 'match', emoji: '💞', title: 'Perfect match', how: 'Match on {n} date ideas', tiers: [1, 5, 20], value: matched },
+    { id: 'match', emoji: '💞', title: 'Perfect match', how: 'Match on {n} date ideas', howOne: 'Match on your first date idea', tiers: [1, 5, 20], value: matched },
     { id: 'memories', emoji: '📸', title: 'Memory makers', how: 'Save {n} memories', tiers: [5, 20, 50], value: input.memories.filter((m) => !m.data.recap).length },
-    { id: 'bucket', emoji: '🪣', title: 'Dream chasers', how: 'Tick off {n} bucket list dreams', tiers: [1, 5, 10], value: input.bucket.filter((b) => b.data.done).length },
+    { id: 'bucket', emoji: '🪣', title: 'Dream chasers', how: 'Tick off {n} bucket list dreams', howOne: 'Tick off your first bucket list dream', tiers: [1, 5, 10], value: input.bucket.filter((b) => b.data.done).length },
     { id: 'todos', emoji: '✅', title: 'Team players', how: 'Finish {n} to-dos', tiers: [10, 50, 200], value: input.todos.filter((x) => x.data.done || x.data.lastDoneAt).length },
     { id: 'chores', emoji: '🧽', title: 'Clean team', how: 'Do {n} chores', tiers: [10, 50, 200], value: input.choreDones.length },
     { id: 'sleep', emoji: '😴', title: 'Well rested', how: 'Sleep 7+ hours {n} nights', tiers: [7, 30, 100], value: goodNights },
     { id: 'moments', emoji: '🌅', title: 'Sharing moments', how: 'Share {n} moments', tiers: [10, 50, 200], value: input.moments.filter((m) => m.owner === input.me).length },
-    { id: 'makeup', emoji: '🕊️', title: 'Peacemakers', how: 'Make up {n} times', tiers: [1, 5, 10], value: input.makeups.filter((m) => m.data.status === 'resolved').length },
-    { id: 'trips', emoji: '✈️', title: 'Travel buddies', how: 'Go on {n} trips together', tiers: [1, 3, 10], value: input.trips.filter((x) => x.data.end && x.data.end < today).length },
-    { id: 'letters', emoji: '💌', title: 'Love letters', how: 'Write {n} letters', tiers: [1, 5, 20], value: input.letters.filter((l) => l.owner === input.me).length },
-    { id: 'care', emoji: '🦸', title: 'Caring partner', how: 'Take care of your partner {n} times on their period', tiers: [1, 10, 50], value: caringCount(input.care ?? [], input.careAsks ?? [], input.me) },
+    { id: 'makeup', emoji: '🕊️', title: 'Peacemakers', how: 'Make up {n} times', howOne: 'Make up for the first time', tiers: [1, 5, 10], value: input.makeups.filter((m) => m.data.status === 'resolved').length },
+    { id: 'trips', emoji: '✈️', title: 'Travel buddies', how: 'Go on {n} trips together', howOne: 'Go on your first trip together', tiers: [1, 3, 10], value: input.trips.filter((x) => x.data.end && x.data.end < today).length },
+    { id: 'letters', emoji: '💌', title: 'Love letters', how: 'Write {n} letters', howOne: 'Write your first letter', tiers: [1, 5, 20], value: input.letters.filter((l) => l.owner === input.me).length },
+    { id: 'care', emoji: '🦸', title: 'Caring partner', how: 'Take care of your partner {n} times on their period', tiers: [3, 10, 50], value: caringCount(input.care ?? [], input.careAsks ?? [], input.me) },
   ]
 }
 
@@ -140,4 +142,9 @@ export function level(b: Badge): number {
 /** The next goal, or null when every tier is done. */
 export function nextTier(b: Badge): number | null {
   return b.tiers.find((t) => b.value < t) ?? null
+}
+
+/** What a badge asks for, for a goal of `n`. */
+export function badgeHow(b: Badge, n: number): string {
+  return n === 1 && b.howOne ? b.howOne : b.how
 }
