@@ -58,13 +58,36 @@ export function daysLeftLabel(daysLeft: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** "20 Dec", or "20 Dec 2027" when it is not in the current year. */
-export function formatDate(date: ISODate, today: ISODate = todayISO()): string {
+/** "Today", "Yesterday" or "Tomorrow" for those days; null for any other. */
+export function relativeDay(day: ISODate, today: ISODate = todayISO()): string | null {
+  if (day === today) return t('Today')
+  if (day === addDays(today, -1)) return t('Yesterday')
+  if (day === addDays(today, 1)) return t('Tomorrow')
+  return null
+}
+
+/**
+ * "Today" / "Yesterday" / "Tomorrow" for those days (so nobody mistakes today's record for an old
+ * one), else "20 Dec", or "20 Dec 2027" when it is not in the current year. `relative: false` for
+ * plain dates (date ranges).
+ */
+export function formatDate(date: ISODate, today: ISODate = todayISO(), options: { relative?: boolean } = {}): string {
+  if (options.relative !== false) {
+    const near = relativeDay(date, today)
+    if (near) return near
+  }
   const [y, m, d] = parts(date)
   const sameYear = y === parts(today)[0]
   if (getLang() === 'zh') return `${sameYear ? '' : `${y}年`}${m}月${d}日`
   const label = `${d} ${MONTHS[m - 1]}`
   return sameYear ? label : `${label} ${y}`
+}
+
+/** "Today, 10:30 AM", "Yesterday, 9:05 PM" or "29 Nov, 10:46 PM" for a moment in time. */
+export function formatDayTime(iso: string, today: ISODate = todayISO()): string {
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString(getLang() === 'zh' ? 'zh-CN' : [], { hour: 'numeric', minute: '2-digit' })
+  return `${formatDate(todayISO(at), today)}${getLang() === 'zh' ? ' ' : ', '}${time}`
 }
 
 /** "14 Feb 2023", always with the year. */

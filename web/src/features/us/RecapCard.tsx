@@ -93,7 +93,7 @@ function Recap({ space, week, onClose }: { space: Space; week: NonNullable<Retur
         <div>
           <p className="eyebrow">{week.thisWeek ? t('Our week so far') : t('Our last week')}</p>
           <h2>
-            {formatDate(week.start)} – {formatDate(week.end)}
+            {formatDate(week.start, undefined, { relative: false })} – {formatDate(week.end, undefined, { relative: false })}
           </h2>
         </div>
         <button className="icon-button" onClick={onClose} aria-label={t('Close')}>

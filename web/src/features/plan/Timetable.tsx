@@ -192,7 +192,7 @@ function WeekStrip(props: { date: ISODate; today: ISODate; events: Item<EventDat
         <span className="small muted">
           {weekStart(props.today) === monday
             ? t('This week')
-            : `${formatDate(days[0], props.today)} – ${formatDate(days[6], props.today)}`}
+            : `${formatDate(days[0], props.today, { relative: false })} – ${formatDate(days[6], props.today, { relative: false })}`}
         </span>
         {props.date !== props.today ? (
           <button className="button small" onClick={() => props.onPick(props.today)}>

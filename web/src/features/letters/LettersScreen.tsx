@@ -3,7 +3,7 @@ import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { daysBetween, daysLeftLabel, formatLongDate, todayISO } from '../../lib/dates'
+import { daysBetween, daysLeftLabel, formatLongDate, todayISO, relativeDay } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { getLang, t } from '../../lib/i18n'
 import type { ISODate, Item, Space } from '../../lib/types'
@@ -121,7 +121,7 @@ export function reportOpenedEarlier(letters: Item<LetterData>[] | null | undefin
 export function openedLabel(d: LetterData): string {
   if (!d.openedAt) return `🕊️ ${t('Not opened yet')}`
   const at = new Date(d.openedAt)
-  const day = at.toLocaleDateString(getLang() === 'zh' ? 'zh-CN' : [], { day: 'numeric', month: 'short' })
+  const day = relativeDay(todayISO(at)) ?? at.toLocaleDateString(getLang() === 'zh' ? 'zh-CN' : [], { day: 'numeric', month: 'short' })
   const time = at.toLocaleTimeString(getLang() === 'zh' ? 'zh-CN' : [], { hour: 'numeric', minute: '2-digit' })
   return `💌 ${t('Opened · {date}, {time}', { date: day, time })}`
 }

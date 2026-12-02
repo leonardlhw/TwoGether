@@ -75,3 +75,15 @@ describe('timeKey', () => {
     expect(timeKey('')).toBe('')
   })
 })
+
+describe('today, yesterday and tomorrow', () => {
+  it('says the word instead of the date', async () => {
+    const { formatDate, relativeDay } = await import('./dates')
+    expect(formatDate('2026-12-02', '2026-12-02')).toBe('Today')
+    expect(formatDate('2026-12-01', '2026-12-02')).toBe('Yesterday')
+    expect(formatDate('2026-12-03', '2026-12-02')).toBe('Tomorrow')
+    expect(formatDate('2026-12-05', '2026-12-02')).toBe('5 Dec')
+    expect(formatDate('2026-12-02', '2026-12-02', { relative: false })).toBe('2 Dec')
+    expect(relativeDay('2026-11-30', '2026-12-02')).toBeNull()
+  })
+})

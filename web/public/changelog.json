@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-02",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Dates say Today, Yesterday or Tomorrow instead of the date everywhere (spending, meals, memories, trips, letters opened, chores, chat, period, plans…)",
+        "zh": "所有地方的日期都会显示“今天 / 昨天 / 明天”，不再只显示日期（支出、饮食、回忆、旅行、情书打开时间、家务、聊天、经期、计划…）"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [
       {
         "en": "Chores: did it again? Tap ＋1 on a chore already done today. Every time counts for points, and it shows ×2, ×3 today",

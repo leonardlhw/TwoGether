@@ -1,3 +1,4 @@
+import { relativeDay, todayISO } from '../../lib/dates'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
@@ -45,7 +46,7 @@ export function useStatuses() {
 function untilLabel(iso: string): string {
   const d = new Date(iso)
   const sameDay = d.toDateString() === new Date().toDateString()
-  return sameDay ? clock(iso) : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(iso)}`
+  return sameDay ? clock(iso) : `${relativeDay(todayISO(d)) ?? d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(iso)}`
 }
 
 /** "💼 In a meeting · until 3:00 PM" (or without the time). */

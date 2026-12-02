@@ -521,7 +521,7 @@ function UpcomingCard({ space, today, goTo }: { space: Space; today: string; goT
             <li key={u.key}>
               <div>
                 <p>{u.title}</p>
-                <p className="muted small">{formatDate(u.date, today)}</p>
+                <p className="muted small">{formatDate(u.date, today, { relative: false })}</p>
               </div>
               <span className={u.daysLeft <= 7 ? 'days soon' : 'days'}>{daysLeftLabel(u.daysLeft)}</span>
               {u.daysLeft <= 30 && (u.key === 'anniversary' || (u.key.startsWith('birthday-') && u.key !== `birthday-${space.me}`)) && (

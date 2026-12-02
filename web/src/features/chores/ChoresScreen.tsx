@@ -4,7 +4,7 @@ import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { timeAgo, todayISO } from '../../lib/dates'
+import { timeAgo, todayISO, relativeDay } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { celebrate, CountUp, floatText } from '../../lib/motion'
@@ -264,6 +264,7 @@ function scheduleLabel(c: ChoreData): string {
 function dayShort(day: string, today: string): string {
   const d = new Date(`${day}T12:00:00`)
   const diff = Math.round((d.getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000)
+  if (diff === 0) return t('today')
   if (diff === 1) return t('tomorrow')
   if (diff < 7) return d.toLocaleDateString([], { weekday: 'short' })
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' })
@@ -484,7 +485,7 @@ function PointsHistory(props: {
     <div className="points-history">
       {[...days.entries()].map(([day, list]) => (
         <div key={day}>
-          <p className="chore-group">{new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
+          <p className="chore-group">{relativeDay(day) ?? new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
           <ul className="list chore-log">
             {list.map((d) => (
               <li key={d.id}>

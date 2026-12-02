@@ -14,7 +14,7 @@ import { PhotoViewer } from '../../components/PhotoViewer'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { formatDate, timeAgo, timeKey, todayISO } from '../../lib/dates'
+import { formatDate, timeAgo, timeKey, todayISO, formatDayTime } from '../../lib/dates'
 import { useItems, useLiveStatus, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { sendTyping } from '../../lib/live'
@@ -1516,8 +1516,7 @@ function mergeTimeline(messages: Item<ChatData>[], events: Item<ChatEventData>[]
 
 /** "29 Nov, 10:46 PM" */
 function eventTime(iso: string) {
-  const d = new Date(iso)
-  return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+  return formatDayTime(iso)
 }
 
 /** "🤗 Sam sent you a hug", with our two avatars doing it. Tap to play it again. */

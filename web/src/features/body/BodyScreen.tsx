@@ -5,7 +5,7 @@ import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { todayISO } from '../../lib/dates'
+import { todayISO, formatDayTime } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
@@ -141,7 +141,7 @@ export function BodyScreen({ space }: { space: Space }) {
           <button className="poop-forgotten" onClick={() => setFixing(forgotten)}>
             <span aria-hidden>⏱️</span>
             <span>
-              <strong>{t('A timer from {time} is still running', { time: `${new Date(forgotten.data.startAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} ${clock(forgotten.data.startAt)}` })}</strong>
+              <strong>{t('A timer from {time} is still running', { time: formatDayTime(forgotten.data.startAt) })}</strong>
               <span className="small">{t('Forgot to stop it? Tap to fix how long it took.')}</span>
             </span>
           </button>
