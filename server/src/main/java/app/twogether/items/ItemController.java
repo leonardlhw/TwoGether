@@ -310,7 +310,8 @@ public class ItemController {
         if (earlier) {
             // Read before the app kept track (only that phone knew): we don't know when, so it counts
             // as last night at 11 pm (or when it was written, if that's later).
-            java.time.ZoneId kl = java.time.ZoneId.of("Asia/Kuala_Lumpur");
+            java.time.ZoneId kl = MemberZones.parse(items.allOfKind(old.spaceId(), "prefs").stream()
+                    .filter(p -> p.ownerId().equals(me)).findFirst().map(p -> json.readTree(p.data())).orElse(null));
             OffsetDateTime lastNight = java.time.LocalDate.now(kl).minusDays(1).atTime(23, 0).atZone(kl).toOffsetDateTime();
             OffsetDateTime at = old.createdAt().isAfter(lastNight) ? old.createdAt() : lastNight;
             if (at.isAfter(Times.now())) {

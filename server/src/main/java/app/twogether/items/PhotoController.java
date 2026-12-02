@@ -41,11 +41,13 @@ public class PhotoController {
     private final JdbcClient jdbc;
     private final app.twogether.auth.AttemptLimiter limiter;
     private final long maxBytesPerSpace;
+    private final app.twogether.common.FileStore files;
 
-    public PhotoController(JdbcClient jdbc, app.twogether.auth.AttemptLimiter limiter,
+    public PhotoController(JdbcClient jdbc, app.twogether.auth.AttemptLimiter limiter, app.twogether.common.FileStore files,
             @org.springframework.beans.factory.annotation.Value("${twogether.photo-storage-mb-per-space:150}") long maxMbPerSpace) {
         this.jdbc = jdbc;
         this.limiter = limiter;
+        this.files = files;
         this.maxBytesPerSpace = maxMbPerSpace * 1024 * 1024;
     }
 
@@ -72,8 +74,13 @@ public class PhotoController {
         limiter.take("upload:" + me, UPLOADS_PER_DAY, java.time.Duration.ofDays(1),
                 "That's a lot of uploads for one day. Try again tomorrow.");
         UUID id = UUID.randomUUID();
+        boolean outside = files.enabled();
+        if (outside) {
+            // In the bucket first: a row only ever points at a file that exists.
+            files.put(key(id), contentType, bytes);
+        }
         jdbc.sql("insert into photos (id, owner_id, content_type, bytes, size_bytes, created_at) values (?, ?, ?, ?, ?, ?)")
-                .params(id, me, contentType, bytes, bytes.length, Times.now())
+                .params(id, me, contentType, outside ? null : bytes, bytes.length, Times.now())
                 .update();
         return Map.of("id", id);
     }
@@ -90,16 +97,33 @@ public class PhotoController {
                 .query((rs, row) -> new Photo(rs.getString(1), rs.getBytes(2)))
                 .optional()
                 .orElseThrow(() -> ApiException.notFound("That photo does not exist."));
+        byte[] bytes = photo.bytes() != null ? photo.bytes() : files.get(key(id));
+        if (bytes == null) {
+            throw ApiException.notFound("That photo does not exist.");
+        }
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(photo.contentType()))
                 // Photos never change once uploaded, so the phone may keep them.
                 .cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePrivate().immutable())
-                .body(photo.bytes());
+                .body(bytes);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id, @AuthenticationPrincipal UUID me) {
-        jdbc.sql("delete from photos where id = :id and " + IN_MY_SPACE).param("id", id).param("me", me).update();
+        Boolean inBucket = jdbc.sql("select bytes is null from photos where id = :id and " + IN_MY_SPACE)
+                .param("id", id).param("me", me).query(Boolean.class).optional().orElse(null);
+        if (inBucket == null) {
+            return;
+        }
+        jdbc.sql("delete from photos where id = :id").param("id", id).update();
+        if (inBucket && files.enabled()) {
+            files.delete(key(id));
+        }
+    }
+
+    /** Where a photo lives in the bucket. */
+    public static String key(UUID id) {
+        return "photos/" + id;
     }
 }

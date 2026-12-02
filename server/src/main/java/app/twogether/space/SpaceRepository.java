@@ -17,9 +17,11 @@ public class SpaceRepository {
     private static final String COLUMNS = "id, name, start_date, invite_code, created_at, invite_created_at";
 
     private final JdbcClient jdbc;
+    private final app.twogether.common.FileStore files;
 
-    public SpaceRepository(JdbcClient jdbc) {
+    public SpaceRepository(JdbcClient jdbc, app.twogether.common.FileStore files) {
         this.jdbc = jdbc;
+        this.files = files;
     }
 
     public Optional<OurSpace> find(UUID id) {
@@ -55,7 +57,21 @@ public class SpaceRepository {
     }
 
     public void delete(UUID id) {
+        var inBucket = jdbc.sql("select p.id from photos p join members m on m.id = p.owner_id where m.space_id = ? and p.bytes is null")
+                .param(id).query(UUID.class).list();
         jdbc.sql("delete from spaces where id = ?").param(id).update();
+        dropFiles(inBucket);
+    }
+
+    /** Removes the bucket copies of these photos (their rows are already gone). A miss only leaves a stray file. */
+    private void dropFiles(java.util.List<UUID> photoIds) {
+        for (UUID id : photoIds) {
+            try {
+                files.delete(app.twogether.items.PhotoController.key(id));
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("Couldn't remove file {}: {}", id, e.toString());
+            }
+        }
     }
 
     private static OurSpace map(ResultSet rs, int row) throws SQLException {

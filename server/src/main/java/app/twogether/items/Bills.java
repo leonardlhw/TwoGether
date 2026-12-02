@@ -31,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class Bills {
 
     private static final Logger log = LoggerFactory.getLogger(Bills.class);
-    private static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Kuala_Lumpur");
+    private static final ZoneId DEFAULT_ZONE = MemberZones.DEFAULT;
 
     private final ItemRepository items;
     private final Once once;

@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-02",
+    "new": [
+      {
+        "en": "Ready for friends: photos and voice messages can be kept in separate file storage, so the database doesn't fill up",
+        "zh": "可以邀请朋友了：照片和语音可以存到独立的文件空间，数据库不会被塞满"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Period heads-ups, automatic letters and \"opened last night\" now follow each person's own time zone, not only Malaysia time",
+        "zh": "经期提醒、自动情书和“昨晚打开”现在按每个人自己的时区，而不只是马来西亚时间"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-12-02",
     "new": [],
     "fixed": [
       {

@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class Reminders {
 
     private static final Logger log = LoggerFactory.getLogger(Reminders.class);
-    static final ZoneId DEFAULT_ZONE = ZoneId.of("Asia/Kuala_Lumpur");
+    static final ZoneId DEFAULT_ZONE = app.twogether.items.MemberZones.DEFAULT;
     private static final int WATER_FROM_HOUR = 15;
     private static final int WATER_UNTIL_HOUR = 21;
 
@@ -360,11 +360,7 @@ public class Reminders {
     }
 
     static ZoneId zoneOf(JsonNode prefs) {
-        try {
-            return prefs == null || prefs.path("tz").asString("").isBlank() ? DEFAULT_ZONE : ZoneId.of(prefs.path("tz").asString());
-        } catch (RuntimeException e) {
-            return DEFAULT_ZONE;
-        }
+        return app.twogether.items.MemberZones.parse(prefs);
     }
 
     /** Between 3 and 9 pm my time, if I'm under half my water goal today (and I use the water tracker). */

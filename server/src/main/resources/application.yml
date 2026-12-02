@@ -29,3 +29,11 @@ twogether:
   new-spaces-per-day: ${NEW_SPACES_PER_DAY:20}
   new-spaces-per-address: 3
   photo-storage-mb-per-space: ${PHOTO_STORAGE_MB_PER_SPACE:150}
+  # Photos and voice messages go to an S3-style bucket (Cloudflare R2) when these are set on Render;
+  # otherwise they stay in the database. Existing ones are moved over automatically.
+  files:
+    endpoint: ${FILES_ENDPOINT:}
+    bucket: ${FILES_BUCKET:}
+    access-key-id: ${FILES_ACCESS_KEY_ID:}
+    secret-access-key: ${FILES_SECRET_ACCESS_KEY:}
+    region: ${FILES_REGION:auto}

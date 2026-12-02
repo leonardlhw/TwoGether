@@ -285,7 +285,7 @@ public class Notifier {
             case "period" -> {
                 // Only when it starts today and is shared: a gentle heads-up to the partner.
                 if (item.isShared() && data.path("end").isNull()
-                        && java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).minusDays(1).toString().compareTo(data.path("start").asString("")) <= 0) {
+                        && java.time.LocalDate.now(zoneOf(from)).minusDays(1).toString().compareTo(data.path("start").asString("")) <= 0) {
                     partners(from).forEach(to -> push.notify(to, new PushService.Message(
                             "🌸 " + name + "'s period started", "Be extra gentle and sweet these days 💗",
                             "🌸 " + name + " 的经期来了", "这几天多一点温柔和体贴 💗", "period")));
@@ -540,10 +540,15 @@ public class Notifier {
         return currency + " " + String.format("%,.2f", cents / 100.0);
     }
 
+    /** Someone's own time zone (from their phone). */
+    private java.time.ZoneId zoneOf(Member m) {
+        return Reminders.zoneOf(items.allOfKind(m.spaceId(), "prefs").stream()
+                .filter(p -> p.ownerId().equals(m.id())).findFirst().map(p -> json.readTree(p.data())).orElse(null));
+    }
+
     /** Hit today's water goal with this drink: tell the partner, once a day. */
     private void waterGoal(Item drink, Member from, String name) {
-        java.time.ZoneId zone = Reminders.zoneOf(items.allOfKind(from.spaceId(), "prefs").stream()
-                .filter(p -> p.ownerId().equals(from.id())).findFirst().map(p -> json.readTree(p.data())).orElse(null));
+        java.time.ZoneId zone = zoneOf(from);
         java.time.LocalDate today = drink.createdAt().toInstant().atZone(zone).toLocalDate();
         int goal = items.allOfKind(from.spaceId(), "body_goal").stream()
                 .filter(g -> g.ownerId().equals(from.id()))

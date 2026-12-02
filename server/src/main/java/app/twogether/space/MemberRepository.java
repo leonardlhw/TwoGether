@@ -23,11 +23,13 @@ public class MemberRepository {
     private static final String SELECT = "select " + COLUMNS + ", nickname, gender, space_id from members";
 
     private final JdbcClient jdbc;
+    private final app.twogether.common.FileStore files;
     /** member -> space. A member never moves to another space, so this only ever loses entries (on leave). */
     private final Map<UUID, UUID> spaceOf = new ConcurrentHashMap<>();
 
-    public MemberRepository(JdbcClient jdbc) {
+    public MemberRepository(JdbcClient jdbc, app.twogether.common.FileStore files) {
         this.jdbc = jdbc;
+        this.files = files;
     }
 
     /** Everyone on the server. Only for jobs that then work space by space (reminders). */
@@ -105,8 +107,21 @@ public class MemberRepository {
 
     /** Also removes the member's items and sign-in tokens (on delete cascade). */
     public void delete(UUID id) {
+        var inBucket = jdbc.sql("select id from photos where owner_id = ? and bytes is null").param(id).query(UUID.class).list();
         jdbc.sql("delete from members where id = ?").param(id).update();
         spaceOf.remove(id);
+        dropFiles(inBucket);
+    }
+
+    /** Removes the bucket copies of these photos (their rows are already gone). A miss only leaves a stray file. */
+    private void dropFiles(java.util.List<UUID> photoIds) {
+        for (UUID id : photoIds) {
+            try {
+                files.delete(app.twogether.items.PhotoController.key(id));
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("Couldn't remove file {}: {}", id, e.toString());
+            }
+        }
     }
 
     private static Member map(ResultSet rs, int row) throws SQLException {

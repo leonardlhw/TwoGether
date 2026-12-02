@@ -24,7 +24,6 @@ public class AutoLetters {
 
     public static final String KIND = "letter_auto";
     private static final Duration GAP = Duration.ofHours(6);
-    private static final ZoneId ZONE = ZoneId.of("Asia/Kuala_Lumpur");
 
     private final ItemRepository items;
     private final JsonMapper json;
@@ -142,7 +141,7 @@ public class AutoLetters {
             letter.put("to", by.toString());
             letter.put("title", t.path("title").asString(""));
             letter.put("body", t.path("body").asString(""));
-            letter.put("openOn", LocalDate.now(ZONE).toString());
+            letter.put("openOn", LocalDate.now(zoneOf(space, by)).toString());
             letter.put("openAt", "");
             letter.put("auto", trigger);
             letter.put("fromAuto", template.id().toString());
@@ -194,5 +193,11 @@ public class AutoLetters {
         if (last != null && Duration.between(last, now).compareTo(AWAY) >= 0) {
             fire(space, member, "back");
         }
+    }
+
+    /** The reader's own "today" (their phone's time zone). */
+    private ZoneId zoneOf(UUID space, UUID member) {
+        return MemberZones.parse(items.allOfKind(space, "prefs").stream()
+                .filter(p -> p.ownerId().equals(member)).findFirst().map(p -> json.readTree(p.data())).orElse(null));
     }
 }
