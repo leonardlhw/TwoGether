@@ -38,7 +38,7 @@ class AutoLetterTriggersTest {
         String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
         String sam = call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + code + "\",\"username\":\"sam\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}").get("token").asString();
         String samId = call("GET", "/api/space", sam, null).get("me").asString();
-        for (String trigger : new String[] {"kiss", "yes", "chore", "bedtime", "back"}) {
+        for (String trigger : new String[] {"kiss", "yes", "chore", "bedtime", "back", "period"}) {
             call("POST", "/api/items", alex, "{\"kind\":\"letter_auto\",\"visibility\":\"private\",\"data\":{\"to\":\"" + samId
                     + "\",\"title\":\"" + trigger + "\",\"body\":\"For " + trigger + "\",\"trigger\":\"" + trigger + "\",\"once\":true}}");
         }
@@ -52,20 +52,25 @@ class AutoLetterTriggersTest {
         call("POST", "/api/items", alex, "{\"kind\":\"chore_done\",\"data\":{\"choreId\":\"x\",\"title\":\"Cook dinner\",\"points\":3,\"by\":\"" + samId + "\"}}");
         // Sam goes to bed.
         call("POST", "/api/items", sam, "{\"kind\":\"sleep\",\"data\":{\"start\":\"2026-12-01T15:00:00Z\",\"end\":null}}");
+        // Alex notes that Sam's period started (logged for Sam): Sam's comfort letter arrives.
+        call("POST", "/api/items", alex, "{\"kind\":\"period\",\"data\":{\"start\":\"" + java.time.LocalDate.now() + "\",\"end\":null,\"who\":\"" + samId + "\"}}");
+        // An old period added afterwards doesn't count.
+        call("POST", "/api/items", sam, "{\"kind\":\"period\",\"data\":{\"start\":\"2026-01-01\",\"end\":null}}");
         // Sam opens the app, then again 4 days later.
         java.util.UUID sid = java.util.UUID.fromString(samId);
         java.time.Instant later = java.time.Instant.now().plus(java.time.Duration.ofDays(1));
         autoLetters.seen(sid, members.spaceOf(sid), later);
         autoLetters.seen(sid, members.spaceOf(sid), later.plus(java.time.Duration.ofDays(4)));
 
-        JsonNode letters = waitForLetters(sam, 5);
+        JsonNode letters = waitForLetters(sam, 6);
         java.util.Set<String> autos = new java.util.TreeSet<>();
         for (JsonNode l : letters) {
             autos.add(l.get("data").get("auto").asString());
             assertThat(l.get("owner").asString()).isEqualTo(alexId);
             assertThat(l.get("data").get("fromAuto").asString()).isNotBlank();
         }
-        assertThat(autos).containsExactlyInAnyOrder("kiss", "yes", "chore", "bedtime", "back");
+        assertThat(autos).containsExactlyInAnyOrder("kiss", "yes", "chore", "bedtime", "back", "period");
+        assertThat(letters.size()).isEqualTo(6);
     }
 
     private JsonNode waitForLetters(String token, int n) throws Exception {

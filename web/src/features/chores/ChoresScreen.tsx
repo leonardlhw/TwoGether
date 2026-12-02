@@ -11,12 +11,14 @@ import { celebrate, CountUp, floatText } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import { choreStatus, doneBy, lastWeekWinner, PRESETS, weekPoints, weekStart, type ChoreData, type ChoreDoneData, type ChoreSettingsData } from './choresLogic'
 import { DAY_SHORT } from '../bucket/bucketDays'
+import type { CareData } from '../body/careLogic'
 
 /** Shared chores: whoever does one earns its points; at the end of the week, the loser treats the winner. */
 export function ChoresScreen({ space }: { space: Space }) {
   const chores = useItems<ChoreData>('chore')
   const dones = useItems<ChoreDoneData>('chore_done')
   const settings = useItems<ChoreSettingsData>('chore_settings')
+  const care = useItems<CareData>('care')
   const [editing, setEditing] = useState<Item<ChoreData> | 'new' | null>(null)
   const [stakeOpen, setStakeOpen] = useState(false)
   const close = useCallback(() => setEditing(null), [])
@@ -100,8 +102,18 @@ export function ChoresScreen({ space }: { space: Space }) {
 
 
   const pickTurn = picking ? choreStatus(picking, doneList, today, ids).turn : null
+  // "I'll do the chores today" from the 🌸 Period page.
+  const takeover = (care.data ?? []).find((c) => c.data.action === 'chores' && c.data.date === today)
   return (
     <div className="stack">
+      {takeover && partner && (
+        <p className="period-note chores-takeover">
+          🧹{' '}
+          {takeover.owner === space.me
+            ? t('You’re doing {name}’s chores today. Tick them as “I did it” for the points 💪', { name: partner.displayName })
+            : t('{name} is doing your chores today. Rest up 💗', { name: partner.displayName })}
+        </p>
+      )}
       {picking && partner && (
         <Sheet title={t('Who did {chore}?', { chore: `${picking.data.emoji} ${picking.data.title}` })} onClose={closePicking}>
           <div className="who-options">

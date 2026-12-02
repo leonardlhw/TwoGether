@@ -18,7 +18,7 @@ import { openTalk, type MakeupData } from '../makeup/makeupLogic'
 import { bucketCounts, type BucketData } from '../bucket/BucketScreen'
 import { choreStatus, weekPoints, weekStart, type ChoreData, type ChoreDoneData } from '../chores/choresLogic'
 import { asleepNow, type SleepData } from '../sleep/sleepLogic'
-import { cycleInfo, type PeriodData } from '../body/periodLogic'
+import { cycleInfo, tracksPeriod, type PeriodData } from '../body/periodLogic'
 import { nextOccasion } from '../wishes/WishesScreen'
 import { jarState, type HabitData, type SlipData } from '../habits/habitLogic'
 import { useItems } from '../../lib/hooks'
@@ -632,7 +632,8 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const meMember = space.members.find((m) => m.id === space.me)
   const myCycle = cycleInfo(periods, space.me, today)
   const theirCycle = partnerId ? cycleInfo(periods, partnerId, today) : null
-  const showCycle = meMember?.gender !== 'male' || !!myCycle.last || !!theirCycle?.last
+  const partnerMember = space.members.find((m) => m.id !== space.me)
+  const showCycle = tracksPeriod(meMember, periods) || tracksPeriod(partnerMember, periods)
   const cycleText = myCycle.dayOfPeriod
     ? t('Day {n} of my period', { n: myCycle.dayOfPeriod })
     : theirCycle?.dayOfPeriod

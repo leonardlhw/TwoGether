@@ -6049,3 +6049,25 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 
 /* Food: "Log a meal" (picks breakfast, lunch… from the time) */
 .log-meal { width: 100%; margin-top: 10px; }
+
+/* 🌸 Period page: notes, how I feel, care requests and actions, history */
+.period-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 105 135 / 0.10); font-size: 0.92rem; }
+.period-note.restock { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.period-feel { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.period-feel h3, .period-card h3 { margin: 14px 0 0; font-size: 1rem; }
+.period-feel h3 { margin: 0; }
+.period-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.period-feel-line { margin: 8px 0 0; font-size: 0.92rem; }
+.period-tip { display: grid; gap: 4px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 0.9rem; }
+.period-tip p { margin: 0; }
+.care-today { margin-top: 10px; }
+.care-today li { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.care-answer { gap: 6px; flex-wrap: wrap; }
+.period-card .care-grid, .card .care-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.care-button { position: relative; text-align: center; }
+.care-button small { position: absolute; top: 4px; right: 6px; }
+.period-history li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.period-card .period-me { margin-top: 12px; }
+.chores-takeover { font-weight: 600; }
+.card .care-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.care-button.done:disabled { opacity: 1; }

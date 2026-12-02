@@ -10,6 +10,7 @@ import type { MemoryData } from '../memories/MemoriesScreen'
 import type { TodoData } from '../plan/todoLogic'
 import type { AnswerData } from '../question/questionLogic'
 import type { SleepData } from '../sleep/sleepLogic'
+import { caringCount, type CareAskData, type CareData } from '../body/careLogic'
 
 const addDays = (day: ISODate, n: number) => {
   const d = new Date(`${day}T12:00:00`)
@@ -66,6 +67,9 @@ export interface BadgeInput {
   makeups: Item<{ status: string }>[]
   trips: Item<{ end: ISODate }>[]
   letters: Item<{ to: string }>[]
+  /** Period care: what I did for my partner, and her requests I finished. */
+  care?: Item<CareData>[]
+  careAsks?: Item<CareAskData>[]
 }
 
 const dayOf = (iso: string) => todayISO(new Date(iso))
@@ -124,6 +128,7 @@ export function badges(input: BadgeInput, today: ISODate = todayISO()): Badge[] 
     { id: 'makeup', emoji: '🕊️', title: 'Peacemakers', how: 'Make up {n} times', tiers: [1, 5, 10], value: input.makeups.filter((m) => m.data.status === 'resolved').length },
     { id: 'trips', emoji: '✈️', title: 'Travel buddies', how: 'Go on {n} trips together', tiers: [1, 3, 10], value: input.trips.filter((x) => x.data.end && x.data.end < today).length },
     { id: 'letters', emoji: '💌', title: 'Love letters', how: 'Write {n} letters', tiers: [1, 5, 20], value: input.letters.filter((l) => l.owner === input.me).length },
+    { id: 'care', emoji: '🦸', title: 'Caring partner', how: 'Take care of your partner {n} times on their period', tiers: [1, 10, 50], value: caringCount(input.care ?? [], input.careAsks ?? [], input.me) },
   ]
 }
 

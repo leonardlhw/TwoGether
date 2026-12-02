@@ -84,6 +84,64 @@ class SleepAndCycleTest {
         }
     }
 
+    @Test
+    void periodCareGoesToTheRightPhone() throws Exception {
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex2\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}").get("token").asString();
+        String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
+        String sam = call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + code + "\",\"username\":\"sam2\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}").get("token").asString();
+        String samId = call("GET", "/api/space", sam, null).get("me").asString();
+
+        BlockingQueue<byte[]> alexInbox = new LinkedBlockingQueue<>();
+        BlockingQueue<byte[]> samInbox = new LinkedBlockingQueue<>();
+        HttpServer pushService = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        pushService.createContext("/a", ex -> {
+            alexInbox.add(ex.getRequestBody().readAllBytes());
+            ex.sendResponseHeaders(201, -1);
+            ex.close();
+        });
+        pushService.createContext("/s", ex -> {
+            samInbox.add(ex.getRequestBody().readAllBytes());
+            ex.sendResponseHeaders(201, -1);
+            ex.close();
+        });
+        pushService.start();
+        KeyPair alexPhone = WebPushCrypto.newKeyPair();
+        KeyPair samPhone = WebPushCrypto.newKeyPair();
+        byte[] auth = new byte[16];
+        new SecureRandom().nextBytes(auth);
+        for (var p : List.of(java.util.Map.entry(alex, java.util.Map.entry("/a", alexPhone)), java.util.Map.entry(sam, java.util.Map.entry("/s", samPhone)))) {
+            call("POST", "/api/push/subscribe", p.getKey(), "{\"endpoint\":\"http://localhost:" + pushService.getAddress().getPort() + p.getValue().getKey()
+                    + "\",\"keys\":{\"p256dh\":\"" + WebPushCrypto.toBase64Url(WebPushCrypto.rawPublicKey(p.getValue().getValue().getPublic()))
+                    + "\",\"auth\":\"" + WebPushCrypto.toBase64Url(auth) + "\"}}");
+        }
+        String today = LocalDate.now().toString();
+        try {
+            // Alex notes Sam's period started: Sam hears he noticed; Alex isn't told about himself.
+            call("POST", "/api/items", alex, "{\"kind\":\"period\",\"data\":{\"start\":\"" + today + "\",\"end\":null,\"who\":\"" + samId + "\"}}");
+            assertThat(titles(samInbox, samPhone, auth)).contains("🌸 Alex noted your period started");
+            assertThat(titles(alexInbox, alexPhone, auth)).noneMatch(x -> x.startsWith("🌸"));
+
+            // Sam asks for a hot water bottle; Alex is on the way, then done; Sam says thank you.
+            JsonNode ask = call("POST", "/api/items", sam, "{\"kind\":\"care_ask\",\"data\":{\"need\":\"hotwater\",\"date\":\"" + today + "\",\"answer\":null}}");
+            assertThat(titles(alexInbox, alexPhone, auth)).containsExactly("🔥 Sam needs a hot water bottle");
+            String askPath = "/api/items/" + ask.get("id").asString();
+            call("PUT", askPath, alex, "{\"data\":{\"need\":\"hotwater\",\"date\":\"" + today + "\",\"answer\":\"coming\"}}");
+            assertThat(titles(samInbox, samPhone, auth)).containsExactly("🏃 Alex is on the way");
+            call("PUT", askPath, alex, "{\"data\":{\"need\":\"hotwater\",\"date\":\"" + today + "\",\"answer\":\"done\"}}");
+            assertThat(titles(samInbox, samPhone, auth)).containsExactly("💗 Alex took care of it");
+            call("PUT", askPath, sam, "{\"data\":{\"need\":\"hotwater\",\"date\":\"" + today + "\",\"answer\":\"done\",\"thanks\":true}}");
+            assertThat(titles(alexInbox, alexPhone, auth)).containsExactly("💗 Sam says thank you");
+
+            // Alex sends care; Sam thanks it.
+            JsonNode care = call("POST", "/api/items", alex, "{\"kind\":\"care\",\"data\":{\"action\":\"drink\",\"to\":\"" + samId + "\",\"date\":\"" + today + "\"}}");
+            assertThat(titles(samInbox, samPhone, auth)).containsExactly("🫖 Alex is bringing you a warm drink");
+            call("PUT", "/api/items/" + care.get("id").asString(), sam, "{\"data\":{\"action\":\"drink\",\"to\":\"" + samId + "\",\"date\":\"" + today + "\",\"thanks\":true}}");
+            assertThat(titles(alexInbox, alexPhone, auth)).containsExactly("💗 Sam says thank you");
+        } finally {
+            pushService.stop(0);
+        }
+    }
+
     private List<String> titles(BlockingQueue<byte[]> inbox, KeyPair phone, byte[] auth) throws Exception {
         List<String> out = new ArrayList<>();
         byte[] body;

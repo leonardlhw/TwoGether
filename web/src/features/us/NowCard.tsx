@@ -8,6 +8,7 @@ import { t } from '../../lib/i18n'
 import { celebrate, floatText, haptic } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
 import { cycleInfo, type PeriodData } from '../body/periodLogic'
+import { careOf, needOf, pmsSoon, type CareAskData, type CareData } from '../body/careLogic'
 import { waitingForMe, type AskData } from '../asks/askLogic'
 import type { Item, MoodData, Space } from '../../lib/types'
 import { forgottenPoop, formatDuration, poopSeconds, runningPoop, type PoopData } from '../body/bodyLogic'
@@ -45,6 +46,8 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
   const moods = useItems<MoodData>('mood', 60)
   const answers = useItems<AnswerData>('answer')
   const periods = useItems<PeriodData>('period')
+  const careAsks = useItems<CareAskData>('care_ask')
+  const care = useItems<CareData>('care')
   const asks = useItems<AskData>('ask')
   const asksForMe = waitingForMe(asks.data, space.me).length
   const [busy, setBusy] = useState<string | null>(null)
@@ -93,6 +96,18 @@ export function NowCard({ space, goTo }: { space: Space; goTo: (tab: Tab) => voi
   if (partner) {
     const cycle = cycleInfo(periods.data ?? [], partner.id, today)
     if (cycle.dayOfPeriod) live.push({ key: 'period', icon: '🌸', text: t('{name}: day {n} of their period. Be extra gentle 💗', { name: partner.displayName, n: cycle.dayOfPeriod }), tab: 'period' })
+    else if (pmsSoon(cycle.daysUntilNext, false) && cycle.last)
+      live.push({ key: 'period-soon', icon: '🛒', text: t('{name}’s period may start in {n} days. Stock up?', { name: partner.displayName, n: cycle.daysUntilNext ?? 0 }), tab: 'period' })
+    // What she asked for today and isn't done yet.
+    for (const a of (careAsks.data ?? []).filter((x) => x.owner === partner.id && x.data.date === today && x.data.answer !== 'done')) {
+      const n = needOf(a.data.need)
+      live.push({ key: `care-ask-${a.id}`, icon: n?.emoji ?? '💗', text: t('{name} needs: {what}', { name: partner.displayName, what: t(n?.label ?? '') }), tab: 'period', warn: !a.data.answer })
+    }
+    // Care I got today that I haven't thanked yet.
+    for (const c of (care.data ?? []).filter((x) => x.data.to === space.me && x.data.date === today && !x.data.thanks)) {
+      const action = careOf(c.data.action)
+      live.push({ key: `care-${c.id}`, icon: action?.emoji ?? '💗', text: t(action?.sent ?? '', { name: partner.displayName }), tab: 'period' })
+    }
   }
   const talk = openTalk(talks.data)
   if (talk) live.push({ key: 'talk', icon: '🕊️', text: t('Make-up talk open: {topic}', { topic: talk.data.topic }), tab: 'makeup' })

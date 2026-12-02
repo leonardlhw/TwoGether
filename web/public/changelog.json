@@ -3,6 +3,29 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Period: \"How I feel today\" (cramps, tired, cravings…) and flow, PMS and late notes, and a history of past cycles",
+        "zh": "经期：“我今天的感觉”（肚子痛、累、嘴馋…）和经量，经前期与推迟提醒，以及过往经期记录"
+      },
+      {
+        "en": "Period: ask your partner for what you need (hot water bottle, chocolate, cuddles…); they answer \"On my way\" / \"Done\" and you can say thank you",
+        "zh": "经期：向对方要你需要的（暖水袋、巧克力、抱抱…），对方回“马上来”/“搞定了”，你可以说谢谢"
+      },
+      {
+        "en": "Partner can log her period too, send care (warm drink, chores, dinner, hug), get day-by-day tips, and stock up to the shopping list",
+        "zh": "伴侣也能帮她记录经期、送上照顾（热饮、家务、晚饭、抱抱）、看每天的小贴士，并一键备货到购物清单"
+      },
+      {
+        "en": "New automatic letter: when their period starts. New badge: 🦸 Caring partner",
+        "zh": "新的自动情书：当对方经期来的时候。新徽章：🦸 贴心伴侣"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "🌸 Period is now its own page, with a shortcut on Us showing the day or how many days until the next one",
         "zh": "🌸 经期现在是独立页面，“我们”页的快捷入口会显示第几天或还有几天"
       }

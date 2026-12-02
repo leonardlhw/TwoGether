@@ -1,10 +1,17 @@
 import { addDays, daysBetween } from '../../lib/dates'
-import type { ISODate, Item } from '../../lib/types'
+import type { ISODate, Item, Member } from '../../lib/types'
 
 /** One period: the day it started and (once over) the day it ended. */
 export interface PeriodData {
   start: ISODate
   end: ISODate | null
+  /** Whose period, when the partner logged it for them (otherwise the person who logged it). */
+  who?: string
+}
+
+/** Whose period (or day log) this is: the person it's for, not necessarily who tapped. */
+export function whose<T extends { who?: string }>(item: Item<T>): string {
+  return item.data.who || item.owner
 }
 
 export interface CycleInfo {
@@ -22,7 +29,7 @@ export interface CycleInfo {
 
 /** One person's cycle from their logged periods, as of `today`. */
 export function cycleInfo(periods: Item<PeriodData>[], owner: string, today: ISODate): CycleInfo {
-  const mine = periods.filter((p) => p.owner === owner && p.data.start <= today).sort((a, b) => a.data.start.localeCompare(b.data.start))
+  const mine = periods.filter((p) => whose(p) === owner && p.data.start <= today).sort((a, b) => a.data.start.localeCompare(b.data.start))
   const gaps: number[] = []
   for (let i = 1; i < mine.length; i++) {
     const gap = daysBetween(mine[i - 1].data.start, mine[i].data.start)
@@ -40,4 +47,9 @@ export function cycleInfo(periods: Item<PeriodData>[], owner: string, today: ISO
   let next = addDays(last.data.start, cycle)
   while (next < today && !on) next = addDays(next, cycle) // a missed log: look ahead to the next likely one
   return { cycle, length, last, next, daysUntilNext: daysBetween(today, next), dayOfPeriod: on ? day : null }
+}
+
+/** Who tracks a period here: anyone not set as male, or anyone with a period logged. */
+export function tracksPeriod(member: Member | undefined, periods: Item<PeriodData>[]): boolean {
+  return !!member && (member.gender !== 'male' || periods.some((p) => whose(p) === member.id))
 }

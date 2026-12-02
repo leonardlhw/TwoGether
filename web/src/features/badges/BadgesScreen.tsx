@@ -1,3 +1,4 @@
+import type { CareAskData, CareData } from '../body/careLogic'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { todayISO } from '../../lib/dates'
@@ -38,6 +39,8 @@ function useBadgeInput(space: Space): BadgeInput | null {
     makeups: useItems<{ status: string }>('makeup'),
     trips: useItems<{ end: ISODate }>('trip'),
     letters: useItems<{ to: string }>('letter'),
+    care: useItems<CareData>('care'),
+    careAsks: useItems<CareAskData>('care_ask'),
   }
   const goals = useItems<BodyGoalData>('body_goal')
   if (!Object.values(src).every((s) => s.data)) return null

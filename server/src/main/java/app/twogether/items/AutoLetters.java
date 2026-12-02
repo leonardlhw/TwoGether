@@ -62,6 +62,8 @@ public class AutoLetters {
             case "mood" -> d.path("level").asInt(3) <= 2 ? "sad" : null;
             case "sleep" -> d.path("end").isNull() || d.path("end").asString("").isBlank() ? "bedtime" : null;
             case "chore_done" -> d.path("bonus").asBoolean(false) ? null : "chore";
+            // Her period just started (logged as ongoing, not an earlier one added afterwards).
+            case "period" -> d.path("end").isNull() && startedLately(d.path("start").asString("")) ? "period" : null;
             default -> null;
         };
         if (trigger == null) {
@@ -79,7 +81,26 @@ public class AutoLetters {
                 return null;
             }
         }
+        // A period logged by the partner for her still counts as hers.
+        if ("period".equals(trigger) && !d.path("who").asString("").isBlank()) {
+            try {
+                return new Moment(trigger, UUID.fromString(d.path("who").asString()));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
         return new Moment(trigger, owner);
+    }
+
+    /** A period start within the last two days (not an old one added afterwards). */
+    static boolean startedLately(String start) {
+        try {
+            LocalDate day = LocalDate.parse(start);
+            LocalDate today = LocalDate.now(ZoneId.of("UTC"));
+            return !day.isBefore(today.minusDays(2)) && !day.isAfter(today.plusDays(1));
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** Kept for the tests and older callers: just the kind of moment. */

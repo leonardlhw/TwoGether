@@ -286,10 +286,34 @@ public class Notifier {
                 // Only when it starts today and is shared: a gentle heads-up to the partner.
                 if (item.isShared() && data.path("end").isNull()
                         && java.time.LocalDate.now(zoneOf(from)).minusDays(1).toString().compareTo(data.path("start").asString("")) <= 0) {
-                    partners(from).forEach(to -> push.notify(to, new PushService.Message(
-                            "🌸 " + name + "'s period started", "Be extra gentle and sweet these days 💗",
-                            "🌸 " + name + " 的经期来了", "这几天多一点温柔和体贴 💗", "period")));
+                    String who = data.path("who").asString("");
+                    if (!who.isBlank() && !who.equals(from.id().toString())) {
+                        // Logged for her by her partner: let her know he noticed (and is there for her).
+                        partners(from).filter(id -> id.toString().equals(who)).forEach(to -> push.notify(to, new PushService.Message(
+                                "🌸 " + name + " noted your period started", "Here for you, just say what you need 💗",
+                                "🌸 " + name + " 记下了你的经期", "有什么需要尽管说 💗", "period")));
+                    } else {
+                        partners(from).forEach(to -> push.notify(to, new PushService.Message(
+                                "🌸 " + name + "'s period started", "Be extra gentle and sweet these days 💗",
+                                "🌸 " + name + " 的经期来了", "这几天多一点温柔和体贴 💗", "period")));
+                    }
                 }
+            }
+            case "care_ask" -> {
+                // "What I need today" (on her period): straight to the partner, never muted.
+                String need = data.path("need").asString("");
+                String[] n = CARE_NEEDS.getOrDefault(need, new String[] {"💗", "some love", "一点爱"});
+                partners(from).forEach(to -> push.notify(to, new PushService.Message(
+                        n[0] + " " + name + " needs " + n[1], "Tap to say you're on your way 💗",
+                        n[0] + " " + name + " 需要" + n[2], "点一下告诉她你马上来 💗", "care")));
+            }
+            case "care" -> {
+                // A care action for her: "bringing you a warm drink", "I'll do the chores today"...
+                String action = data.path("action").asString("");
+                String[] a = CARE_ACTIONS.getOrDefault(action, new String[] {"💗", "is taking care of you", "在照顾你"});
+                partners(from).forEach(to -> push.notify(to, new PushService.Message(
+                        a[0] + " " + name + " " + a[1], "Tap 💗 to say thank you",
+                        a[0] + " " + name + " " + a[2], "点 💗 说声谢谢", "care")));
             }
             case "ask" -> {
                 // "Can I?": straight to the person asked.
@@ -344,6 +368,8 @@ public class Notifier {
             makeupUpdated(before, after, by);
         } else if ("ask".equals(after.kind())) {
             askUpdated(before, after, by);
+        } else if ("care_ask".equals(after.kind()) || "care".equals(after.kind())) {
+            careUpdated(before, after, by);
         } else if ("chat".equals(after.kind()) && !after.ownerId().equals(by)) {
             chatReacted(before, after, by);
         } else {
@@ -425,6 +451,7 @@ public class Notifier {
             case "chore" -> "You did a chore, so " + name + " left you a thank-you";
             case "bedtime" -> "Bedtime, so " + name + " left you a goodnight letter";
             case "back" -> "You've been away a few days, and " + name + " missed you";
+            case "period" -> "Your period started, so " + name + " left you some comfort";
             default -> name + " wrote it ahead of time, just for this moment";
         };
         String whyZh = switch (trigger) {
@@ -437,12 +464,66 @@ public class Notifier {
             case "chore" -> "你做了家务，" + name + " 留了一封谢谢信";
             case "bedtime" -> "睡觉时间到，" + name + " 留了一封晚安信";
             case "back" -> "你离开了几天，" + name + " 好想你";
+            case "period" -> "经期来了，" + name + " 给你留了一点温暖";
             default -> name + " 提前写好了，就为了这一刻";
         };
         String suffix = title.isBlank() ? "" : " · " + title;
         return new PushService.Message("💌 A letter from " + name + " for this moment", why + suffix,
                 "💌 " + name + " 为这一刻留的信", whyZh + suffix, "letter");
     }
+
+    /** Her care request answered ("on my way", "done"), or a thank-you for care: tell the other one. */
+    private void careUpdated(Item before, Item after, UUID by) {
+        Member who = members.findById(by).orElse(null);
+        if (who == null) {
+            return;
+        }
+        JsonNode old = json.readTree(before.data());
+        JsonNode now = json.readTree(after.data());
+        String name = who.shortName();
+        if ("care_ask".equals(after.kind()) && !after.ownerId().equals(by)) {
+            String answer = now.path("answer").asString("");
+            if (!answer.equals(old.path("answer").asString(""))) {
+                String[] n = CARE_NEEDS.getOrDefault(now.path("need").asString(""), new String[] {"💗", "some love", "一点爱"});
+                PushService.Message m = switch (answer) {
+                    case "coming" -> new PushService.Message("🏃 " + name + " is on the way", n[0] + " " + n[1],
+                            "🏃 " + name + " 马上来", n[0] + " " + n[2], "care");
+                    case "done" -> new PushService.Message("💗 " + name + " took care of it", n[0] + " " + n[1],
+                            "💗 " + name + " 搞定了", n[0] + " " + n[2], "care");
+                    default -> null;
+                };
+                if (m != null) {
+                    push.notify(after.ownerId(), m);
+                }
+            }
+            return;
+        }
+        // A thank-you: on a care action (she thanks its owner) or on her request (she thanks whoever helped).
+        if (now.path("thanks").asBoolean(false) && !old.path("thanks").asBoolean(false)) {
+            UUID to = "care".equals(after.kind()) ? after.ownerId() : partners(who).findFirst().orElse(null);
+            if (to != null && !to.equals(by)) {
+                push.notify(to, new PushService.Message("💗 " + name + " says thank you", "For taking care of them",
+                        "💗 " + name + " 说谢谢你", "谢谢你的照顾", "care"));
+            }
+        }
+    }
+
+    /** need -> emoji, English, Chinese. */
+    static final java.util.Map<String, String[]> CARE_NEEDS = java.util.Map.of(
+            "hotwater", new String[] {"🔥", "a hot water bottle", "一个暖水袋"},
+            "chocolate", new String[] {"🍫", "chocolate", "巧克力"},
+            "drink", new String[] {"🫖", "a warm drink", "一杯热饮"},
+            "cuddles", new String[] {"🤗", "cuddles", "抱抱"},
+            "massage", new String[] {"💆", "a massage", "按摩一下"},
+            "painkiller", new String[] {"💊", "a painkiller", "止痛药"},
+            "space", new String[] {"🙈", "a little space", "一点自己的空间"});
+
+    /** action -> emoji, English, Chinese (after the name). */
+    static final java.util.Map<String, String[]> CARE_ACTIONS = java.util.Map.of(
+            "drink", new String[] {"🫖", "is bringing you a warm drink", "给你端热饮来了"},
+            "chores", new String[] {"🧹", "will do the chores today", "今天的家务包了"},
+            "dinner", new String[] {"🍲", "will handle dinner", "负责今晚的饭"},
+            "hug", new String[] {"💌", "sent you a big hug", "给你一个大大的拥抱"});
 
     /** Finished a poop, woke up, ticked off a to-do: tell the partner (unless they muted it). */
     private void activityUpdated(Item before, Item after, UUID by) {

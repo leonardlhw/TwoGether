@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import type { Item } from '../../lib/types'
+import { caringCount, cycleHistory, dayTip, daysLate, pmsSoon, worstDay, type CareAskData, type CareData, type PeriodDayData } from './careLogic'
+import type { PeriodData } from './periodLogic'
+
+const item = <T,>(data: T, owner = 'her', id = Math.random().toString()): Item<T> =>
+  ({ id, kind: 'x', owner, visibility: 'shared', data, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }) as Item<T>
+const period = (start: string, end: string | null = null, owner = 'her') => item<PeriodData>({ start, end }, owner)
+const feel = (date: string, symptoms: string[], owner = 'her') => item<PeriodDayData>({ date, symptoms, flow: null }, owner)
+
+describe('period care', () => {
+  it('finds the day cramps were worst before, once it has happened twice', () => {
+    const periods = [period('2026-09-01', '2026-09-05'), period('2026-09-29', '2026-10-03'), period('2026-10-27', '2026-10-31')]
+    expect(worstDay(periods, [feel('2026-09-02', ['cramps'])], 'her', 'cramps', '2026-11-20')).toBeNull()
+    const days = [feel('2026-09-02', ['cramps', 'tired']), feel('2026-09-30', ['cramps']), feel('2026-10-27', ['cramps']), feel('2026-10-28', ['cramps'])]
+    expect(worstDay(periods, days, 'her', 'cramps', '2026-11-20')).toBe(2)
+    expect(worstDay(periods, days, 'him', 'cramps', '2026-11-20')).toBeNull()
+  })
+
+  it('lists past cycles newest first with their lengths', () => {
+    const rows = cycleHistory([period('2026-09-01', '2026-09-05'), period('2026-09-29', '2026-10-02'), period('2026-10-27')], 'her')
+    expect(rows).toEqual([
+      { start: '2026-10-27', length: null, cycle: null },
+      { start: '2026-09-29', length: 4, cycle: 28 },
+      { start: '2026-09-01', length: 5, cycle: 28 },
+    ])
+  })
+
+  it('says late only after a week past due', () => {
+    const periods = [period('2026-10-01', '2026-10-05')]
+    expect(daysLate(periods, 'her', 28, '2026-11-02')).toBe(0)
+    expect(daysLate(periods, 'her', 28, '2026-11-07')).toBe(9)
+    expect(daysLate([], 'her', 28, '2026-11-07')).toBe(0)
+  })
+
+  it('PMS time is the 1-3 days before', () => {
+    expect([0, 1, 3, 4].map((n) => pmsSoon(n, false))).toEqual([false, true, true, false])
+    expect(pmsSoon(2, true)).toBe(false)
+    expect(pmsSoon(null, false)).toBe(false)
+  })
+
+  it('tips by day, day 4 onwards the same', () => {
+    expect(dayTip(1)).toContain('Day 1')
+    expect(dayTip(7)).toBe(dayTip(4))
+  })
+
+  it('counts care given: actions sent and requests finished', () => {
+    const care = [item<CareData>({ action: 'drink', to: 'her', date: '2026-11-01' }, 'him'), item<CareData>({ action: 'hug', to: 'him', date: '2026-11-01' }, 'her')]
+    const asks = [item<CareAskData>({ need: 'hotwater', date: '2026-11-01', answer: 'done' }), item<CareAskData>({ need: 'chocolate', date: '2026-11-01', answer: 'coming' })]
+    expect(caringCount(care, asks, 'him')).toBe(2)
+  })
+})
