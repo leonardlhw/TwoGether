@@ -27,6 +27,8 @@ export interface PrefsData {
   waterCustom?: string[]
   /** Share meals I log in Food to our chat (on unless false). */
   shareMeals?: boolean
+  /** Share where I am with my partner (updated while the app is open). */
+  shareLocation?: boolean
   /** Share moments I post to our chat (on unless false). */
   shareMoments?: boolean
   /** The + on Us: which quick actions I see, in my order (ids from QUICK_ACTIONS). */

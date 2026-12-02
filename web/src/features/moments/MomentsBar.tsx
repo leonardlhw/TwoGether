@@ -11,7 +11,7 @@ import { MomentViewer } from './MomentViewer'
 import { activeMoments, BACKGROUNDS, hasUnseen, seenUpTo, startIndex, type MomentData, type MomentSeenData } from './momentsLogic'
 
 /** The row of circles at the top of Us: my moment (or +), and my partner's, ringed when new. */
-export function MomentsBar({ space, goTo, note }: { space: Space; goTo: (tab: Tab) => void; note?: (member: Member) => ReactNode }) {
+export function MomentsBar({ space, goTo, note, under }: { space: Space; goTo: (tab: Tab) => void; note?: (member: Member) => ReactNode; under?: (member: Member) => ReactNode }) {
   const moments = useItems<MomentData>('moment', 200)
   const seen = useItems<MomentSeenData>('moment_seen')
   const [watching, setWatching] = useState<string | null>(null)
@@ -51,6 +51,7 @@ export function MomentsBar({ space, goTo, note }: { space: Space; goTo: (tab: Ta
               </button>
             )}
             <span className="moment-name">{mine ? t('Me') : p.displayName}</span>
+            {under?.(p)}
           </div>
         )
       })}

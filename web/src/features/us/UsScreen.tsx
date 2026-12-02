@@ -1,3 +1,4 @@
+import { WhereWhen } from './WhereWhen'
 import { removeWithUndo } from '../../lib/toast'
 import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -111,6 +112,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         space={space}
         goTo={goTo}
         note={(p) => <MoodNote member={p} mine={p.id === space.me} latest={latestMood(moods.data, p.id)} onSaved={moods.reload} />}
+        under={(p) => <WhereWhen space={space} member={p} />}
       />
       {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}

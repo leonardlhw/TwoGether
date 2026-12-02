@@ -1,3 +1,4 @@
+import { useShareLocation } from '../lib/location'
 import { scrollToTop } from '../lib/scroll'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Skeleton } from '../components/Skeleton'
@@ -160,6 +161,7 @@ export function Shell({ space }: { space: Space }) {
   }
   const live = useLiveStatus()
   useSyncTimeZone(space.me)
+  useShareLocation(space.me)
   const chat = useItems<ChatData>('chat', 100)
   const unread = tab === 'chat' ? 0 : unreadCount(chat.data, space.me)
   const chatStatus = useItems<ChatStatusData>('chat_status')

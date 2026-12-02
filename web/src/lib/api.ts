@@ -1,3 +1,4 @@
+import type { LocationData } from './location'
 import { setCacheOwner } from './cache'
 import { clearPending, isOffline, queueAdd, queueRemove, queueUpdate, rememberKinds } from './pending'
 import { t } from './i18n'
@@ -235,6 +236,10 @@ export const api = {
     request<void>('POST', '/api/push/subscribe', { endpoint: subscription.endpoint, keys: subscription.keys, lang }),
   pushUnsubscribe: (endpoint: string) => request<void>('POST', '/api/push/unsubscribe', { endpoint }),
   pushTest: () => request<{ phones: number }>('POST', '/api/push/test'),
+
+  /** Where I am now (only while I share it); the server adds the place name. */
+  putLocation: (spot: { lat: number; lng: number; accuracy?: number; lang: string }) => request<Item<LocationData>>('PUT', '/api/location', spot),
+  stopLocation: () => request<void>('DELETE', '/api/location'),
 
   /**
    * Without `latest`: every item of that kind, oldest first. With it: the newest ones, newest first.
