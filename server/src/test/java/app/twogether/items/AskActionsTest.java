@@ -77,6 +77,43 @@ class AskActionsTest {
         assertThat(waitForPlans(alex, 2).size()).isEqualTo(2);
     }
 
+    @Test
+    void oneYesCanAddSeveralThings() throws Exception {
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex3\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}").get("token").asString();
+        String alexId = call("GET", "/api/space", alex, null).get("me").asString();
+        String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
+        String sam = call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + code + "\",\"username\":\"sam3\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}").get("token").asString();
+        String samId = call("GET", "/api/space", sam, null).get("me").asString();
+        String today = LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).toString();
+        String thens = "\"thens\":["
+                + "{\"kind\":\"expense\",\"data\":{\"amount\":15900,\"note\":\"New shoes\",\"category\":\"Other\",\"split\":\"personal\",\"date\":\"\"}},"
+                + "{\"kind\":\"event\",\"data\":{\"title\":\"Drinks with friends\",\"date\":\"" + today + "\",\"start\":\"20:00\",\"end\":\"23:00\",\"who\":\"" + alexId + "\"}},"
+                + "{\"kind\":\"status\",\"data\":{\"emoji\":\"🎮\",\"text\":\"Gaming\",\"textZh\":\"打游戏\",\"minutes\":30,\"until\":null}},"
+                + "{\"kind\":\"todo\",\"data\":{\"text\":\"Wash the dishes\",\"assignee\":\"" + samId + "\"}},"
+                + "{\"kind\":\"nope\",\"data\":{}}]";
+        JsonNode ask = call("POST", "/api/items", alex, "{\"kind\":\"ask\",\"data\":{\"title\":\"Shoes?\",\"emoji\":\"🛍️\",\"to\":\"" + samId + "\",\"answer\":null," + thens + "}}");
+        call("PUT", "/api/items/" + ask.get("id").asString(), sam, "{\"data\":{\"title\":\"Shoes?\",\"emoji\":\"🛍️\",\"to\":\"" + samId + "\",\"answer\":\"yes\"," + thens + "}}");
+        JsonNode saved = null;
+        for (int i = 0; i < 30 && (saved == null || !saved.has("thenItemIds")); i++) {
+            Thread.sleep(100);
+            saved = call("GET", "/api/items?kind=ask", alex, null).get(0).get("data");
+        }
+        // At most four: the unknown kind is never added.
+        assertThat(saved.get("thenItemIds").size()).isEqualTo(4);
+        JsonNode expense = call("GET", "/api/items?kind=expense", alex, null).get(0);
+        assertThat(expense.get("data").get("amount").asLong()).isEqualTo(15900);
+        assertThat(expense.get("data").get("paidBy").asString()).isEqualTo(alexId);
+        assertThat(expense.get("data").get("date").asString()).isEqualTo(today);
+        assertThat(call("GET", "/api/items?kind=event", alex, null).get(0).get("data").get("title").asString()).isEqualTo("Drinks with friends");
+        JsonNode status = call("GET", "/api/items?kind=status", alex, null).get(0).get("data");
+        Instant until = Instant.parse(status.get("until").asString());
+        assertThat(until).isBetween(Instant.now().plusSeconds(25 * 60), Instant.now().plusSeconds(31 * 60));
+        assertThat(status.has("minutes")).isFalse();
+        JsonNode todo = call("GET", "/api/items?kind=todo", sam, null).get(0).get("data");
+        assertThat(todo.get("assignee").asString()).isEqualTo(samId);
+        assertThat(todo.get("done").asBoolean()).isFalse();
+    }
+
     private JsonNode plans(String token) throws Exception {
         return call("GET", "/api/items?kind=food_plan", token, null);
     }

@@ -1,5 +1,4 @@
 import type { Item } from '../../lib/types'
-import type { FoodPlanData } from '../food/foodPlanLogic'
 import type { Slot } from '../meals/mealLogic'
 
 /** "Can I…?": one of us asks, the other says LET'S GO, NOOOOO, maybe, or suggests something else. */
@@ -21,14 +20,24 @@ export interface AskData {
   auto?: boolean
   /** "Let me think a moment…": the person asked saw it and will answer later. */
   thinkingAt?: string | null
-  /** Optional: what to add when it's a YES (added by the server, once). */
+  /** Optional: what to add when it's a YES (added by the server, once). Older requests have one `then`. */
   then?: AskThen | null
-  /** The record that YES added. */
+  thens?: AskThen[] | null
+  /** The records that YES added. */
   thenItemId?: string
+  thenItemIds?: string[]
 }
 
 /** Something an approved request adds to another part of the app. */
-export type AskThen = { kind: 'food_plan'; data: Omit<FoodPlanData, 'done' | 'fromAsk'> }
+export interface AskThen {
+  kind: 'food_plan' | 'expense' | 'shopping' | 'event' | 'status' | 'trip' | 'bucket' | 'wish' | 'todo' | 'countdown'
+  data: Record<string, unknown>
+}
+
+/** Every record a request will add on YES. */
+export function thensOf(d: AskData): AskThen[] {
+  return [...(d.then ? [d.then] : []), ...(d.thens ?? [])]
+}
 
 export type Answer = 'yes' | 'no' | 'maybe' | 'counter'
 
@@ -46,6 +55,8 @@ export const ASK_IDEAS: { emoji: string; title: string; food?: { what: string; s
   { emoji: '🎬', title: 'Movie tonight?' },
   { emoji: '🍻', title: 'Drinks with friends?' },
   { emoji: '🏖️', title: 'Weekend getaway?' },
+  { emoji: '🧽', title: 'Can you do the dishes for me?' },
+  { emoji: '🎁', title: 'Can I get this as a gift?' },
 ]
 
 export const ANSWERS: { value: Answer; emoji: string; label: string; speech: string }[] = [

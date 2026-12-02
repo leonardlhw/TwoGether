@@ -11,8 +11,8 @@ import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
 import { AvatarScene } from '../avatar/AvatarScene'
-import { emptyPlan, PlanFields, planData, planLine, type PlanDraft } from '../food/PlanToEat'
-import { ANSWERS, answerOf, ASK_IDEAS, MAX_BEGS, monthScore, waitingForMe, type Answer, type AskData } from './askLogic'
+import { ActionPicker, emptyDraft, fromThens, IDEA_PRESETS, ThenLines, toThens, type ActionDraft, type ActionId } from './askActions'
+import { ANSWERS, answerOf, ASK_IDEAS, MAX_BEGS, monthScore, thensOf, waitingForMe, type Answer, type AskData } from './askLogic'
 
 const SILENCE = [0, 15, 30, 60]
 
@@ -115,30 +115,29 @@ export function AsksScreen({ space }: { space: Space }) {
         </section>
       )}
 
-      {asking && partner && <AskSheet to={partner.id} onClose={() => setAsking(false)} onDone={asks.reload} />}
+      {asking && partner && <AskSheet me={space.me} to={partner.id} toName={partner.displayName} onClose={() => setAsking(false)} onDone={asks.reload} />}
     </div>
   )
 }
 
-function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskData>; onClose: () => void; onDone: () => void }) {
+function AskSheet({ me, to, toName, item, onClose, onDone }: { me: string; to: string; toName: string; item?: Item<AskData>; onClose: () => void; onDone: () => void }) {
   const d0 = item?.data
   const [emoji, setEmoji] = useState(d0?.emoji ?? '🙋')
   const [title, setTitle] = useState(d0?.title ?? '')
   const [note, setNote] = useState(d0?.note ?? '')
   // Editing: keep its "silence means yes" deadline unless I pick a new one.
   const [silence, setSilence] = useState(d0?.silenceYesAt ? -1 : 0)
-  // "If yes, add to Plan to eat" (optional).
-  const [planOn, setPlanOn] = useState(!!d0?.then)
-  const [plan, setPlan] = useState<PlanDraft>(() =>
-    d0?.then ? { what: d0.then.data.what, where: d0.then.data.where, when: d0.then.data.when, picked: d0.then.data.when === 'date' ? d0.then.data.day : '', slot: d0.then.data.slot } : emptyPlan(),
-  )
+  // "If yes, also…" (optional): what a YES adds to the rest of the app.
+  const [start] = useState(() => (d0 ? fromThens(thensOf(d0), d0.title) : { picked: [] as ActionId[], draft: emptyDraft() }))
+  const [picked, setPicked] = useState<ActionId[]>(start.picked)
+  const [draft, setDraft] = useState<ActionDraft>(start.draft)
   const { busy, error, run, setError } = useSubmit()
 
   async function send(el: Element) {
     if (!title.trim()) return setError(t('What do you want to ask?'))
-    if (planOn && !plan.what.trim() && !plan.where.trim()) return setError(t('What would you like to eat?'))
-    if (planOn && plan.when === 'date' && !plan.picked) return setError(t('Pick a day.'))
-    const p = planData(plan)
+    if (picked.includes('food') && !draft.food.what.trim() && !draft.food.where.trim()) return setError(t('What would you like to eat?'))
+    if (picked.includes('food') && draft.food.when === 'date' && !draft.food.picked) return setError(t('Pick a day.'))
+    if (picked.includes('money') && !(Number(draft.amount.replace(/[^0-9.]/g, '')) > 0)) return setError(t('How much is it?'))
     const data: AskData = {
       ...d0,
       title: title.trim(),
@@ -148,7 +147,8 @@ function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskDa
       begs: d0?.begs ?? 0,
       note: note.trim() || undefined,
       silenceYesAt: silence === -1 ? (d0?.silenceYesAt ?? null) : silence ? new Date(Date.now() + silence * 60_000).toISOString() : null,
-      then: planOn ? { kind: 'food_plan', data: { what: p.what, where: p.where, when: p.when, day: p.day, slot: p.slot } } : null,
+      then: null,
+      thens: picked.length ? toThens(picked, draft, me, to, title.trim()) : null,
     }
     if (await run(() => (item ? api.updateItem(item.id, data) : api.addItem('ask', data)))) {
       celebrate(['🙋', '🤞', '✨'], el, 14)
@@ -169,10 +169,17 @@ function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskDa
               onClick={() => {
                 setEmoji(i.emoji)
                 setTitle(t(i.title))
-                // A food idea: ready to go on our Plan to eat (they can untick it).
+                // Ready-made "if yes" actions for this idea (they can untick any).
+                const base = emptyDraft(t(i.title).replace(/[?？]$/, ''))
                 if (i.food) {
-                  setPlanOn(true)
-                  setPlan((d) => ({ ...d, what: t(i.food!.what), slot: i.food!.slot }))
+                  setPicked(['food'])
+                  setDraft({ ...base, food: { ...base.food, what: t(i.food.what), slot: i.food.slot } })
+                } else if (IDEA_PRESETS[i.title]) {
+                  setPicked(IDEA_PRESETS[i.title].actions)
+                  setDraft(IDEA_PRESETS[i.title].draft(base))
+                } else {
+                  setPicked([])
+                  setDraft(base)
                 }
               }}
             >
@@ -182,13 +189,7 @@ function AskSheet({ to, item, onClose, onDone }: { to: string; item?: Item<AskDa
         </div>
         <Field label={t('Can I…')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={t('Nasi lemak for dinner?')} />
         <Field label={t('Why? (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} placeholder={t('I’ve been craving it all day 🥺')} />
-        <div className="ask-then">
-          <label className="check">
-            <input type="checkbox" checked={planOn} onChange={(e) => setPlanOn(e.target.checked)} />
-            🍽️ {t('If yes, add it to Plan to eat')}
-          </label>
-          {planOn && <PlanFields draft={plan} onChange={setPlan} />}
-        </div>
+        <ActionPicker picked={picked} onPick={setPicked} draft={draft} onDraft={setDraft} partnerName={toName} />
         <div className="field">
           <span className="field-label">🤭 {t('Silence means yes')}</span>
           <div className="chips">
@@ -245,7 +246,7 @@ function AnswerCard(props: { ask: Item<AskData>; askerName: string; onAct: Act; 
         {d.emoji} {d.title}
       </h3>
       {d.note && <p className="muted">“{d.note}”</p>}
-      {d.then && <p className="ask-then-line">🍽️ {t('YES adds to Plan to eat:')} {planLine(d.then.data)}</p>}
+      <ThenLines d={d} title={t('A YES also adds:')} names={{ me: '', them: t('me') }} />
       {d.silenceYesAt && <SilenceCountdown until={d.silenceYesAt} />}
       <div className="ask-answers">
         {ANSWERS.map((a) => (
@@ -317,11 +318,7 @@ function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; o
           {d.reason && <span className="muted"> · “{d.reason}”</span>}
         </p>
       )}
-      {d.then && (
-        <p className="ask-then-line">
-          🍽️ {d.thenItemId ? t('Added to Plan to eat:') : t('If yes, goes on Plan to eat:')} {planLine(d.then.data)}
-        </p>
-      )}
+      <ThenLines d={d} title={d.thenItemIds?.length || d.thenItemId ? t('Added for you:') : t('If yes, this gets added:')} names={{ me: '', them: props.theirName }} />
       {d.silenceYesAt && !a && <SilenceCountdown until={d.silenceYesAt} />}
       <div className="row">
         {!a && (
@@ -361,7 +358,7 @@ function MyAskCard(props: { ask: Item<AskData>; theirName: string; onAct: Act; o
           {t('Remove')}
         </button>
       </div>
-      {editing && <AskSheet to={d.to} item={ask} onClose={() => setEditing(false)} onDone={props.onDone} />}
+      {editing && <AskSheet me={ask.owner} to={d.to} toName={props.theirName} item={ask} onClose={() => setEditing(false)} onDone={props.onDone} />}
     </article>
   )
 }
@@ -370,3 +367,4 @@ function SilenceCountdown({ until }: { until: string }) {
   const left = Math.max(0, Math.round((new Date(until).getTime() - Date.now()) / 60_000))
   return <p className="small ask-silence">🤭 {left > 0 ? t('Silence means yes in {n} min', { n: left }) : t('Silence means yes… any second now')}</p>
 }
+

@@ -1,4 +1,4 @@
-import { planLine } from '../food/PlanToEat'
+import { ThenLines } from './askActions'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSubmit } from '../../components/useSubmit'
@@ -106,7 +106,7 @@ export function AskIncomingPopup({ space, goTo }: { space: Space; goTo: (tab: Ta
           {d.emoji} {d.title}
         </h2>
         {d.note && <p className="muted">“{d.note}”</p>}
-        {d.then && <p className="ask-then-line">🍽️ {t('YES adds to Plan to eat:')} {planLine(d.then.data)}</p>}
+        {<ThenLines d={d} title={t('A YES also adds:')} names={{ me: '', them: t('me') }} />}
         {!mine && (
           <>
             <input
