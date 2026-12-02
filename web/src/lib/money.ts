@@ -16,6 +16,8 @@ export interface ExpenseData {
   date: string
   /** A photo of the receipt, if we kept one. */
   receiptId?: string | null
+  /** Paid in another currency on a trip: the amount there (cents) and its code. `amount` is in ours. */
+  local?: { amount: number; currency: string } | null
 }
 
 export interface BudgetData {

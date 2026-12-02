@@ -20,4 +20,12 @@ describe('chores', () => {
     expect(choreStatus(chore({ who: 'turns' }), [done('2026-11-30', 'a')], '2026-12-01', ['a', 'b']).turn).toBe('b')
     expect(choreStatus(chore({ who: 'turns' }), [done('2026-11-30', 'a', 'b')], '2026-12-01', ['a', 'b']).turn).toBe('a')
   })
+  it('a few-times-a-day chore stays due until done that many times', () => {
+    const c = chore({ timesPerDay: 3 })
+    const d1 = { ...done('2026-12-01', 'a'), id: '1' }
+    const d2 = { ...done('2026-12-01', 'a'), id: '2' }
+    const d3 = { ...done('2026-12-01', 'a'), id: '3' }
+    expect(choreStatus(c, [d1, d2], '2026-12-01')).toMatchObject({ due: true, timesToday: 2, timesNeeded: 3 })
+    expect(choreStatus(c, [d1, d2, d3], '2026-12-01')).toMatchObject({ due: false, timesToday: 3 })
+  })
 })

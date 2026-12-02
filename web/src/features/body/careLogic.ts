@@ -145,9 +145,27 @@ export function periodProblem(periods: Item<PeriodData>[], owner: string, start:
   return clash ? 'It overlaps another period.' : null
 }
 
+/** Her own prediction settings (she knows her body best); the usual values until she changes them. */
+export interface CycleSettingsData {
+  /** How many days before a period PMS usually starts. */
+  pmsDays: number
+  /** Days from ovulation to the next period (the luteal phase; usually 14). */
+  luteal: number
+}
+export const DEFAULT_CYCLE: CycleSettingsData = { pmsDays: 3, luteal: 14 }
+
+/** `owner`'s settings (their newest saved one), or the usual values. */
+export function cycleSettingsOf(items: Item<CycleSettingsData>[] | null | undefined, owner: string): CycleSettingsData {
+  const mine = (items ?? []).filter((x) => x.owner === owner).at(-1)?.data
+  return {
+    pmsDays: Math.min(10, Math.max(1, mine?.pmsDays ?? DEFAULT_CYCLE.pmsDays)),
+    luteal: Math.min(18, Math.max(9, mine?.luteal ?? DEFAULT_CYCLE.luteal)),
+  }
+}
+
 /** Within the few days before it's due (PMS time), and not on it. */
-export function pmsSoon(daysUntilNext: number | null, onPeriod: boolean): boolean {
-  return !onPeriod && daysUntilNext !== null && daysUntilNext >= 1 && daysUntilNext <= 3
+export function pmsSoon(daysUntilNext: number | null, onPeriod: boolean, pmsDays = DEFAULT_CYCLE.pmsDays): boolean {
+  return !onPeriod && daysUntilNext !== null && daysUntilNext >= 1 && daysUntilNext <= pmsDays
 }
 
 /** How often `me` took care of my partner: care sent, and their requests I finished. */
@@ -169,7 +187,7 @@ export interface DayStatus {
  * What a calendar day is for `owner`: a logged period day, a predicted one (from today on), or the
  * PMS days just before a predicted start. Predictions repeat for the following cycles too.
  */
-export function dayStatus(periods: Item<PeriodData>[], owner: string, date: ISODate, today: ISODate, cycle: number, length: number): DayStatus {
+export function dayStatus(periods: Item<PeriodData>[], owner: string, date: ISODate, today: ISODate, cycle: number, length: number, pmsDays = DEFAULT_CYCLE.pmsDays): DayStatus {
   const mine = periods.filter((p) => whose(p) === owner).sort((a, b) => a.data.start.localeCompare(b.data.start))
   for (const p of mine) {
     if (date < p.data.start) continue
@@ -184,7 +202,7 @@ export function dayStatus(periods: Item<PeriodData>[], owner: string, date: ISOD
   const ongoing = !last.data.end && daysBetween(last.data.start, today) < 10
   while (addDays(start, length - 1) < today && !ongoing) start = addDays(start, cycle)
   for (let i = 0; i < 12; i++, start = addDays(start, cycle)) {
-    if (date < addDays(start, -3)) break
+    if (date < addDays(start, -pmsDays)) break
     if (date < start) return { kind: 'pms', day: null, period: null }
     if (date <= addDays(start, length - 1)) return { kind: 'predicted', day: daysBetween(start, date) + 1, period: null }
   }
@@ -244,9 +262,9 @@ export function cycleSpread(periods: Item<PeriodData>[], owner: string): number 
 }
 
 /** Period chance and pregnancy chance for one day of `owner`'s cycle. */
-export function dayOdds(periods: Item<PeriodData>[], owner: string, date: ISODate, today: ISODate, cycle: number, length: number): DayOdds {
+export function dayOdds(periods: Item<PeriodData>[], owner: string, date: ISODate, today: ISODate, cycle: number, length: number, settings: CycleSettingsData = DEFAULT_CYCLE): DayOdds {
   const mine = periods.filter((p) => whose(p) === owner).sort((a, b) => a.data.start.localeCompare(b.data.start))
-  const status = dayStatus(periods, owner, date, today, cycle, length)
+  const status = dayStatus(periods, owner, date, today, cycle, length, settings.pmsDays)
   const estimate = mine.length === 0
   // Period: logged days are certain; past days without one, none; ahead, a spread around the prediction.
   let period = 0
@@ -267,13 +285,13 @@ export function dayOdds(periods: Item<PeriodData>[], owner: string, date: ISODat
     }
     period = Math.round(best * 100)
   }
-  // Pregnancy: around ovulation, about 14 days before the next period starts.
+  // Pregnancy: around ovulation, `luteal` days (usually 14) before the next period starts.
   let next: ISODate | null = mine.find((p) => p.data.start > date)?.data.start ?? null
   if (!next && mine.length) {
     next = addDays(mine.at(-1)!.data.start, cycle)
     while (next <= date) next = addDays(next, cycle)
   }
-  const fromOvulation = next ? daysBetween(addDays(next, -14), date) : null
+  const fromOvulation = next ? daysBetween(addDays(next, -settings.luteal), date) : null
   const near = fromOvulation !== null && fromOvulation >= -5 && fromOvulation <= 1
   const pregnancy = status.kind === 'period' ? 1 : near ? PREGNANCY_BY_DAY[fromOvulation!] : next ? 2 : 0
   const level = pregnancy >= 20 ? 'high' : pregnancy >= 8 ? 'medium' : 'low'

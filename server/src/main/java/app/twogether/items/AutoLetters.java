@@ -23,7 +23,8 @@ import tools.jackson.databind.node.ObjectNode;
 public class AutoLetters {
 
     public static final String KIND = "letter_auto";
-    private static final Duration GAP = Duration.ofHours(6);
+    /** "Every time": still not twice within this, so a burst of kisses doesn't send a pile of letters. */
+    private static final Duration GAP = Duration.ofMinutes(30);
 
     private final ItemRepository items;
     private final JsonMapper json;
@@ -142,15 +143,22 @@ public class AutoLetters {
             if (!by.toString().equals(t.path("to").asString("")) || !trigger.equals(t.path("trigger").asString(""))) {
                 continue;
             }
-            boolean once = t.path("once").asBoolean(true);
+            // How often: "once", "daily" (once a day, the reader's day) or "every" time (older ones: the `once` flag).
+            String repeat = t.path("repeat").asString(t.path("once").asBoolean(true) ? "once" : "every");
             int sent = t.path("sentCount").asInt(0);
-            if (once && sent > 0) {
+            if ("once".equals(repeat) && sent > 0) {
                 continue;
             }
             String last = t.path("lastSentAt").asString("");
             if (!last.isBlank()) {
                 try {
-                    if (Duration.between(Instant.parse(last), now).compareTo(GAP) < 0) {
+                    Instant lastAt = Instant.parse(last);
+                    if ("daily".equals(repeat)) {
+                        ZoneId zone = zoneOf(space, by);
+                        if (LocalDate.ofInstant(lastAt, zone).equals(LocalDate.ofInstant(now, zone))) {
+                            continue;
+                        }
+                    } else if (Duration.between(lastAt, now).compareTo(GAP) < 0) {
                         continue;
                     }
                 } catch (RuntimeException ignored) {

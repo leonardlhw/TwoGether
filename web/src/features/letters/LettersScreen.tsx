@@ -475,6 +475,8 @@ export interface AutoLetterData {
   trigger: 'thinking' | 'love' | 'hug' | 'sad' | 'kiss' | 'yes' | 'chore' | 'bedtime' | 'back' | 'period'
   /** Send it only the first time, or every time (at most every 6 hours). */
   once: boolean
+  /** How often: only once, once a day, or every time (at most every 30 minutes). Older letters: `once`. */
+  repeat?: 'once' | 'daily' | 'every'
   sentCount?: number
   lastSentAt?: string | null
 }
@@ -491,6 +493,10 @@ const TRIGGERS: { value: AutoLetterData['trigger']; emoji: string; label: string
   { value: 'back', emoji: '🏡', label: 'When they’re back after 3+ days away' },
   { value: 'period', emoji: '🌸', label: 'When their period starts' },
 ]
+/** How often a letter is sent (older letters only have `once`). */
+export function repeatOf(d: Pick<AutoLetterData, 'once' | 'repeat'>): 'once' | 'daily' | 'every' {
+  return d.repeat ?? (d.once ? 'once' : 'every')
+}
 export const AUTO_TRIGGER_LABELS = TRIGGERS.map((x) => x.label)
 
 function AutoLetters({ partner }: { partner: { id: string; displayName: string } }) {
@@ -511,7 +517,7 @@ function AutoLetters({ partner }: { partner: { id: string; displayName: string }
         <ul className="list auto-letters">
           {list.map((a) => {
             const trig = TRIGGERS.find((x) => x.value === a.data.trigger)
-            const used = a.data.once && (a.data.sentCount ?? 0) > 0
+            const used = repeatOf(a.data) === 'once' && (a.data.sentCount ?? 0) > 0
             // The newest letter this one sent, to show whether it was opened.
             const latest = (letters.data ?? []).filter((l) => l.data.fromAuto === a.id).sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1))[0]
             return (
@@ -522,7 +528,7 @@ function AutoLetters({ partner }: { partner: { id: string; displayName: string }
                       {trig?.emoji} {a.data.title}
                     </p>
                     <p className="muted small">
-                      {t(trig?.label ?? '')} · {a.data.once ? t('once') : t('every time')}
+                      {t(trig?.label ?? '')} · {repeatOf(a.data) === 'once' ? t('once') : repeatOf(a.data) === 'daily' ? t('once a day') : t('every time')}
                       {' · '}
                       {used ? `✓ ${t('sent')}` : a.data.sentCount ? t('sent {n}×', { n: a.data.sentCount }) : t('waiting')}
                     </p>
@@ -557,7 +563,8 @@ function AutoLetters({ partner }: { partner: { id: string; displayName: string }
 function AutoLetterSheet({ item, to, onClose, onSaved }: { item: Item<AutoLetterData> | null; to: string; onClose: () => void; onSaved: () => void }) {
   const d = item?.data
   const [trigger, setTrigger] = useState<AutoLetterData['trigger']>(d?.trigger ?? 'thinking')
-  const [once, setOnce] = useState(d?.once ?? true)
+  const [repeat, setRepeat] = useState<'once' | 'daily' | 'every'>(d ? repeatOf(d) : 'once')
+  const once = repeat === 'once'
   const [title, setTitle] = useState(d?.title ?? '')
   const [body, setBody] = useState(d?.body ?? '')
   const { busy, error, run, setError } = useSubmit()
@@ -566,8 +573,8 @@ function AutoLetterSheet({ item, to, onClose, onSaved }: { item: Item<AutoLetter
     e.preventDefault()
     if (!title.trim() || !body.trim()) return setError(t('Give it a title and a few words.'))
     // Changing what it says or when it goes out makes it ready to send again.
-    const reset = !d || d.trigger !== trigger || d.once !== once || d.body !== body.trim()
-    const data: AutoLetterData = { ...d, to, title: title.trim(), body: body.trim(), trigger, once, ...(reset ? { sentCount: 0, lastSentAt: null } : {}) }
+    const reset = !d || d.trigger !== trigger || (d ? repeatOf(d) : 'once') !== repeat || d.body !== body.trim()
+    const data: AutoLetterData = { ...d, to, title: title.trim(), body: body.trim(), trigger, once, repeat, ...(reset ? { sentCount: 0, lastSentAt: null } : {}) }
     // Private: my partner's phone never gets it until it's sent as a real letter.
     if (await run(() => (item ? api.updateItem(item.id, data, 'private') : api.addItem('letter_auto', data, 'private')))) {
       onSaved()
@@ -596,14 +603,16 @@ function AutoLetterSheet({ item, to, onClose, onSaved }: { item: Item<AutoLetter
         </div>
         <Segmented
           label={t('How often')}
-          value={once ? 'once' : 'every'}
-          onChange={(v) => setOnce(v === 'once')}
+          value={repeat}
+          onChange={setRepeat}
           options={[
             { value: 'once', label: t('Only once') },
+            { value: 'daily', label: t('Once a day') },
             { value: 'every', label: t('Every time') },
           ]}
         />
-        {!once && <p className="field-hint">{t('At most once every 6 hours, so it stays special.')}</p>}
+        {repeat === 'every' && <p className="field-hint">{t('Every time it happens (not twice within 30 minutes).')}</p>}
+        {repeat === 'daily' && <p className="field-hint">{t('At most once each day, the first time it happens.')}</p>}
         <Field label={t('Title')} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} placeholder={t('Thinking of you too 💭')} />
         <label className="field">
           <span className="field-label">{t('Your letter')}</span>

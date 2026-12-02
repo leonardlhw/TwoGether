@@ -1,6 +1,34 @@
 [
   {
     "date": "2026-12-02",
+    "new": [
+      {
+        "en": "Chores: daily chores can be needed a few times a day (dishes ×3, shows 1/3 today), and doing it on your partner's turn earns +1",
+        "zh": "家务：每天的家务可以设定每天几次（如洗碗 ×3，显示今天 1/3），帮对方做轮到对方的家务 +1 分"
+      },
+      {
+        "en": "Period: Stock up remembers what you pick and lets you add your own items; Adjust predictions sets how early PMS starts and when ovulation comes",
+        "zh": "经期：备货会记住你选的东西，也能自己添加；“调整预测”可以设定经前期提前几天、排卵日在经期前几天"
+      },
+      {
+        "en": "Automatic letters: only once, once a day, or every time",
+        "zh": "自动情书：只一次、每天一次或每次都发"
+      },
+      {
+        "en": "Trips: set the currency there and the rate; type spending in it and it's saved in yours (both shown)",
+        "zh": "旅行：设定当地货币和汇率，按当地货币记账会自动换算（两个金额都显示）"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Us: long mood notes no longer touch each other",
+        "zh": "“我们”页：较长的心情便签不会再挤在一起"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [],
     "fixed": [
       {

@@ -22,6 +22,8 @@ import {
   dayOdds,
   type DayOdds,
   monthDays,
+  cycleSettingsOf,
+  type CycleSettingsData,
   dayTip,
   daysLate,
   needOf,
@@ -38,6 +40,7 @@ import { cycleInfo, tracksPeriod, whose, type CycleInfo, type PeriodData } from 
 export function PeriodScreen({ space }: { space: Space }) {
   const periods = useItems<PeriodData>('period')
   const days = useItems<PeriodDayData>('period_day')
+  const settings = useItems<CycleSettingsData>('cycle_settings')
   const asks = useItems<CareAskData>('care_ask')
   const care = useItems<CareData>('care')
   const today = todayISO()
@@ -63,9 +66,12 @@ export function PeriodScreen({ space }: { space: Space }) {
 
   return (
     <div className="stack">
-      <CycleCalendar space={space} people={people} periods={list} dayLogs={days.data ?? []} onChanged={() => periods.reload()} />
+      <CycleCalendar space={space} people={people} periods={list} dayLogs={days.data ?? []} settingsOf={(id) => cycleSettingsOf(settings.data, id)} onChanged={() => periods.reload()} />
       {mine && (
         <MyCycle
+          settings={cycleSettingsOf(settings.data, space.me)}
+          settingsItem={(settings.data ?? []).filter((x) => x.owner === space.me).at(-1) ?? null}
+          onSettings={settings.reload}
           space={space}
           cycle={myCycle}
           periods={list}
@@ -89,6 +95,7 @@ export function PeriodScreen({ space }: { space: Space }) {
       )}
       {theirs && partner && partnerCycle && (
         <PartnerCycle
+          settings={cycleSettingsOf(settings.data, partner.id)}
           space={space}
           partner={partner}
           cycle={partnerCycle}
@@ -119,13 +126,32 @@ function statusLine(cycle: CycleInfo, late: number): string {
   return cycle.daysUntilNext === 0 ? t('Might start today') : t('Next in about {n} days', { n: cycle.daysUntilNext ?? 0 })
 }
 
-function MyCycle({ space, cycle, periods, dayLogs, onChanged }: { space: Space; cycle: CycleInfo; periods: Item<PeriodData>[]; dayLogs: Item<PeriodDayData>[]; onChanged: () => void }) {
+function MyCycle({
+  space,
+  cycle,
+  periods,
+  dayLogs,
+  onChanged,
+  settings,
+  settingsItem,
+  onSettings,
+}: {
+  space: Space
+  cycle: CycleInfo
+  periods: Item<PeriodData>[]
+  dayLogs: Item<PeriodDayData>[]
+  onChanged: () => void
+  settings: CycleSettingsData
+  settingsItem: Item<CycleSettingsData> | null
+  onSettings: () => void
+}) {
   const [adding, setAdding] = useState(false)
+  const [tuning, setTuning] = useState(false)
   const { busy, error, run } = useSubmit()
   const today = todayISO()
   const partner = space.members.find((m) => m.id !== space.me)
   const late = cycle.dayOfPeriod ? 0 : daysLate(periods, space.me, cycle.cycle, today)
-  const pms = pmsSoon(cycle.daysUntilNext, !!cycle.dayOfPeriod)
+  const pms = pmsSoon(cycle.daysUntilNext, !!cycle.dayOfPeriod, settings.pmsDays)
   const last = cycle.last
 
   async function started() {
@@ -158,6 +184,9 @@ function MyCycle({ space, cycle, periods, dayLogs, onChanged }: { space: Space; 
           <button className="link-button" onClick={() => setAdding(true)}>
             ＋ {t('Add an earlier one')}
           </button>
+          <button className="link-button" onClick={() => setTuning(true)}>
+            ⚙️ {t('Adjust predictions')}
+          </button>
           {last && partner && last.owner === space.me && (
             <button className="link-button" onClick={togglePrivate} disabled={busy}>
               {last.visibility === 'private' ? `🔒 ${t('Hidden from {name}', { name: partner.displayName })}` : `💗 ${t('{name} can see it', { name: partner.displayName })}`}
@@ -168,7 +197,60 @@ function MyCycle({ space, cycle, periods, dayLogs, onChanged }: { space: Space; 
       {(cycle.dayOfPeriod || pms) && <FeelToday key={dayLogs.find((l) => whose(l) === space.me && l.data.date === today)?.id ?? 'new'} me={space.me} onPeriod={!!cycle.dayOfPeriod} logs={dayLogs} onChanged={onChanged} />}
       {error && <p className="error">{error}</p>}
       {adding && <AddPeriodSheet who={space.me} me={space.me} allPeriods={periods} list={periods.filter((p) => whose(p) === space.me)} onClose={() => setAdding(false)} onSaved={onChanged} />}
+      {tuning && <CycleSettingsSheet item={settingsItem} settings={settings} onClose={() => setTuning(false)} onSaved={onSettings} />}
     </section>
+  )
+}
+
+/** She knows her body best: how many PMS days, and when ovulation comes. Both of us see the result. */
+function CycleSettingsSheet({ item, settings, onClose, onSaved }: { item: Item<CycleSettingsData> | null; settings: CycleSettingsData; onClose: () => void; onSaved: () => void }) {
+  const [pmsDays, setPmsDays] = useState(settings.pmsDays)
+  const [luteal, setLuteal] = useState(settings.luteal)
+  const { busy, error, run } = useSubmit()
+  async function save(data: CycleSettingsData) {
+    if (await run(() => (item ? api.updateItem<CycleSettingsData>(item.id, data) : api.addItem<CycleSettingsData>('cycle_settings', data)))) {
+      onSaved()
+      onClose()
+    }
+  }
+  return (
+    <Sheet title={`⚙️ ${t('Adjust predictions')}`} onClose={onClose}>
+      <div className="form">
+        <div className="field">
+          <span className="field-label">🌙 {t('PMS usually starts')}</span>
+          <div className="chips">
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <button key={n} type="button" className={pmsDays === n ? 'chip selected' : 'chip'} aria-pressed={pmsDays === n} onClick={() => setPmsDays(n)}>
+                {t('{n} days before', { n })}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span className="field-label">🥚 {t('Ovulation comes')}</span>
+          <div className="chips">
+            {[10, 11, 12, 13, 14, 15, 16].map((n) => (
+              <button key={n} type="button" className={luteal === n ? 'chip selected' : 'chip'} aria-pressed={luteal === n} onClick={() => setLuteal(n)}>
+                {t('{n} days before', { n })}
+              </button>
+            ))}
+          </div>
+          <p className="field-hint">{t('Usually 14 days before a period. Change it only if you know yours (for example from ovulation tests). It moves the fertile window.')}</p>
+        </div>
+        <p className="field-hint">{t('Cycle length and period length are worked out from your logs.')}</p>
+        {error && <p className="error">{error}</p>}
+        <div className="form-actions">
+          <button className="button primary" onClick={() => save({ pmsDays, luteal })} disabled={busy}>
+            {t('Save')}
+          </button>
+        </div>
+        {(settings.pmsDays !== 3 || settings.luteal !== 14) && (
+          <button className="link-button" onClick={() => save({ pmsDays: 3, luteal: 14 })} disabled={busy}>
+            {t('Back to the usual (3 and 14 days)')}
+          </button>
+        )}
+      </div>
+    </Sheet>
   )
 }
 
@@ -295,6 +377,7 @@ function PartnerCycle({
   asks,
   care,
   onChanged,
+  settings,
 }: {
   space: Space
   partner: Member
@@ -304,6 +387,7 @@ function PartnerCycle({
   asks: Item<CareAskData>[]
   care: Item<CareData>[]
   onChanged: () => void
+  settings: CycleSettingsData
 }) {
   const [adding, setAdding] = useState(false)
   const [stocking, setStocking] = useState(false)
@@ -311,7 +395,7 @@ function PartnerCycle({
   const today = todayISO()
   const name = partner.displayName
   const late = cycle.dayOfPeriod ? 0 : daysLate(periods, partner.id, cycle.cycle, today)
-  const pms = pmsSoon(cycle.daysUntilNext, !!cycle.dayOfPeriod)
+  const pms = pmsSoon(cycle.daysUntilNext, !!cycle.dayOfPeriod, settings.pmsDays)
   const feel = dayLogs.find((l) => whose(l) === partner.id && l.data.date === today)
   const cramps = cycle.dayOfPeriod ? worstDay(periods, dayLogs, partner.id, 'cramps', today) : null
   const restockSoon = !cycle.dayOfPeriod && cycle.daysUntilNext !== null && cycle.daysUntilNext >= 0 && cycle.daysUntilNext <= 3
@@ -445,32 +529,84 @@ function PartnerCycle({
 }
 
 /** Pick what to buy before a period; adds them to the shared shopping list. */
+/** What we usually stock up on: our own extra items, and what we picked last time (one shared record). */
+interface RestockData {
+  custom: string[]
+  last: string[]
+}
+
+/** Pick what to buy before a period; adds them to the shared shopping list, and remembers our picks. */
 function RestockSheet({ onClose }: { onClose: () => void }) {
   const shopping = useItems<ShoppingData>('shopping')
+  const saved = useItems<RestockData>('restock')
+  const mine = saved.data?.at(-1) ?? null
   const open = new Set((shopping.data ?? []).filter((s) => !s.data.done).map((s) => s.data.text.toLowerCase()))
-  const [picked, setPicked] = useState<string[]>(['Pads', 'Chocolate'])
+  const [custom, setCustom] = useState<string[] | null>(null)
+  const [picked, setPicked] = useState<string[] | null>(null)
+  const [newItem, setNewItem] = useState('')
   const { busy, error, run } = useSubmit()
+  const customList = custom ?? mine?.data.custom ?? []
+  const pickedList = picked ?? mine?.data.last ?? ['Pads', 'Chocolate']
+  // Built-in ones are shown in my language; our own exactly as we typed them.
+  const label = (r: string) => (RESTOCK.includes(r) ? t(r) : r)
+  const toggle = (r: string) => setPicked(pickedList.includes(r) ? pickedList.filter((x) => x !== r) : [...pickedList, r])
+
+  function addOwn() {
+    const text = newItem.trim()
+    if (!text) return
+    if (!customList.some((c) => c.toLowerCase() === text.toLowerCase()) && !RESTOCK.some((r) => t(r).toLowerCase() === text.toLowerCase())) setCustom([...customList, text])
+    if (!pickedList.includes(text)) setPicked([...pickedList, text])
+    setNewItem('')
+  }
+  function forget(r: string) {
+    setCustom(customList.filter((x) => x !== r))
+    setPicked(pickedList.filter((x) => x !== r))
+  }
 
   async function add() {
-    const items = picked.map((p) => t(p)).filter((text) => !open.has(text.toLowerCase()))
-    if (await run(() => Promise.all(items.map((text) => api.addItem<ShoppingData>('shopping', { text, done: false }))))) onClose()
+    const items = pickedList.map(label).filter((text) => !open.has(text.toLowerCase()))
+    const remember: RestockData = { custom: customList, last: pickedList }
+    const ok = await run(async () => {
+      await Promise.all(items.map((text) => api.addItem<ShoppingData>('shopping', { text, done: false })))
+      await (mine ? api.updateItem<RestockData>(mine.id, remember) : api.addItem<RestockData>('restock', remember))
+    })
+    if (ok) onClose()
   }
 
   return (
     <Sheet title={`🛒 ${t('Stock up')}`} onClose={onClose}>
       <div className="form">
-        <p className="field-hint">{t('Added to your shopping list (things already on it are skipped).')}</p>
+        <p className="field-hint">{t('Added to your shopping list (things already on it are skipped). We remember what you pick.')}</p>
         <div className="chips">
-          {RESTOCK.map((r) => (
-            <button key={r} className={picked.includes(r) ? 'chip selected' : 'chip'} onClick={() => setPicked((p) => (p.includes(r) ? p.filter((x) => x !== r) : [...p, r]))}>
-              {t(r)}
-            </button>
+          {[...RESTOCK, ...customList].map((r) => (
+            <span key={r} className="restock-chip">
+              <button type="button" className={pickedList.includes(r) ? 'chip selected' : 'chip'} onClick={() => toggle(r)}>
+                {label(r)}
+              </button>
+              {customList.includes(r) && (
+                <button type="button" className="restock-forget" onClick={() => forget(r)} aria-label={t('Remove {what}', { what: r })}>
+                  ×
+                </button>
+              )}
+            </span>
           ))}
         </div>
+        <form
+          className="row restock-add"
+          onSubmit={(e) => {
+            e.preventDefault()
+            addOwn()
+          }}
+        >
+          <Field label={t('Add your own')} value={newItem} onChange={(e) => setNewItem(e.target.value)} maxLength={40} placeholder={t('Ice cream')} />
+          <button type="submit" className="button small" disabled={!newItem.trim()}>
+            ＋
+          </button>
+        </form>
         {error && <p className="error">{error}</p>}
         <div className="form-actions">
-          <button className="button primary" onClick={add} disabled={busy || picked.length === 0}>
-            {t('Add {n} to shopping list', { n: picked.length })}
+          <button className="button primary" onClick={add} disabled={busy || pickedList.length === 0}>
+            {t('Add {n} to shopping list', { n: pickedList.length })}
           </button>
         </div>
       </div>
@@ -623,7 +759,7 @@ function AddPeriodSheet({ who, me, list, allPeriods, onClose, onSaved }: { who: 
 }
 
 /** A month calendar: logged period days, predicted ones, PMS days, today. Tap a day to log or fix it. */
-function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: Space; people: Member[]; periods: Item<PeriodData>[]; dayLogs: Item<PeriodDayData>[]; onChanged: () => void }) {
+function CycleCalendar({ space, people, periods, dayLogs, settingsOf, onChanged }: { space: Space; people: Member[]; periods: Item<PeriodData>[]; dayLogs: Item<PeriodDayData>[]; settingsOf: (id: string) => CycleSettingsData; onChanged: () => void }) {
   const today = todayISO()
   const [who, setWho] = useState(people[0]?.id ?? space.me)
   const [month, setMonth] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 }))
@@ -634,8 +770,9 @@ function CycleCalendar({ space, people, periods, dayLogs, onChanged }: { space: 
   const cells = monthDays(month.y, month.m)
   const title = new Date(month.y, month.m, 1).toLocaleDateString(getLang() === 'zh' ? 'zh-CN' : 'en', { month: 'long', year: 'numeric' })
   const mine = person.id === space.me
-  const status = (date: string) => dayStatus(periods, person.id, date, today, info.cycle, info.length)
-  const odds = (date: string) => dayOdds(periods, person.id, date, today, info.cycle, info.length)
+  const tune = settingsOf(person.id)
+  const status = (date: string) => dayStatus(periods, person.id, date, today, info.cycle, info.length, tune.pmsDays)
+  const odds = (date: string) => dayOdds(periods, person.id, date, today, info.cycle, info.length, tune)
   const move = (n: number) => setMonth(({ y, m }) => ({ y: m + n < 0 ? y - 1 : m + n > 11 ? y + 1 : y, m: (m + n + 12) % 12 }))
   const headline = info.dayOfPeriod
     ? mine

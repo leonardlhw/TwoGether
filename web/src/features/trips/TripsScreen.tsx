@@ -11,7 +11,7 @@ import { t } from '../../lib/i18n'
 import { DEFAULT_BUDGET, formatMoney, parseAmount, type BudgetData, type ExpenseData, type Split } from '../../lib/money'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
-import { mapsLink, PACKING_IDEAS, tripDays, tripPhase, tripPhotos, type PackData, type TripData, type TripPlanData } from './tripLogic'
+import { mapsLink, PACKING_IDEAS, toHome, tripDays, tripPhase, tripPhotos, type PackData, type TripData, type TripPlanData } from './tripLogic'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoUrl } from '../../lib/photos'
 import type { MemoryData } from '../memories/MemoriesScreen'
@@ -323,7 +323,10 @@ function TripMoney({ space, trip, onEditBudget }: { space: Space; trip: Item<Tri
               <p>{e.data.note || t(e.data.category)}</p>
               <p className="muted small">{formatDate(e.data.date)}</p>
             </div>
-            <span className="num">{formatMoney(e.data.amount, currency)}</span>
+            <span className="num">
+              {formatMoney(e.data.amount, currency)}
+              {e.data.local && <small className="muted trip-local"> {formatMoney(e.data.local.amount, e.data.local.currency)}</small>}
+            </span>
           </li>
         ))}
       </ul>
@@ -337,15 +340,21 @@ function TripExpenseSheet(props: { space: Space; trip: Item<TripData>; currency:
   const partner = space.members.find((m) => m.id !== space.me)
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
+  // A trip abroad: type it in their money; it's saved in ours (and the original kept).
+  const foreign = props.trip.data.currency && props.trip.data.perHome ? { code: props.trip.data.currency, perHome: props.trip.data.perHome } : null
+  const [inLocal, setInLocal] = useState(!!foreign)
+  const typed = parseAmount(amount)
   const [paidBy, setPaidBy] = useState(space.me)
   const [split, setSplit] = useState<Split>(partner ? 'equal' : 'personal')
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const cents = parseAmount(amount)
-    if (!cents) return setError(t('Enter an amount above zero.'))
-    const data: TripExpense = { amount: cents, note: note.trim() || props.trip.data.name, category: 'Travel', paidBy: split === 'personal' ? space.me : paidBy, split, date: todayISO(), tripId: props.trip.id }
+    const entered = parseAmount(amount)
+    if (!entered) return setError(t('Enter an amount above zero.'))
+    const local = foreign && inLocal ? { amount: entered, currency: foreign.code } : null
+    const cents = local ? toHome(entered, foreign!.perHome) : entered
+    const data: TripExpense = { amount: cents, note: note.trim() || props.trip.data.name, category: 'Travel', paidBy: split === 'personal' ? space.me : paidBy, split, date: todayISO(), tripId: props.trip.id, ...(local ? { local } : {}) }
     if (await run(() => api.addItem('expense', data))) {
       props.onSaved()
       props.onClose()
@@ -355,7 +364,25 @@ function TripExpenseSheet(props: { space: Space; trip: Item<TripData>; currency:
   return (
     <Sheet title={`${props.trip.data.emoji} ${t('Trip expense')}`} onClose={props.onClose}>
       <form className="form" onSubmit={save}>
-        <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoFocus />
+        {foreign && (
+          <Segmented
+            label={t('Currency')}
+            value={inLocal ? 'local' : 'home'}
+            onChange={(v) => setInLocal(v === 'local')}
+            options={[
+              { value: 'local', label: foreign.code },
+              { value: 'home', label: props.currency },
+            ]}
+          />
+        )}
+        <Field
+          label={t('Amount ({currency})', { currency: foreign && inLocal ? foreign.code : props.currency })}
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          inputMode="decimal"
+          autoFocus
+          hint={foreign && inLocal && typed ? `≈ ${formatMoney(toHome(typed, foreign.perHome), props.currency)}` : undefined}
+        />
         <Field label={t('What for')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('Hotel, flights, dinner…')} />
         {partner && (
           <>
@@ -390,13 +417,27 @@ function TripSheet(props: { item: Item<TripData> | null; onClose: () => void; on
   const [start, setStart] = useState(d?.start ?? todayISO())
   const [end, setEnd] = useState(d?.end ?? todayISO())
   const [budget, setBudget] = useState(d?.budget ? String(d.budget / 100) : '')
+  const [abroad, setAbroad] = useState(!!d?.currency)
+  const [code, setCode] = useState(d?.currency ?? '')
+  const [rate, setRate] = useState(d?.perHome ? String(d.perHome) : '')
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return setError(t('Give the trip a name.'))
     if (end < start) return setError(t('The trip ends before it starts.'))
-    const data: TripData = { name: name.trim(), emoji: emoji.trim() || '✈️', destination: destination.trim(), start, end, budget: budget.trim() ? (parseAmount(budget) ?? 0) : 0 }
+    const perHome = Number(rate.replace(',', '.'))
+    if (abroad && (!code.trim() || !(perHome > 0))) return setError(t('Add the currency and how much 1 {home} is there.', { home: currency }))
+    const data: TripData = {
+      name: name.trim(),
+      emoji: emoji.trim() || '✈️',
+      destination: destination.trim(),
+      start,
+      end,
+      budget: budget.trim() ? (parseAmount(budget) ?? 0) : 0,
+      currency: abroad ? code.trim().toUpperCase().slice(0, 6) : null,
+      perHome: abroad ? perHome : null,
+    }
     let id = props.item?.id
     if (
       await run(async () => {
@@ -441,6 +482,16 @@ function TripSheet(props: { item: Item<TripData> | null; onClose: () => void; on
           <Field label={t('To')} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
         <Field label={t('Budget ({currency}, optional)', { currency })} value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" />
+        <label className="check">
+          <input type="checkbox" checked={abroad} onChange={(e) => setAbroad(e.target.checked)} />
+          💱 {t('They use another currency there')}
+        </label>
+        {abroad && (
+          <div className="due-fields">
+            <Field label={t('Currency')} value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} placeholder="JPY" />
+            <Field label={t('1 {home} =', { home: currency })} value={rate} onChange={(e) => setRate(e.target.value)} inputMode="decimal" placeholder="33" hint={code.trim() ? code.trim().toUpperCase() : undefined} />
+          </div>
+        )}
         {error && <p className="error">{error}</p>}
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}

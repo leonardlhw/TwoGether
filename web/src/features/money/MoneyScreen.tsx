@@ -456,6 +456,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
                   </p>
                   <p className="muted small">
                     {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(props.space.members.some((m) => m.id === item.data.paidBy) ? item.data.paidBy : item.owner) })}
+                    {item.data.local && ` · ${formatMoney(item.data.local.amount, item.data.local.currency)}`}
                   </p>
                 </div>
                 <span className="num">{formatMoney(item.data.amount, props.currency)}</span>

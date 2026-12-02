@@ -9,6 +9,9 @@ export interface TripData {
   end: ISODate
   /** Cents; 0 = no budget. */
   budget: number
+  /** The money used there ("JPY"), if not ours; and how many of it make 1 of ours (1 RM = 33 JPY → 33). */
+  currency?: string | null
+  perHome?: number | null
 }
 
 export interface PackData {
@@ -81,4 +84,9 @@ export function tripDays(trip: TripData): ISODate[] {
     d.setDate(d.getDate() + 1)
   }
   return out
+}
+
+/** A trip amount in our own money (cents), from cents in the trip's money. */
+export function toHome(localCents: number, perHome: number): number {
+  return Math.round(localCents / perHome)
 }

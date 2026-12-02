@@ -118,3 +118,16 @@ describe('day odds', () => {
     expect(odds('2026-11-15').period).toBe(0)
   })
 })
+
+describe('her own prediction settings', () => {
+  const periods = [period('2026-09-03', '2026-09-07'), period('2026-10-01', '2026-10-05'), period('2026-10-29', '2026-11-02')]
+  it('moves the PMS days and the fertile window', async () => {
+    const { pmsSoon } = await import('./careLogic')
+    // next start 26 Nov: with 5 PMS days, 21 Nov is PMS; with the usual 3, it isn't
+    expect(dayStatus(periods, 'her', '2026-11-21', '2026-11-05', 28, 5, 5).kind).toBe('pms')
+    expect(dayStatus(periods, 'her', '2026-11-21', '2026-11-05', 28, 5).kind).toBeNull()
+    expect(pmsSoon(5, false, 5)).toBe(true)
+    // ovulation 12 days before (14 Nov) instead of 14 (12 Nov)
+    expect(dayOdds(periods, 'her', '2026-11-14', '2026-11-05', 28, 5, { pmsDays: 3, luteal: 12 })).toMatchObject({ fromOvulation: 0, pregnancy: 33 })
+  })
+})

@@ -51,10 +51,14 @@ export function ChoresScreen({ space }: { space: Space }) {
   async function did(c: Item<ChoreData>, by: string, from?: HTMLElement | null) {
     setPicking(null)
     const el = from ?? document.getElementById(`chore-${c.id}`)
-    const data: ChoreDoneData = { choreId: c.id, title: c.data.title, points: c.data.points, ...(by !== space.me ? { by } : {}) }
+    // Doing it when it was the other one's turn (or their job) earns +1 extra.
+    const turn = choreStatus(c, doneList, today, ids).turn
+    const extra = turn && by !== 'both' && turn !== by ? 1 : 0
+    const points = c.data.points + extra
+    const data: ChoreDoneData = { choreId: c.id, title: c.data.title, points, ...(extra ? { extra } : {}), ...(by !== space.me ? { by } : {}) }
     if (await run(() => api.addItem<ChoreDoneData>('chore_done', data))) {
       const forPartner = by !== space.me && by !== 'both'
-      floatText(by === 'both' ? `+${c.data.points} ⭐ ×2` : forPartner ? `+${c.data.points} ⭐ ${nameOf(by)} 💕` : `+${c.data.points} ⭐`, el)
+      floatText(by === 'both' ? `+${points} ⭐ ×2` : `+${points} ⭐${extra ? ` (${t('+1 for taking their turn')})` : ''}${forPartner ? ` ${nameOf(by)} 💕` : ''}`, el)
       celebrate(forPartner ? [c.data.emoji, '💕', '⭐'] : [c.data.emoji, '✨'], el, forPartner ? 14 : 10)
       dones.reload()
     }
@@ -74,7 +78,11 @@ export function ChoresScreen({ space }: { space: Space }) {
         <span className="chore-text">
           <span>
             {c.data.title} <span className="chore-points">+{c.data.points}</span>
-            {timesToday(c.id) > 1 && <span className="chore-times"> ×{timesToday(c.id)} {t('today')}</span>}
+            {s.timesNeeded > 1 ? (
+              <span className="chore-times"> {s.timesToday}/{s.timesNeeded} {t('today')}</span>
+            ) : (
+              timesToday(c.id) > 1 && <span className="chore-times"> ×{timesToday(c.id)} {t('today')}</span>
+            )}
           </span>
           <span className="muted small">
             {s.turn && <strong className={s.turn === space.me ? 'turn-tag mine' : 'turn-tag'}>{s.turn === space.me ? t('Your turn') : t('{name}’s turn', { name: nameOf(s.turn) })}</strong>}
@@ -253,7 +261,7 @@ export function ChoresScreen({ space }: { space: Space }) {
 
 /** "Daily", "Mon, Thu", "Every 3 days"… */
 function scheduleLabel(c: ChoreData): string {
-  if (c.every === 'daily') return t('Daily')
+  if (c.every === 'daily') return (c.timesPerDay ?? 1) > 1 ? t('{n} times a day', { n: c.timesPerDay ?? 1 }) : t('Daily')
   if (c.every === 'weekly') return t('Weekly')
   if (c.every === 'days') return (c.days ?? []).slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => t(DAY_SHORT[d])).join(', ') || t('Some days')
   if (c.every === 'interval') return t('Every {n} days', { n: c.interval ?? 2 })
@@ -277,6 +285,7 @@ function ChoreSheet({ item, space, onClose, onSaved }: { item: Item<ChoreData> |
   const [every, setEvery] = useState<ChoreData['every']>(item?.data.every ?? 'weekly')
   const [days, setDays] = useState<number[]>(item?.data.days ?? [])
   const [interval, setInterval_] = useState(item?.data.interval ?? 3)
+  const [timesPerDay, setTimesPerDay] = useState(item?.data.timesPerDay ?? 1)
   const [who, setWho] = useState(item?.data.who ?? 'both')
   const [note, setNote] = useState(item?.data.note ?? '')
   const { busy, error, run, setError } = useSubmit()
@@ -293,6 +302,7 @@ function ChoreSheet({ item, space, onClose, onSaved }: { item: Item<ChoreData> |
       every,
       ...(every === 'days' ? { days } : {}),
       ...(every === 'interval' ? { interval } : {}),
+      ...(every === 'daily' && timesPerDay > 1 ? { timesPerDay } : {}),
       ...(who !== 'both' ? { who } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     }
@@ -341,6 +351,15 @@ function ChoreSheet({ item, space, onClose, onSaved }: { item: Item<ChoreData> |
                   </button>
                 )
               })}
+            </div>
+          )}
+          {every === 'daily' && (
+            <div className="chips" role="group" aria-label={t('Times a day')}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" className={timesPerDay === n ? 'chip selected' : 'chip'} aria-pressed={timesPerDay === n} onClick={() => setTimesPerDay(n)}>
+                  {n === 1 ? t('Once a day') : t('{n} times a day', { n })}
+                </button>
+              ))}
             </div>
           )}
           {every === 'interval' && (

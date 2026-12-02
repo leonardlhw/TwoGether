@@ -73,6 +73,28 @@ class AutoLetterTriggersTest {
         assertThat(letters.size()).isEqualTo(6);
     }
 
+    @Test
+    void onceADayLetterComesBackTheNextDay() throws Exception {
+        String alex = call("POST", "/api/auth/setup", null, "{\"username\":\"alex5\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Alex\"}").get("token").asString();
+        String code = call("GET", "/api/space", alex, null).get("inviteCode").asString();
+        String sam = call("POST", "/api/auth/join", null, "{\"inviteCode\":\"" + code + "\",\"username\":\"sam5\",\"password\":\"blue-teapot-sings\",\"displayName\":\"Sam\"}").get("token").asString();
+        String samId = call("GET", "/api/space", sam, null).get("me").asString();
+        JsonNode auto = call("POST", "/api/items", alex, "{\"kind\":\"letter_auto\",\"visibility\":\"private\",\"data\":{\"to\":\"" + samId
+                + "\",\"title\":\"Love\",\"body\":\"Back at you\",\"trigger\":\"love\",\"once\":false,\"repeat\":\"daily\"}}");
+        // Twice today: one letter.
+        call("POST", "/api/items", sam, "{\"kind\":\"love_tap\",\"data\":{\"day\":\"2026-12-02\"}}");
+        waitForLetters(sam, 1);
+        call("POST", "/api/items", sam, "{\"kind\":\"love_tap\",\"data\":{\"day\":\"2026-12-02\"}}");
+        Thread.sleep(500);
+        assertThat(call("GET", "/api/items?kind=letter", sam, null).size()).isEqualTo(1);
+        // As if the last one was yesterday: today's tap sends it again.
+        JsonNode saved = call("GET", "/api/items?kind=letter_auto", alex, null).get(0).get("data");
+        String yesterday = java.time.Instant.now().minus(java.time.Duration.ofDays(1)).toString();
+        call("PUT", "/api/items/" + auto.get("id").asString(), alex, "{\"data\":" + saved.toString().replaceAll("\"lastSentAt\":\"[^\"]*\"", "\"lastSentAt\":\"" + yesterday + "\"") + "}");
+        call("POST", "/api/items", sam, "{\"kind\":\"love_tap\",\"data\":{\"day\":\"2026-12-02\"}}");
+        assertThat(waitForLetters(sam, 2).size()).isEqualTo(2);
+    }
+
     private JsonNode waitForLetters(String token, int n) throws Exception {
         JsonNode list = null;
         for (int i = 0; i < 30; i++) {

@@ -15,6 +15,8 @@ export interface ChoreData {
   days?: number[]
   /** For 'interval': every this many days. */
   interval?: number
+  /** For 'daily': how many times a day (dishes ×3). 1 if missing. */
+  timesPerDay?: number
   /** Whose job it is: a member id, 'both' (whoever, the default) or 'turns' (take turns). */
   who?: string
   /** A short tip shown under it ("blue bin on Tuesdays"). */
@@ -29,6 +31,8 @@ export interface ChoreDoneData {
   by?: string
   /** Points given by hand (not for a chore on the list). */
   bonus?: boolean
+  /** Extra point included for doing it on the other person's turn (or their job). */
+  extra?: number
 }
 
 /** What the loser of the week does for the winner (one shared item). */
@@ -104,11 +108,14 @@ export function choreStatus(chore: Item<ChoreData>, dones: Item<ChoreDoneData>[]
   const last = mine[0] ?? null
   const lastDay = last ? dayOf(last.createdAt) : null
   const doneToday = lastDay === today
+  // Daily chores can be needed a few times a day: due until done that many times.
+  const timesToday = mine.filter((d) => dayOf(d.createdAt) === today).length
+  const timesNeeded = chore.data.every === 'daily' ? Math.max(1, chore.data.timesPerDay ?? 1) : 1
   const c = chore.data
   const weekday = new Date(`${today}T12:00:00`).getDay()
   const due =
     c.every === 'daily'
-      ? !doneToday
+      ? timesToday < timesNeeded
       : c.every === 'weekly'
         ? !lastDay || lastDay < weekStart(today)
         : c.every === 'days'
@@ -133,5 +140,5 @@ export function choreStatus(chore: Item<ChoreData>, dones: Item<ChoreDoneData>[]
         break
       }
   }
-  return { last, due, doneToday, turn, next }
+  return { last, due, doneToday, turn, next, timesToday, timesNeeded }
 }
