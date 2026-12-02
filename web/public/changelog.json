@@ -1,5 +1,25 @@
 [
   {
+    "date": "2026-12-02",
+    "new": [
+      {
+        "en": "Repeating statuses: e.g. \"💻 Working\" on weekdays 9:00–18:00, on and off by itself",
+        "zh": "重复状态：例如工作日 9:00–18:00 自动显示“💻 工作中”"
+      },
+      {
+        "en": "Timetable events can set your status while they're on (it suggests one from the name, e.g. Lecture → Studying)",
+        "zh": "时间表活动进行时可以自动设置你的状态（会根据名称推荐，例如上课 → 学习中）"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "The mood form on Us (and every other sheet) can no longer be covered by cards like the month-versary",
+        "zh": "“我们”页的心情表单（以及所有弹出表单）不会再被月纪念日等卡片挡住"
+      }
+    ],
+    "ui": true
+  },
+  {
     "date": "2026-12-01",
     "new": [],
     "fixed": [

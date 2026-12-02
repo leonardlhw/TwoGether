@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { Field } from '../../components/Field'
+import { STATUS_PRESETS, suggestStatus } from '../status/statusLogic'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
@@ -378,6 +379,14 @@ function EventForm({ space, draft, onDone }: { space: Space; draft: Draft; onDon
   const [who, setWho] = useState(draft.who)
   const [repeat, setRepeat] = useState<'none' | 'weekly'>(item?.data.repeat ?? 'none')
   const [until, setUntil] = useState(item?.data.until ?? '')
+  /** Status while it's on: a preset's index, -1 for none. Follows the name until I pick one myself. */
+  const [statusPick, setStatusPick] = useState<number | null>(() => {
+    if (!item) return null
+    const s = item.data.status
+    return s ? Math.max(-1, STATUS_PRESETS.findIndex((p) => p.text === s.text)) : -1
+  })
+  const suggested = suggestStatus(title)
+  const statusIndex = statusPick ?? (suggested ? STATUS_PRESETS.indexOf(suggested) : -1)
   const { busy, error, run, setError } = useSubmit()
   const partner = space.members.find((m) => m.id !== space.me)
 
@@ -399,6 +408,13 @@ function EventForm({ space, draft, onDone }: { space: Space; draft: Draft; onDon
       who,
       repeat,
       until: repeat === 'weekly' && until ? until : null,
+      // A status that isn't a preset (made before) stays as it was unless I change it.
+      status:
+        statusIndex >= 0
+          ? { emoji: STATUS_PRESETS[statusIndex].emoji, text: STATUS_PRESETS[statusIndex].text, textZh: STATUS_PRESETS[statusIndex].zh }
+          : statusPick === null && item?.data.status
+            ? item.data.status
+            : null,
     }
     if (await run(() => (item ? api.updateItem(item.id, data) : api.addItem('event', data)))) onDone()
   }
@@ -446,6 +462,20 @@ function EventForm({ space, draft, onDone }: { space: Space; draft: Draft; onDon
             { value: 'weekly', label: t('Every {day}', { day: weekdayShort(item?.data.date ?? draft.date) }) },
           ]}
         />
+      </div>
+      <div className="field">
+        <span className="field-label">🟣 {t('Status while it’s on')}</span>
+        <div className="chips">
+          <button type="button" className={statusIndex === -1 ? 'chip selected' : 'chip'} onClick={() => setStatusPick(-1)}>
+            {t('None')}
+          </button>
+          {STATUS_PRESETS.map((p, i) => (
+            <button type="button" key={p.text} className={statusIndex === i ? 'chip selected' : 'chip'} onClick={() => setStatusPick(i)}>
+              {p.emoji} {t(p.text)}
+            </button>
+          ))}
+        </div>
+        <span className="field-hint">{who === 'both' ? t('Both of you show this status during the event.') : t('Shows as the status on Us and in chat during the event.')}</span>
       </div>
       {repeat === 'weekly' && (
         <Field label={t('Until (optional)')} type="date" value={until} onChange={(e) => setUntil(e.target.value)} min={item?.data.date ?? draft.date} hint={t('Leave empty to repeat every week.')} />

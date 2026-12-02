@@ -13,6 +13,8 @@ export interface EventData {
   /** 'weekly' repeats on the same weekday from `date` on (until `until`, if set). Older events have none. */
   repeat?: 'none' | 'weekly'
   until?: ISODate | null
+  /** While it's on, this is the status of whoever it's for ("💻 Working"); none if missing. */
+  status?: { emoji: string; text: string; textZh: string } | null
 }
 
 /** Does this event happen on `day`? One-off events on their date; weekly ones on the same weekday. */

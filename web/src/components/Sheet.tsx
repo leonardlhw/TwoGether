@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { t } from '../lib/i18n'
 import { reducedMotion } from '../lib/motion'
 
@@ -61,7 +62,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     else setDrag(0)
   }
 
-  return (
+  // Drawn at the top of the page, so a card it sits in (clipped, or under a later card) can't cover it.
+  return createPortal(
     <div className={closing ? 'sheet-backdrop closing' : 'sheet-backdrop'} onClick={close} style={drag ? { opacity: Math.max(0.35, 1 - drag / 400) } : undefined}>
       <div
         className={[closing ? 'sheet closing' : 'sheet', drag ? 'dragging' : ''].filter(Boolean).join(' ')}
@@ -85,6 +87,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

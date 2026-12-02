@@ -1,5 +1,6 @@
 import { removeWithUndo } from '../../lib/toast'
 import { Fragment, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { showToast } from '../../lib/toast'
 import { Sheet } from '../../components/Sheet'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
@@ -393,7 +394,9 @@ function MoodNote({ member, mine, latest, onSaved }: { member: Member; mine: boo
           {text}
         </span>
       </button>
-      {open && (
+      {/* Drawn at the top of the page: inside the moments row it was clipped, and cards below covered it. */}
+      {open &&
+        createPortal(
         <Sheet title={mine ? t('How are you feeling?') : t('{name}’s mood', { name: member.displayName })} onClose={() => setOpen(false)}>
           {mine ? (
             <MoodForm
@@ -407,8 +410,9 @@ function MoodNote({ member, mine, latest, onSaved }: { member: Member; mine: boo
           ) : (
             <PartnerMood partner={member} latest={fresh} />
           )}
-        </Sheet>
-      )}
+        </Sheet>,
+          document.body,
+        )}
     </>
   )
 }

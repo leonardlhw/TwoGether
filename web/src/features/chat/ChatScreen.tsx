@@ -3,8 +3,7 @@ import { AvatarScene } from '../avatar/AvatarScene'
 import { Avatar as AvatarFigure } from '../avatar/Avatar'
 import { describeEvent, logChatEvent, type ChatEventData } from './chatEvents'
 import { nearBottom, onAnyScroll, scroller, scrollToBottom } from '../../lib/scroll'
-import { currentStatus, type StatusData } from '../status/statusLogic'
-import { StatusLine, useNowTick } from '../status/StatusCard'
+import { StatusLine, useNowTick, useStatuses } from '../status/StatusCard'
 import { createPortal } from 'react-dom'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { popReaction } from '../../lib/motion'
@@ -167,9 +166,9 @@ export function ChatFace({ space }: { space: Space }) {
 export function ChatPresence({ space }: { space: Space }) {
   const partner = space.members.find((m) => m.id !== space.me)
   const { online, typing } = usePresence(partner?.id)
-  const statuses = useItems<StatusData>('status', 20)
+  const statuses = useStatuses()
   const now = useNowTick()
-  const busy = partner ? currentStatus(statuses.data, partner.id, now) : null
+  const busy = partner ? statuses.statusOf(partner.id, now) : null
   if (!partner) return null
   if (busy && !typing) {
     return (
@@ -184,9 +183,9 @@ export function ChatPresence({ space }: { space: Space }) {
 /** Above the message box while my partner is busy: a gentle "they'll reply later". */
 function PartnerBusyHint({ space }: { space: Space }) {
   const partner = space.members.find((m) => m.id !== space.me)
-  const statuses = useItems<StatusData>('status', 20)
+  const statuses = useStatuses()
   const now = useNowTick()
-  const busy = partner ? currentStatus(statuses.data, partner.id, now) : null
+  const busy = partner ? statuses.statusOf(partner.id, now) : null
   if (!partner || !busy) return null
   return (
     <p className="busy-hint small">

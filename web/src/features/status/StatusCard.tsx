@@ -4,10 +4,12 @@ import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { useItems, useLang } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { getLang, t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
-import { currentStatus, STATUS_DURATIONS, STATUS_PRESETS, statusText, untilFrom, type StatusData } from './statusLogic'
+import { effectiveStatus, STATUS_DURATIONS, STATUS_PRESETS, statusText, untilFrom, type StatusData, type StatusScheduleData } from './statusLogic'
+import type { EventData } from '../../lib/freeTime'
+import { DAY_SHORT } from '../bucket/bucketDays'
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
@@ -19,6 +21,24 @@ export function useNowTick() {
     return () => clearInterval(id)
   }, [])
   return now
+}
+
+/**
+ * Everyone's status right now: set by hand, from a timetable event, or from a repeating status.
+ * One place for Us, Timetable and chat to ask.
+ */
+export function useStatuses() {
+  const statuses = useItems<StatusData>('status', 20)
+  const schedules = useItems<StatusScheduleData>('status_schedule')
+  const events = useItems<EventData & { status?: Pick<StatusData, 'emoji' | 'text' | 'textZh'> | null }>('event')
+  return {
+    statusOf: (member: string, now: number) => effectiveStatus(statuses.data, schedules.data, events.data, member, now),
+    schedules,
+    reload: () => {
+      statuses.reload()
+      schedules.reload()
+    },
+  }
 }
 
 /** "3:00 PM" today; "Wed 3 Dec, 3:00 PM" on another day. */
@@ -36,19 +56,25 @@ export function StatusLine({ status }: { status: Item<StatusData> }) {
     <>
       <span aria-hidden>{s.emoji}</span> {statusText(s, lang)}
       {s.until && <span className="status-until"> · {t('until {time}', { time: untilLabel(s.until) })}</span>}
+      {s.auto && (
+        <span className="status-auto" title={s.auto === 'event' ? t('From your timetable') : t('Repeating status')}>
+          {' '}
+          {s.auto === 'event' ? '📅' : '🔁'}
+        </span>
+      )}
     </>
   )
 }
 
 /** On Us: what each of us is up to, so the other knows when not to disturb. */
 export function StatusCard({ space }: { space: Space }) {
-  const statuses = useItems<StatusData>('status', 20)
+  const statuses = useStatuses()
   const now = useNowTick()
   const [editing, setEditing] = useState(false)
   const { busy, error, run } = useSubmit()
   const partner = space.members.find((m) => m.id !== space.me)
-  const mine = currentStatus(statuses.data, space.me, now)
-  const theirs = partner ? currentStatus(statuses.data, partner.id, now) : null
+  const mine = statuses.statusOf(space.me, now)
+  const theirs = partner ? statuses.statusOf(partner.id, now) : null
   const first = partner?.displayName ?? ''
 
   async function free(el: Element) {
@@ -91,13 +117,16 @@ export function StatusCard({ space }: { space: Space }) {
         )}
       </div>
       {error && <p className="error">{error}</p>}
-      {editing && <StatusSheet current={mine?.data ?? null} onClose={() => setEditing(false)} onSaved={statuses.reload} />}
+      {editing && (
+        <StatusSheet current={mine?.data ?? null} me={space.me} schedules={statuses.schedules.data ?? []} onClose={() => setEditing(false)} onSaved={statuses.reload} />
+      )}
     </section>
   )
 }
 
 /** Opens on what I chose last time (my current status), so changing one thing keeps the rest. */
-function StatusSheet({ current, onClose, onSaved }: { current: StatusData | null; onClose: () => void; onSaved: () => void }) {
+function StatusSheet(props: { current: StatusData | null; me: string; schedules: Item<StatusScheduleData>[]; onClose: () => void; onSaved: () => void }) {
+  const { current, onClose, onSaved } = props
   const presetIndex = current ? STATUS_PRESETS.findIndex((p) => p.text === current.text) : 0
   const [preset, setPreset] = useState<number | null>(presetIndex >= 0 ? presetIndex : null)
   const [custom, setCustom] = useState(current && presetIndex < 0 ? current.text : '')
@@ -184,6 +213,7 @@ function StatusSheet({ current, onClose, onSaved }: { current: StatusData | null
           {t('Set status')}
         </button>
       </form>
+      <RepeatingStatuses me={props.me} list={props.schedules.filter((x) => x.owner === props.me)} onChanged={onSaved} />
     </Sheet>
   )
 }
@@ -192,4 +222,177 @@ function StatusSheet({ current, onClose, onSaved }: { current: StatusData | null
 function localInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const DAY_PRESETS: { label: string; days: number[] }[] = [
+  { label: 'Weekdays', days: [1, 2, 3, 4, 5] },
+  { label: 'Weekends', days: [0, 6] },
+  { label: 'Every day', days: [0, 1, 2, 3, 4, 5, 6] },
+]
+const sameDays = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join()
+
+/** "Weekdays 09:00–18:00", "Mon, Wed 19:00–21:00". */
+function scheduleLabel(s: StatusScheduleData): string {
+  const preset = DAY_PRESETS.find((p) => sameDays(p.days, s.days))
+  const days = preset ? t(preset.label) : [...s.days].sort().map((d) => t(DAY_SHORT[d])).join(', ')
+  return `${days} ${s.from}–${s.to}`
+}
+
+/** My statuses that come back on their own ("💻 Working, weekdays 9–6"). */
+function RepeatingStatuses({ me, list, onChanged }: { me: string; list: Item<StatusScheduleData>[]; onChanged: () => void }) {
+  const [editing, setEditing] = useState<Item<StatusScheduleData> | 'new' | null>(null)
+  const { busy, error, run } = useSubmit()
+  void me
+  async function toggle(x: Item<StatusScheduleData>) {
+    if (await run(() => api.updateItem(x.id, { ...x.data, active: x.data.active === false }))) onChanged()
+  }
+  return (
+    <section className="repeating-statuses">
+      <div className="card-head">
+        <h3>🔁 {t('Repeating statuses')}</h3>
+        {!editing && (
+          <button type="button" className="button small" onClick={() => setEditing('new')}>
+            + {t('Add')}
+          </button>
+        )}
+      </div>
+      {!editing && list.length === 0 && <p className="muted small">{t('Like “💻 Working, weekdays 9:00–18:00”. It turns on and off by itself.')}</p>}
+      {!editing && list.length > 0 && (
+        <ul className="list">
+          {list.map((x) => (
+            <li key={x.id} className={x.data.active === false ? 'repeat-status off' : 'repeat-status'}>
+              <button type="button" className="row-button" onClick={() => setEditing(x)}>
+                <span>
+                  {x.data.emoji} {statusText({ ...x.data, until: null }, getLangSafe())}
+                </span>
+                <span className="muted small">{scheduleLabel(x.data)}</span>
+              </button>
+              <label className="check small">
+                <input type="checkbox" checked={x.data.active !== false} onChange={() => toggle(x)} disabled={busy} aria-label={t('On')} />
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && (
+        <ScheduleForm
+          item={editing === 'new' ? null : editing}
+          onDone={() => {
+            setEditing(null)
+            onChanged()
+          }}
+          onCancel={() => setEditing(null)}
+        />
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
+  )
+}
+
+function ScheduleForm({ item, onDone, onCancel }: { item: Item<StatusScheduleData> | null; onDone: () => void; onCancel: () => void }) {
+  const d = item?.data
+  const startPreset = d ? STATUS_PRESETS.findIndex((p) => p.text === d.text) : 2
+  const [preset, setPreset] = useState<number | null>(startPreset >= 0 ? startPreset : null)
+  const [custom, setCustom] = useState(d && startPreset < 0 ? d.text : '')
+  const [emoji, setEmoji] = useState(d && startPreset < 0 ? d.emoji : '🙊')
+  const [days, setDays] = useState<number[]>(d?.days ?? [1, 2, 3, 4, 5])
+  const [from, setFrom] = useState(d?.from ?? '09:00')
+  const [to, setTo] = useState(d?.to ?? '18:00')
+  const { busy, error, run, setError } = useSubmit()
+
+  async function save() {
+    const p = preset !== null ? STATUS_PRESETS[preset] : null
+    const words = custom.trim()
+    if (!p && !words) return setError(t('Pick a status or write your own.'))
+    if (!days.length) return setError(t('Pick at least one day.'))
+    if (from === to) return setError(t('The start and end can’t be the same.'))
+    const data: StatusScheduleData = {
+      ...(p ? { emoji: p.emoji, text: p.text, textZh: p.zh } : { emoji: emoji.trim() || '🙊', text: words, textZh: words }),
+      days,
+      from,
+      to,
+      active: d?.active ?? true,
+    }
+    if (await run(() => (item ? api.updateItem(item.id, data) : api.addItem('status_schedule', data)))) onDone()
+  }
+  async function remove() {
+    if (item && window.confirm(t('Delete this repeating status?')) && (await run(() => api.removeItem(item.id)))) onDone()
+  }
+
+  return (
+    <div className="form schedule-form">
+      <div className="chips">
+        {STATUS_PRESETS.map((p, i) => (
+          <button
+            type="button"
+            key={p.text}
+            className={preset === i ? 'chip selected' : 'chip'}
+            onClick={() => {
+              setPreset(i)
+              setCustom('')
+            }}
+          >
+            {p.emoji} {t(p.text)}
+          </button>
+        ))}
+      </div>
+      <div className="status-custom">
+        <Field label={t('Emoji')} value={emoji} onChange={(e) => setEmoji(e.target.value)} maxLength={4} className="status-emoji-input" />
+        <Field
+          label={t('Or write your own')}
+          value={custom}
+          onChange={(e) => {
+            setCustom(e.target.value)
+            setPreset(e.target.value.trim() ? null : 2)
+          }}
+          maxLength={40}
+        />
+      </div>
+      <div className="field">
+        <span className="field-label">{t('On these days')}</span>
+        <div className="chips">
+          {DAY_PRESETS.map((p) => (
+            <button type="button" key={p.label} className={sameDays(p.days, days) ? 'chip selected' : 'chip'} onClick={() => setDays(p.days)}>
+              {t(p.label)}
+            </button>
+          ))}
+        </div>
+        <div className="weekday-picker">
+          {DAY_SHORT.map((label, n) => (
+            <button
+              type="button"
+              key={label}
+              className={days.includes(n) ? 'chip selected' : 'chip'}
+              aria-pressed={days.includes(n)}
+              onClick={() => setDays((list) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n].sort()))}
+            >
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="due-fields">
+        <Field label={t('From')} type="time" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Field label={t('To')} type="time" value={to} onChange={(e) => setTo(e.target.value)} hint={to < from ? t('Ends the next morning') : undefined} />
+      </div>
+      {error && <p className="error">{error}</p>}
+      <div className="row">
+        <button type="button" className="button primary" onClick={save} disabled={busy}>
+          {t('Save')}
+        </button>
+        <button type="button" className="button" onClick={onCancel}>
+          {t('Cancel')}
+        </button>
+        {item && (
+          <button type="button" className="button danger" onClick={remove} disabled={busy}>
+            {t('Delete')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function getLangSafe(): 'en' | 'zh' {
+  return getLang()
 }

@@ -6025,3 +6025,12 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .wake-icon { font-size: 3rem; line-height: 1; animation: wake-bob 2.4s ease-in-out infinite; }
 @keyframes wake-bob { 50% { transform: translateY(-5px) rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .wake-icon { animation: none; } }
+
+/* Status: repeating ones (in the "What are you up to?" sheet), and the 🔁 / 📅 mark on auto ones */
+.repeating-statuses { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+.repeating-statuses h3 { margin: 0; font-size: 1rem; }
+.repeat-status { display: flex; align-items: center; gap: 8px; }
+.repeat-status .row-button { flex: 1; display: grid; gap: 2px; text-align: left; }
+.repeat-status.off { opacity: 0.55; }
+.schedule-form { padding: 10px; border: 1px solid var(--border); border-radius: 14px; }
+.status-auto { font-size: 0.8em; opacity: 0.8; }
