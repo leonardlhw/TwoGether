@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-02",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Pet card header now just says \"ID\" (the number fits on one line)",
+        "zh": "宠物卡片标题改为“ID”（编号不会再换行）"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [
       {
         "en": "Chat shows when your partner was last active (\"active 5 min ago\") instead of just \"offline\"",

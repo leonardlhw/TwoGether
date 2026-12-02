@@ -338,7 +338,6 @@ export const zh: Record<string, string> = {
   "All memories": "所有回忆",
   "{n} years ago": "{n} 年前",
   "Edit memory": "编辑回忆",
-  "TwoGether Pet ID": "TwoGether 宠物身份证",
   "Birthday": "生日",
   "Age": "年龄",
   "Loved by": "被深爱着：",
