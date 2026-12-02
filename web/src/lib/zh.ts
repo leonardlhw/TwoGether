@@ -505,6 +505,7 @@ export const zh: Record<string, string> = {
   "offline": "离线",
   "active {when}": "{when}在线",
   "Add your pet": "添加宠物",
+  "Pet ID": "宠物 ID",
   "{n} pets": "{n} 只宠物",
   "Chat theme": "聊天主题",
   "Replying to {name}": "回复 {name}",

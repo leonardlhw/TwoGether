@@ -23,7 +23,7 @@ export function PetIdCard({ pet, space, compact }: { pet: Item<PetData>; space: 
   return (
     <div className={compact ? 'pet-id compact' : 'pet-id'}>
       <div className="pet-id-head">
-        <span>🐾 ID</span>
+        <span>🐾 {t('Pet ID')}</span>
         <span className="pet-id-no">{petIdNumber(pet.id)}</span>
       </div>
       <div className="pet-id-body">

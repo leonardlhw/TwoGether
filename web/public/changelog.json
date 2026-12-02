@@ -4,8 +4,8 @@
     "new": [],
     "fixed": [
       {
-        "en": "Pet card header now just says \"ID\" (the number fits on one line)",
-        "zh": "宠物卡片标题改为“ID”（编号不会再换行）"
+        "en": "Pet card header now says \"Pet ID\" (the number fits on one line)",
+        "zh": "宠物卡片标题改为“宠物 ID”（编号不会再换行）"
       }
     ],
     "ui": true
