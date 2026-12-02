@@ -33,7 +33,7 @@ export const SPECIES: { value: string; emoji: string }[] = [
 
 export const CARE: { type: string; emoji: string; label: string }[] = [
   { type: 'fed', emoji: '🍖', label: 'Fed' },
-  { type: 'water', emoji: '💧', label: 'Water' },
+  { type: 'water', emoji: '💧', label: 'Fresh water' },
   { type: 'walk', emoji: '🦮', label: 'Walk' },
   { type: 'play', emoji: '🎾', label: 'Play' },
   { type: 'meds', emoji: '💊', label: 'Medicine' },

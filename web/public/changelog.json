@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-02",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Clearer Chinese names: 动态 (moments), 记账 (money), 礼物清单 (wishlist), 人生清单 (bucket list everywhere), 日程, 倒数日, 待做事项, 隔空触碰, 约会灵感, 我们的小人, 打卡与徽章, 吵架和好, 坏习惯罚款罐, 准了！/不行！！！, 撒娇, 待买; water is 喝水 (pets: 换水, shopping: 矿泉水)",
+        "zh": "中文名称更清楚：动态、记账、礼物清单、人生清单、日程、倒数日、待做事项、隔空触碰、约会灵感、我们的小人、打卡与徽章、吵架和好、坏习惯罚款罐、准了！/不行！！！、撒娇、待买；喝水（宠物：换水，购物：矿泉水）"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [
       {
         "en": "Us ＋ menu: 🙋 Can I? opens the ask form straight away (also shows for people who customised their ＋ menu)",

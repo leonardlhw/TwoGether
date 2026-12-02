@@ -20,7 +20,7 @@ export interface ShoppingData {
   doneBy?: string | null
 }
 
-export const QUICK_ADD = ['Milk', 'Eggs', 'Bread', 'Rice', 'Fruit', 'Vegetables', 'Chicken', 'Toilet paper', 'Snacks', 'Water']
+export const QUICK_ADD = ['Milk', 'Eggs', 'Bread', 'Rice', 'Fruit', 'Vegetables', 'Chicken', 'Toilet paper', 'Snacks', 'Bottled water']
 
 /** Open items on the list (for the shortcut tile). */
 export function toBuy(items: Item<ShoppingData>[] | null): number {

@@ -165,7 +165,7 @@ public class Notifier {
                 String about = !caption.isBlank() ? caption : !text.isBlank() ? text : "Tap to see";
                 String aboutZh = !caption.isBlank() ? caption : !text.isBlank() ? text : "点开看看";
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(
-                        "📸 " + name + " shared a moment", shorten(about), "📸 " + name + " 分享了此刻", shorten(aboutZh), "moment")));
+                        "📸 " + name + " shared a moment", shorten(about), "📸 " + name + " 分享了动态", shorten(aboutZh), "moment")));
             }
             case "makeup" -> {
                 String topic = data.path("topic").asString("");
@@ -173,7 +173,7 @@ public class Notifier {
                         "🚨 " + name + " wants to talk things through",
                         topic.isBlank() ? "Open Kiss & make up when you're ready." : topic,
                         "🚨 " + name + " 想和你好好谈谈",
-                        topic.isBlank() ? "准备好了就打开「亲亲和好」。" : topic,
+                        topic.isBlank() ? "准备好了就打开「吵架和好」。" : topic,
                         "makeup")));
             }
             case "status" -> {
@@ -325,7 +325,7 @@ public class Notifier {
                 String to = data.path("to").asString("");
                 partners(from).filter(id -> id.toString().equals(to)).forEach(id -> push.notify(id, new PushService.Message(
                         "🙋 " + name + " asks: " + title, note.isBlank() ? "Let's go or NOOOOO?" : note,
-                        "🙋 " + name + " 问：" + title, note.isBlank() ? "冲呀还是不要？" : note, "ask")));
+                        "🙋 " + name + " 问：" + title, note.isBlank() ? "准了还是不行？" : note, "ask")));
             }
             case "memory" -> {
                 String title = data.path("title").asString("");
@@ -349,7 +349,7 @@ public class Notifier {
             case "bucket" -> {
                 String title = data.path("title").asString("");
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(
-                        "🪣 " + name + " added to our bucket list", title, "🪣 " + name + " 加了一个愿望清单", title, "bucket")));
+                        "🪣 " + name + " added to our bucket list", title, "🪣 " + name + " 加了一个人生清单", title, "bucket")));
             }
             case "makeup_msg" -> {
                 String text = data.path("text").asString("");
@@ -406,8 +406,8 @@ public class Notifier {
             PushService.Message m = switch (answer) {
                 case "yes" -> auto
                         ? new PushService.Message("🤭 Silence means YES!", title + " · " + askedName + " didn't answer in time", "🤭 不说话就是答应啦！", title + " · " + askedName + " 没有及时回复", "ask")
-                        : new PushService.Message("🥳 " + askedName + " said LET'S GO!", reason.isBlank() ? title : title + " · " + reason, "🥳 " + askedName + " 说：冲呀！", reason.isBlank() ? title : title + " · " + reason, "ask");
-                case "no" -> new PushService.Message("🙅 " + askedName + " said NOOOOOO", reason.isBlank() ? title : title + " · " + reason, "🙅 " + askedName + " 说：不要！！！", reason.isBlank() ? title : title + " · " + reason, "ask");
+                        : new PushService.Message("🥳 " + askedName + " said LET'S GO!", reason.isBlank() ? title : title + " · " + reason, "🥳 " + askedName + " 说：准了！", reason.isBlank() ? title : title + " · " + reason, "ask");
+                case "no" -> new PushService.Message("🙅 " + askedName + " said NOOOOOO", reason.isBlank() ? title : title + " · " + reason, "🙅 " + askedName + " 说：不行！！！", reason.isBlank() ? title : title + " · " + reason, "ask");
                 case "maybe" -> new PushService.Message("🤔 " + askedName + " said maybe later", reason.isBlank() ? title : title + " · " + reason, "🤔 " + askedName + " 说：晚点再说", reason.isBlank() ? title : title + " · " + reason, "ask");
                 case "counter" -> new PushService.Message("💡 " + askedName + ": how about " + counter + "?", title, "💡 " + askedName + "：换成 " + counter + " 怎么样？", title, "ask");
                 default -> null;
