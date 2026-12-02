@@ -93,6 +93,9 @@ public class LiveHub extends TextWebSocketHandler {
     private final java.util.Set<String> hidden = ConcurrentHashMap.newKeySet();
     /** When each phone last said anything (it pings every 25 s while the app is open). */
     private final Map<String, Long> lastHeard = new ConcurrentHashMap<>();
+    /** When each member's "last active" was last saved: at most once a minute while they use the app. */
+    private final Map<UUID, Long> activeSaved = new ConcurrentHashMap<>();
+    static final long SAVE_ACTIVE_EVERY_MS = 60_000;
     /** Quiet this long and the app is probably closed or asleep: notifications go to the phone again. */
     static final long IN_USE_WITHIN_MS = 45_000;
     private final TokenService tokens;
@@ -124,12 +127,22 @@ public class LiveHub extends TextWebSocketHandler {
         String text = message.getPayload();
         lastHeard.put(session.getId(), System.currentTimeMillis());
         if ("HIDDEN".equals(text)) {
-            hidden.add(session.getId());
+            // Just left the app: that's the moment the partner sees as "last active".
+            if (hidden.add(session.getId()) && client.memberId() != null) {
+                saveActive(client.memberId(), true);
+                broadcastPresence(client.spaceId());
+            }
             return;
         }
         if ("VISIBLE".equals(text)) {
-            hidden.remove(session.getId());
+            if (hidden.remove(session.getId()) && client.memberId() != null) {
+                saveActive(client.memberId(), true);
+                broadcastPresence(client.spaceId());
+            }
             return;
+        }
+        if (client.memberId() != null && !hidden.contains(session.getId())) {
+            saveActive(client.memberId(), false);
         }
         if (client.memberId() == null) {
             Optional<UUID> member = text.startsWith("AUTH ") ? tokens.resolve(text.substring(5).trim()) : Optional.empty();
@@ -142,6 +155,9 @@ public class LiveHub extends TextWebSocketHandler {
             clients.put(session.getId(), signedIn);
             closeExtraConnections(member.get());
             send(signedIn, "{\"type\":\"ready\"}");
+            if (!hidden.contains(session.getId())) {
+                saveActive(member.get(), true);
+            }
             broadcastPresence(space);
         } else if ("PING".equals(text)) {
             send(client, "PONG");
@@ -215,9 +231,12 @@ public class LiveHub extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Client gone = clients.remove(session.getId());
-        hidden.remove(session.getId());
+        boolean wasOnScreen = !hidden.remove(session.getId());
         lastHeard.remove(session.getId());
         if (gone != null && gone.memberId() != null) {
+            if (wasOnScreen) {
+                saveActive(gone.memberId(), true);
+            }
             broadcastPresence(gone.spaceId());
         }
     }
@@ -239,16 +258,40 @@ public class LiveHub extends TextWebSocketHandler {
         }
     }
 
-    /** Tells a couple which of them have the app open right now. */
+    /** Saves "last active: now" for `member` (only once a minute unless `now` says it matters right away). */
+    private void saveActive(UUID member, boolean now) {
+        long t = System.currentTimeMillis();
+        Long saved = activeSaved.get(member);
+        if (!now && saved != null && t - saved < SAVE_ACTIVE_EVERY_MS) {
+            return;
+        }
+        activeSaved.put(member, t);
+        try {
+            members.touchActive(member, app.twogether.common.Times.now());
+        } catch (RuntimeException e) {
+            log.debug("Could not save last active", e);
+        }
+    }
+
+    /** Tells a couple which of them have the app open on screen right now, and when each was last active. */
     private void broadcastPresence(UUID space) {
-        String online = clients.values().stream()
-                .filter(c -> c.in(space))
-                .map(Client::memberId)
+        String online = clients.entrySet().stream()
+                .filter(e -> e.getValue().in(space) && !hidden.contains(e.getKey()))
+                .map(e -> e.getValue().memberId())
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .map(id -> "\"" + id + "\"")
                 .collect(java.util.stream.Collectors.joining(","));
-        String event = "{\"type\":\"presence\",\"online\":[" + online + "]}";
+        String lastActive;
+        try {
+            lastActive = members.lastActive(space).entrySet().stream()
+                    .filter(e -> e.getValue() != null)
+                    .map(e -> "\"" + e.getKey() + "\":\"" + e.getValue().toInstant() + "\"")
+                    .collect(java.util.stream.Collectors.joining(","));
+        } catch (RuntimeException e) {
+            lastActive = "";
+        }
+        String event = "{\"type\":\"presence\",\"online\":[" + online + "],\"lastActive\":{" + lastActive + "}}";
         for (Client c : clients.values()) {
             if (c.in(space)) {
                 send(c, event);

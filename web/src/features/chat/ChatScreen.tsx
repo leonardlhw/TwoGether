@@ -14,7 +14,7 @@ import { PhotoViewer } from '../../components/PhotoViewer'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { formatDate, timeKey, todayISO } from '../../lib/dates'
+import { formatDate, timeAgo, timeKey, todayISO } from '../../lib/dates'
 import { useItems, useLiveStatus, usePresence } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { sendTyping } from '../../lib/live'
@@ -165,7 +165,7 @@ export function ChatFace({ space }: { space: Space }) {
 
 export function ChatPresence({ space }: { space: Space }) {
   const partner = space.members.find((m) => m.id !== space.me)
-  const { online, typing } = usePresence(partner?.id)
+  const { online, typing, lastActive } = usePresence(partner?.id)
   const statuses = useStatuses()
   const now = useNowTick()
   const busy = partner ? statuses.statusOf(partner.id, now) : null
@@ -177,7 +177,8 @@ export function ChatPresence({ space }: { space: Space }) {
       </span>
     )
   }
-  return <span className={typing || online ? 'presence on' : 'presence'}>{typing ? t('typing…') : online ? t('online') : t('offline')}</span>
+  const away = lastActive ? t('active {when}', { when: timeAgo(lastActive, new Date(now)) }) : t('offline')
+  return <span className={typing || online ? 'presence on' : 'presence'}>{typing ? t('typing…') : online ? t('online') : away}</span>
 }
 
 /** Above the message box while my partner is busy: a gentle "they'll reply later". */

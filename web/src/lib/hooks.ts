@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { usePending, withPending } from './pending'
 import { api, getToken, onAuthChange } from './api'
 import { getLang, onLangChange, type Lang } from './i18n'
-import { getLiveStatus, isOnline, isTyping, onLiveStatus, onPresence, onTopic, type LiveStatus } from './live'
+import { getLiveStatus, isOnline, isTyping, lastActiveOf, onLiveStatus, onPresence, onTopic, type LiveStatus } from './live'
 import type { Item, Space } from './types'
 import { readCache, writeCache } from './cache'
 
@@ -15,10 +15,11 @@ export function useLang(): Lang {
 }
 
 /** Whether a member has the app open, and whether they are typing right now. */
-export function usePresence(memberId: string | undefined): { online: boolean; typing: boolean } {
+export function usePresence(memberId: string | undefined): { online: boolean; typing: boolean; lastActive?: string } {
   const online = useSyncExternalStore(onPresence, () => (memberId ? isOnline(memberId) : false))
   const typing = useSyncExternalStore(onPresence, () => (memberId ? isTyping(memberId) : false))
-  return { online, typing }
+  const lastActive = useSyncExternalStore(onPresence, () => (memberId ? lastActiveOf(memberId) : undefined))
+  return { online, typing, lastActive }
 }
 
 export function useLiveStatus(): LiveStatus {

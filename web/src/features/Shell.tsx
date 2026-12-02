@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Skeleton } from '../components/Skeleton'
 import { flushSync } from 'react-dom'
 import { haptic, reducedMotion } from '../lib/motion'
-import { ChatIcon, FoodIcon, GearIcon, HeartIcon, MoneyIcon, PawIcon, PlanIcon } from '../components/Icons'
+import { ChatIcon, FoodIcon, GearIcon, HeartIcon, MoneyIcon, PlanIcon } from '../components/Icons'
 import { useItems, useLiveStatus } from '../lib/hooks'
 import { useSyncTimeZone } from '../lib/prefs'
 import { PullToRefresh } from '../components/PullToRefresh'
@@ -97,11 +97,11 @@ const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'plan', label: () => t('Plan'), icon: <PlanIcon /> },
   { id: 'money', label: () => t('Money'), icon: <MoneyIcon /> },
   { id: 'food', label: () => t('Food'), icon: <FoodIcon /> },
-  { id: 'pets', label: () => t('Pets'), icon: <PawIcon /> },
 ]
 
 const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   more: () => t('Settings'),
+  pets: () => t('Pets'),
   memories: () => t('Memories'),
   letters: () => t('Letters'),
   habits: () => t('Bad habit jar'),

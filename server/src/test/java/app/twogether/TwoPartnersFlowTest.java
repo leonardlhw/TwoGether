@@ -111,6 +111,19 @@ class TwoPartnersFlowTest {
         assertThat(alexInbox.poll(500, TimeUnit.MILLISECONDS)).isNull();
         assertThat(samInbox.poll(200, TimeUnit.MILLISECONDS)).isNull();
 
+        // Sam leaves the app: Alex sees Sam as away, with when Sam was last active; back again, online.
+        String samId = full.body().get("me").asString();
+        samSocket.sendText("HIDDEN", true).get(5, TimeUnit.SECONDS);
+        JsonNode away = json.readTree(alexInbox.poll(5, TimeUnit.SECONDS));
+        assertThat(away.get("online").toString()).doesNotContain(samId);
+        java.time.Instant samLast = java.time.Instant.parse(away.get("lastActive").get(samId).asString());
+        assertThat(samLast).isBetween(java.time.Instant.now().minusSeconds(10), java.time.Instant.now().plusSeconds(1));
+        samSocket.sendText("VISIBLE", true).get(5, TimeUnit.SECONDS);
+        assertThat(json.readTree(alexInbox.poll(5, TimeUnit.SECONDS)).get("online").toString()).contains(samId);
+        Thread.sleep(300);
+        samInbox.clear();
+        alexInbox.clear();
+
         // Alex logs a private mood: Sam cannot see it and is not told about it.
         Res privateMood = call("POST", "/api/items", alex, """
                 {"kind":"mood","visibility":"private","data":{"level":2,"note":"tired"}}""");

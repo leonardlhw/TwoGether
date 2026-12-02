@@ -86,7 +86,7 @@ function connect() {
     if (socket !== ws) return
     lastHeard = Date.now()
     if (event.data === 'PONG') return
-    let message: { type?: string; topic?: string; from?: string; online?: string[]; data?: Record<string, unknown>; item?: unknown }
+    let message: { type?: string; topic?: string; from?: string; online?: string[]; lastActive?: Record<string, string>; data?: Record<string, unknown>; item?: unknown }
     try {
       message = JSON.parse(String(event.data))
     } catch {
@@ -108,6 +108,7 @@ function connect() {
       emit(message.topic, message.item)
     } else if (message.type === 'presence' && message.online) {
       online = message.online
+      if (message.lastActive) lastActive = { ...lastActive, ...message.lastActive }
       presenceListeners.forEach((l) => l())
     } else if (message.type === 'relay' && message.from && message.data) {
       const { from, data } = message
@@ -230,6 +231,8 @@ export function stopLive(): void {
 
 // Who has the app open, and who is typing (until when), from the server's live events.
 let online: string[] = []
+/** When each of us last had the app open on screen (ISO time), as the server last told us. */
+let lastActive: Record<string, string> = {}
 const typingUntil: Record<string, number> = {}
 const presenceListeners = new Set<() => void>()
 let lastTypingSent = 0
@@ -241,6 +244,11 @@ export function onPresence(listener: () => void): () => void {
 
 export function isOnline(memberId: string): boolean {
   return status === 'live' && online.includes(memberId)
+}
+
+/** When `memberId` last had the app open, or undefined if we don't know yet. */
+export function lastActiveOf(memberId: string): string | undefined {
+  return lastActive[memberId]
 }
 
 export function isTyping(memberId: string): boolean {

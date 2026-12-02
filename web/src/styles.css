@@ -198,7 +198,7 @@ button:disabled {
   bottom: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   max-width: 560px;
   margin: 0 auto;
   padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
@@ -3976,7 +3976,7 @@ html[data-nav='back']::view-transition-new(root) { animation-name: vt-in-left; }
 /* Tab bar: a soft pill slides to the tab you pick, and its icon gives a little hop. */
 .tab-indicator {
   position: absolute; top: 6px; left: 8px; height: calc(100% - 12px - env(safe-area-inset-bottom));
-  width: calc((100% - 16px) / 6); border-radius: 16px; background: var(--accent-soft);
+  width: calc((100% - 16px) / 5); border-radius: 16px; background: var(--accent-soft);
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 0.42s cubic-bezier(0.3, 1.35, 0.5, 1), opacity 0.2s ease;
   pointer-events: none;

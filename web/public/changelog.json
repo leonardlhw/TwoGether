@@ -3,6 +3,26 @@
     "date": "2026-12-02",
     "new": [
       {
+        "en": "Chat shows when your partner was last active (\"active 5 min ago\") instead of just \"offline\"",
+        "zh": "聊天里会显示对方最后在线的时间（例如“5 分钟前在线”），不再只是“离线”"
+      },
+      {
+        "en": "Pets moved from the bottom bar to the shortcuts on Us",
+        "zh": "宠物从底部栏移到了“我们”页的快捷入口"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "\"Online\" now means the app is open on screen, not just running in the background",
+        "zh": "“在线”现在表示对方正打开着 App，而不只是在后台运行"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
+    "new": [
+      {
         "en": "Ready for friends: photos and voice messages can be kept in separate file storage, so the database doesn't fill up",
         "zh": "可以邀请朋友了：照片和语音可以存到独立的文件空间，数据库不会被塞满"
       }

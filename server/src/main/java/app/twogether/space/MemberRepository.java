@@ -105,6 +105,19 @@ public class MemberRepository {
         jdbc.sql("update members set nickname = ? where id = ?").params(nickname, id).update();
     }
 
+    /** Notes that `id` had the app open at `at`. */
+    public void touchActive(UUID id, java.time.OffsetDateTime at) {
+        jdbc.sql("update members set last_active_at = ? where id = ?").params(at, id).update();
+    }
+
+    /** When each member of `space` last had the app open (null if never since we started keeping track). */
+    public Map<UUID, java.time.OffsetDateTime> lastActive(UUID space) {
+        Map<UUID, java.time.OffsetDateTime> out = new java.util.HashMap<>();
+        jdbc.sql("select id, last_active_at from members where space_id = ?").param(space)
+                .query((rs, n) -> out.put(rs.getObject(1, UUID.class), rs.getObject(2, java.time.OffsetDateTime.class))).list();
+        return out;
+    }
+
     /** Also removes the member's items and sign-in tokens (on delete cascade). */
     public void delete(UUID id) {
         var inBucket = jdbc.sql("select id from photos where owner_id = ? and bytes is null").param(id).query(UUID.class).list();

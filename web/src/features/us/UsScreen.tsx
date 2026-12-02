@@ -626,6 +626,7 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
   const fullJars = (habits.data ?? []).filter((h) => jarState(h.data, h.id, slips.data ?? []).over).length
   const water = useItems<WaterData>('water')
   const goals = useItems<BodyGoalData>('body_goal')
+  const pets = useItems<PetData>('pet').data ?? []
 
   return (
     <>
@@ -675,6 +676,15 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           </span>
           <span className="shortcut-label">{t('Water & poop')}</span>
           <span className="muted small">💧 {(waterOn(water.data ?? [], space.me, today) / 1000).toFixed(1)} / {(goalOf(goals.data, space.me).waterMl / 1000).toFixed(1)} L</span>
+        </button>
+        <button className="card shortcut" onClick={() => goTo('pets')}>
+          <span className="shortcut-emoji" aria-hidden>
+            🐾
+          </span>
+          <span className="shortcut-label">{t('Pets')}</span>
+          <span className="muted small">
+            {pets.length === 0 ? t('Add your pet') : pets.length <= 2 ? pets.map((p) => p.data.name).join(' · ') : t('{n} pets', { n: pets.length })}
+          </span>
         </button>
         <button className="card shortcut" onClick={() => goTo('shopping')}>
           <span className="shortcut-emoji" aria-hidden>
