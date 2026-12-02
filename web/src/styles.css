@@ -6046,3 +6046,6 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 /* A form's buttons: Save full width like everywhere else, the others underneath it */
 .form-actions { display: grid; gap: 8px; margin-top: 4px; }
 .form-actions .button { width: 100%; }
+
+/* Food: "Log a meal" (picks breakfast, lunch… from the time) */
+.log-meal { width: 100%; margin-top: 10px; }

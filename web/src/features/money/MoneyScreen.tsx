@@ -176,11 +176,21 @@ function AddExpense(props: { me: Member; partner: Member | null; currency: strin
 }
 
 /** Add a new expense, or change any part of one (tap it in the list). */
-function ExpenseSheet(props: { item: Item<ExpenseData> | null; me: Member; partner: Member | null; currency: string; used?: string[]; onClose: () => void; onSaved: () => void }) {
+export function ExpenseSheet(props: {
+  item: Item<ExpenseData> | null
+  /** A new one with some parts filled in already (from a meal: what it was, Food, the day). */
+  initial?: Partial<ExpenseData>
+  me: Member
+  partner: Member | null
+  currency: string
+  used?: string[]
+  onClose: () => void
+  onSaved: () => void
+}) {
   const { me, partner, item } = props
-  const d = item?.data
+  const d = item?.data ?? (props.initial as ExpenseData | undefined)
   const mineItem = !item || item.owner === me.id
-  const [amount, setAmount] = useState(d ? String(d.amount / 100) : '')
+  const [amount, setAmount] = useState(d?.amount ? String(d.amount / 100) : '')
   const [note, setNote] = useState(d?.note ?? '')
   const [category, setCategory] = useState<string>(d?.category ?? 'Food')
   const [paidBy, setPaidBy] = useState(d?.paidBy ?? me.id)

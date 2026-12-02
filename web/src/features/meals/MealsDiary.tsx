@@ -17,7 +17,9 @@ import { celebrate } from '../../lib/motion'
 import { usePhotoUrl } from '../../lib/photos'
 import type { Item, ISODate, Space } from '../../lib/types'
 import type { PlaceData } from '../food/FoodScreen'
-import { favourites, weekByDay, mealsOn, RATING_LABELS, RATINGS, SLOTS, slotForTime, weekSummary, type MealLogData, type Slot } from './mealLogic'
+import { favourites, weekByDay, mealsOn, nowClock, RATING_LABELS, RATINGS, SLOT_TIME, SLOTS, slotForClock, slotForTime, weekSummary, type MealLogData, type Slot } from './mealLogic'
+import { ExpenseSheet } from '../money/MoneyScreen'
+import { DEFAULT_BUDGET, type BudgetData, type ExpenseData } from '../../lib/money'
 
 function addDays(day: ISODate, n: number): ISODate {
   const d = new Date(`${day}T12:00:00`)
@@ -32,7 +34,8 @@ function weekOf(day: ISODate): ISODate[] {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
 }
 
-type Editing = { item: Item<MealLogData> | null; slot: Slot; date: ISODate; who?: string }
+/** `auto`: the meal was picked from the time of day, so it follows the time until I pick one myself. */
+type Editing = { item: Item<MealLogData> | null; slot: Slot; date: ISODate; who?: string; auto?: boolean }
 
 const SWIPE = 60
 
@@ -46,6 +49,9 @@ export function MealsDiary({ space }: { space: Space }) {
   const [dir, setDir] = useState<'left' | 'right' | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
+  /** "Add what I paid" was ticked: the spending form, filled in from the meal. */
+  const [paying, setPaying] = useState<Partial<ExpenseData> | null>(null)
+  const budgets = useItems<BudgetData>('budget')
   const swipe = useRef<{ x: number; y: number } | null>(null)
   const swiped = useRef(false)
   const all = meals.data ?? []
@@ -56,7 +62,7 @@ export function MealsDiary({ space }: { space: Space }) {
 
   // Quick add on Us opens straight into "what did you eat?"
   useEffect(() => {
-    if (takeIntent('add-meal')) setEditing({ item: null, slot: slotForTime(), date: todayISO() })
+    if (takeIntent('add-meal')) setEditing({ item: null, slot: slotForTime(), date: todayISO(), auto: true })
   }, [])
 
   /** Go to another day, sliding the way you swiped. */
@@ -115,6 +121,9 @@ export function MealsDiary({ space }: { space: Space }) {
             {t('Back to today')}
           </button>
         )}
+        <button className="button primary log-meal" onClick={() => setEditing({ item: null, slot: slotForTime(), date: day, auto: true })}>
+          ＋ {t('Log a meal')}
+        </button>
       </section>
 
       {!meals.data && <Skeleton rows={4} card />}
@@ -251,6 +260,18 @@ export function MealsDiary({ space }: { space: Space }) {
             setDay(date)
             meals.reload()
           }}
+          onPay={setPaying}
+        />
+      )}
+      {paying && (
+        <ExpenseSheet
+          item={null}
+          initial={paying}
+          me={space.members.find((m) => m.id === space.me)!}
+          partner={partner ?? null}
+          currency={budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency}
+          onClose={() => setPaying(null)}
+          onSaved={() => setPaying(null)}
         />
       )}
       {viewing && <PhotoViewer photoIds={[viewing]} start={0} onClose={() => setViewing(null)} />}
@@ -269,7 +290,13 @@ function MealChip({ m, together, onOpen, onPhoto }: { m: Item<MealLogData>; toge
           {m.data.text}
           {m.data.rating > 0 && <span aria-label={t('Rating')}> {RATINGS[m.data.rating]}</span>}
         </span>
-        {m.data.place && <span className="muted small">📍 {m.data.place}</span>}
+        {(m.data.time || m.data.place) && (
+          <span className="muted small">
+            {m.data.time && `🕐 ${m.data.time}`}
+            {m.data.time && m.data.place && ' · '}
+            {m.data.place && `📍 ${m.data.place}`}
+          </span>
+        )}
       </button>
     </div>
   )
@@ -292,11 +319,30 @@ function MealSheet(props: {
   recent: string[]
   onClose: () => void
   onSaved: (date: ISODate) => void
+  /** "Add what I paid": open the spending form with these filled in. */
+  onPay: (expense: Partial<ExpenseData>) => void
 }) {
   const { space, editing, onClose } = props
   const old = editing.item?.data
-  const [slot, setSlot] = useState<Slot>(editing.slot)
+  const [slot, setSlotNow] = useState<Slot>(editing.slot)
   const [date, setDate] = useState(editing.date)
+  // When we ate: now for today, else a usual time for that meal.
+  const [time, setTimeNow] = useState(old?.time ?? (editing.date === todayISO() ? nowClock() : SLOT_TIME[editing.slot]))
+  const slotPicked = useRef(!editing.auto)
+  const timePicked = useRef(!!editing.item)
+  const [pay, setPay] = useState(false)
+  function setSlot(next: Slot) {
+    slotPicked.current = true
+    setSlotNow(next)
+    // Another day: the usual time for that meal, until I set a time myself.
+    if (!timePicked.current && date !== todayISO()) setTimeNow(SLOT_TIME[next])
+  }
+  function setTime(next: string) {
+    timePicked.current = true
+    setTimeNow(next)
+    // Picked from the clock: the meal follows the time (13:00 → lunch) until I pick a meal myself.
+    if (!slotPicked.current && next) setSlotNow(slotForClock(next))
+  }
   const [text, setText] = useState(old?.text ?? '')
   const [who, setWho] = useState(old?.who ?? editing.who ?? 'both')
   const [place, setPlace] = useState(old?.place ?? '')
@@ -316,13 +362,14 @@ function MealSheet(props: {
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
-    const data: MealLogData = { date, slot, text: text.trim(), who, place: place.trim(), photoId, rating }
+    const data: MealLogData = { date, slot, text: text.trim(), who, place: place.trim(), photoId, rating, ...(time ? { time } : {}) }
     // Unticked: the server leaves it out of our chat.
     const created = shareChat ? data : { ...data, chat: false }
     if (await run(() => (editing.item ? api.updateItem(editing.item.id, data) : api.addItem('meal_log', created)))) {
       if (!editing.item) celebrate([SLOTS.find((s) => s.id === slot)!.emoji, '😋', '✨'], null, 14)
       props.onSaved(date)
       onClose()
+      if (!editing.item && pay) props.onPay({ note: [text.trim(), place.trim() && `@ ${place.trim()}`].filter(Boolean).join(' '), category: 'Food', date })
     }
   }
 
@@ -405,7 +452,10 @@ function MealSheet(props: {
           {picker.element}
         </div>
         {picker.error && <p className="error">{picker.error}</p>}
-        <Field label={t('Day')} type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <div className="two-col">
+          <Field label={t('Day')} type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <Field label={t('Time')} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </div>
         {!editing.item && (
           <label className="check">
             <input type="checkbox" checked={shareChat} onChange={(e) => {
@@ -413,6 +463,12 @@ function MealSheet(props: {
                 setShareChat(e.target.checked)
               }} />
             💬 {t('Also share in chat')}
+          </label>
+        )}
+        {!editing.item && (
+          <label className="check">
+            <input type="checkbox" checked={pay} onChange={(e) => setPay(e.target.checked)} />
+            💸 {t('Add what I paid (opens spending)')}
           </label>
         )}
         {error && <p className="error">{error}</p>}

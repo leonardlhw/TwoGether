@@ -1,6 +1,21 @@
 [
   {
     "date": "2026-12-02",
+    "new": [
+      {
+        "en": "Food: \"Add what I paid\" opens the spending form right after, with the food, Food category and day filled in",
+        "zh": "吃饭：勾选“记录我付的钱”，添加后会直接打开支出表单，已填好食物、类别和日期"
+      },
+      {
+        "en": "Meals have a time, and breakfast/lunch/dinner is picked from it. New \"Log a meal\" button",
+        "zh": "餐点有时间了，早餐/午餐/晚餐会按时间自动选择。新增“记录一餐”按钮"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [],
     "fixed": [
       {

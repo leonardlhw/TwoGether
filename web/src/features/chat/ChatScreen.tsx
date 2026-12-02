@@ -64,7 +64,7 @@ export interface ChatData {
   /** A moment shared from Moments (shown as a little story card). */
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
   /** A meal logged in Food, shared here automatically (a little card). */
-  meal?: { id: string; date: string; slot: string; text: string; who: string; place: string; photoId?: string; rating: number }
+  meal?: { id: string; date: string; slot: string; text: string; who: string; place: string; photoId?: string; rating: number; time?: string }
   /** A voice message: when the person it was sent to first played it. */
   heardAt?: string
   /** Changed after sending (within 15 minutes). */
@@ -1354,6 +1354,7 @@ function MealCard({ meal, nameOf }: { meal: NonNullable<ChatData['meal']>; nameO
       {meal.photoId && (photo ? <img src={photo} alt="" className="meal-card-photo" /> : <div className="meal-card-photo loading" />)}
       <p className="meal-card-slot">
         {slot?.emoji ?? '🍽️'} {t(slot?.label ?? 'Meal')}
+        {meal.time && <span className="meal-card-who"> · {meal.time}</span>}
         <span className="meal-card-who">
           {' · '}
           {meal.who === 'both' ? `💕 ${t('Both of us')}` : nameOf(meal.who)}

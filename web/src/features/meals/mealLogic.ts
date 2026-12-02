@@ -15,6 +15,24 @@ export interface MealLogData {
   rating: 0 | 1 | 2 | 3
   /** false: don't also post it in our chat (only sent when adding). */
   chat?: boolean
+  /** When we ate it, 'HH:MM' (older records have none). */
+  time?: string
+}
+
+/** A usual time for each meal, for a day that isn't today. */
+export const SLOT_TIME: Record<Slot, string> = { breakfast: '08:00', lunch: '12:30', snack: '15:30', dinner: '19:00', supper: '22:30' }
+
+/** The meal for a clock time ('13:05' → lunch). */
+export function slotForClock(hhmm: string): Slot {
+  const [h, m] = hhmm.split(':').map(Number)
+  const d = new Date()
+  d.setHours(h || 0, m || 0, 0, 0)
+  return slotForTime(d)
+}
+
+/** 'HH:MM' now, on this phone. */
+export function nowClock(d = new Date()): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 export const SLOTS: { id: Slot; emoji: string; label: string }[] = [

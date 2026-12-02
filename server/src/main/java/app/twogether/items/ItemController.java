@@ -167,7 +167,7 @@ public class ItemController {
         }
         var card = json.createObjectNode();
         card.put("id", meal.id().toString());
-        for (String f : new String[] {"date", "slot", "text", "who", "place"}) {
+        for (String f : new String[] {"date", "slot", "text", "who", "place", "time"}) {
             card.put(f, m.path(f).asString(""));
         }
         if (!m.path("photoId").asString("").isBlank()) {
