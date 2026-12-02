@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-02",
+    "new": [
+      {
+        "en": "Chores: did it again? Tap ＋1 on a chore already done today. Every time counts for points, and it shows ×2, ×3 today",
+        "zh": "家务：又做了一次？在今天做完的家务上点 ＋1，每次都算分，并显示今天 ×2、×3"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-02",
     "new": [],
     "fixed": [
       {

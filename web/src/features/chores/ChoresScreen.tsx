@@ -63,6 +63,8 @@ export function ChoresScreen({ space }: { space: Space }) {
     if (await run(() => api.removeItem(d.id))) dones.reload()
   }
 
+  // How many times each chore was done today (it can be done again, and each time counts).
+  const timesToday = (id: string) => doneList.filter((d) => d.data.choreId === id && todayISO(new Date(d.createdAt)) === today).length
   const row = ({ c, s }: { c: Item<ChoreData>; s: ReturnType<typeof choreStatus> }) => (
     <li key={c.id} id={`chore-${c.id}`} className={s.due ? 'due' : s.doneToday ? 'done-today' : undefined}>
       <button className="chore-main" onClick={() => setEditing(c)}>
@@ -72,6 +74,7 @@ export function ChoresScreen({ space }: { space: Space }) {
         <span className="chore-text">
           <span>
             {c.data.title} <span className="chore-points">+{c.data.points}</span>
+            {timesToday(c.id) > 1 && <span className="chore-times"> ×{timesToday(c.id)} {t('today')}</span>}
           </span>
           <span className="muted small">
             {s.turn && <strong className={s.turn === space.me ? 'turn-tag mine' : 'turn-tag'}>{s.turn === space.me ? t('Your turn') : t('{name}’s turn', { name: nameOf(s.turn) })}</strong>}
@@ -83,9 +86,14 @@ export function ChoresScreen({ space }: { space: Space }) {
         </span>
       </button>
       {s.doneToday && s.last ? (
-        <button className="button small" onClick={() => undo(s.last!)} disabled={busy} aria-label={t('Undo')}>
-          ↶
-        </button>
+        <span className="chore-again">
+          <button className="button small" onClick={() => undo(s.last!)} disabled={busy} aria-label={t('Undo')}>
+            ↶
+          </button>
+          <button className="button small" onClick={(e) => (partner ? setPicking(c) : did(c, space.me, e.currentTarget))} disabled={busy} aria-label={t('Did it again')}>
+            ＋1
+          </button>
+        </span>
       ) : (
         <button className="button primary small chore-done" onClick={(e) => (partner ? setPicking(c) : did(c, space.me, e.currentTarget))} disabled={busy}>
           ✓ {t('Done')}

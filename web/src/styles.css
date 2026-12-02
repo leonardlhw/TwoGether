@@ -6156,3 +6156,5 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .ask-action-item.open .ask-action-line { border-bottom: 1px solid var(--border); }
 .ask-action-item .ask-action { border: 0; border-radius: 0; padding: 10px 12px 12px; }
 .ask-action-chevron { color: var(--muted); font-size: 1.15rem; padding: 0 4px; }
+.chore-again { display: inline-flex; gap: 6px; flex: none; }
+.chore-times { font-size: 0.8rem; font-weight: 700; color: var(--accent); }
