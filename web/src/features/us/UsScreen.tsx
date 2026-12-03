@@ -147,13 +147,12 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
 
 /** Hide, show and reorder the cards on Us (saved to my account). */
 function CustomiseSheet({ layout, onChange, onClose }: { layout: UsLayout; onChange: (l: UsLayout) => void; onClose: () => void }) {
+  // Changes stay here until Save; closing without saving throws them away.
   const [draft, setDraft] = useState(layout)
-  const update = (next: UsLayout) => {
-    setDraft(next)
-    onChange(next)
-  }
+  const update = setDraft
+  const changed = JSON.stringify(draft) !== JSON.stringify(layout)
   return (
-    <Sheet title={`✏️ ${t('Customise Us')}`} onClose={onClose}>
+    <Sheet title={`✏️ ${t('Customise Us')}`} onClose={onClose} dirty={changed}>
       <p className="muted small">{t('Show only what you use, in the order you like. Everything stays in its own screen.')}</p>
       <ul className="customise-list">
         {draft.order.map((id, i) => {
@@ -179,9 +178,21 @@ function CustomiseSheet({ layout, onChange, onClose }: { layout: UsLayout; onCha
           )
         })}
       </ul>
-      <button className="button" onClick={() => update(resolveLayout(null))}>
-        ↺ {t('Back to the default')}
-      </button>
+      <div className="form">
+        <button className="button" onClick={() => update(resolveLayout(null))}>
+          ↺ {t('Back to the default')}
+        </button>
+        <button
+          className="button primary"
+          onClick={() => {
+            onChange(draft)
+            onClose()
+          }}
+          disabled={!changed}
+        >
+          {t('Save')}
+        </button>
+      </div>
     </Sheet>
   )
 }

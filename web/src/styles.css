@@ -6246,3 +6246,52 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .epf-parts li { grid-template-columns: 1fr auto; row-gap: 4px; }
 .epf-parts li > span:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-weight: 600; }
 .epf-parts li > span:first-child .muted { font-weight: 400; }
+
+/* ───── Money: coming up (to collect / to spend) ───── */
+.plan-sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.plan-sum { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.plan-sum strong { font-size: 1.1rem; }
+.plan-sum.in strong, .plan-in { color: var(--good); }
+.plan-after { margin: 0 0 4px; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); font-weight: 600; }
+.plan-row { display: flex; align-items: center; gap: 8px; }
+.plan-row .money-row { flex: 1; min-width: 0; }
+.plan-row .money-row:disabled { cursor: default; opacity: 1; }
+.plan-row .money-row p { overflow-wrap: anywhere; }
+.plan-done { flex: none; white-space: nowrap; }
+
+/* ───── Money: me vs my partner ───── */
+.versus { --vs-me: var(--accent); --vs-them: color-mix(in oklab, var(--accent) 30%, var(--text)); }
+.vs-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.vs-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vs-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-who.them { justify-content: flex-end; }
+.vs-face { flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; padding: 3px; box-sizing: border-box; }
+.vs-who.me .vs-face { background: color-mix(in srgb, var(--vs-me) 18%, var(--surface)); box-shadow: 0 0 0 2px var(--vs-me); }
+.vs-who.them .vs-face { background: color-mix(in srgb, var(--vs-them) 18%, var(--surface)); box-shadow: 0 0 0 2px var(--vs-them); }
+.vs-face svg { width: 100%; height: 100%; }
+.vs-badge { font-weight: 900; font-size: 0.8rem; letter-spacing: 0.04em; padding: 4px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.vs-row { display: grid; gap: 4px; margin-bottom: 12px; }
+.vs-label { margin: 0; text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.vs-nums { display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.vs-nums > span { white-space: nowrap; }
+.vs-bar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface-2); }
+.vs-bar > span { display: block; height: 100%; transition: width 0.5s ease; }
+.vs-bar .me { background: var(--vs-me); border-radius: 6px 0 0 6px; }
+.vs-bar .them { background: var(--vs-them); border-radius: 0 6px 6px 0; }
+
+/* ───── Savings: who saved it ───── */
+.savings-months button.savings-month { font: inherit; color: inherit; cursor: pointer; }
+.savings-month.picked { box-shadow: 0 0 0 2px var(--accent); }
+.who-saved { display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); --vs-me: var(--accent); --vs-them: color-mix(in oklab, var(--accent) 30%, var(--text)); }
+.who-saved p { margin: 0; }
+.who-saved-row { display: grid; grid-template-columns: minmax(48px, auto) 1fr auto; align-items: center; gap: 8px; font-size: 0.88rem; }
+.who-saved-name { font-weight: 650; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-saved .hbar .me { background: var(--vs-me); }
+.who-saved .hbar .them { background: var(--vs-them); }
+.who-saved-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; }
+.who-saved-head p { text-align: center; }
+@media (max-width: 359px) {
+  .plan-done-text { display: none; }
+  .plan-row .money-row { gap: 8px; }
+  .plan-row .money-row .num { font-size: 0.85rem; }
+}

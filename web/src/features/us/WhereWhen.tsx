@@ -96,7 +96,7 @@ function LocationSheet(props: {
   }
 
   return (
-    <Sheet title={`📍 ${mine ? t('My location') : props.member.displayName}`} onClose={props.onClose}>
+    <Sheet title={`📍 ${mine ? t('My location') : props.member.displayName}`} onClose={props.onClose} dirty={false}>
       <div className="form location-sheet">
         {spot ? (
           <div className="location-card">

@@ -96,6 +96,7 @@ public class Reminders {
             makeupFollowUp(space, all, prefs, now);
             silenceMeansYes(space, now);
             foodPlans(space, all, prefs, now);
+            moneyPlans(space, prefs, now);
         }
     }
 
@@ -414,6 +415,44 @@ public class Reminders {
                         "⏰ " + text, "To-do due " + when + ". Tap to tick it off.",
                         "⏰ " + text, time.isBlank() ? "今天要完成的待办。" : "待办时间到了。", "todo"));
             }
+        }
+    }
+
+    /**
+     * Money I expect to collect or spend ("coming up" in Money): on its day at 9 am my time, a reminder
+     * to me only. Once each; skipped if more than 12 hours late.
+     */
+    private void moneyPlans(UUID space, Map<UUID, JsonNode> prefs, Instant now) {
+        for (Item plan : items.allOfKind(space, "money_plan")) {
+            JsonNode d = json.readTree(plan.data());
+            String date = d.path("due").asString("");
+            if (date.isBlank()) {
+                continue;
+            }
+            Instant due;
+            try {
+                due = LocalDate.parse(date).atTime(9, 0).atZone(zoneOf(prefs.get(plan.ownerId()))).toInstant();
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (now.isBefore(due) || Duration.between(due, now).toHours() >= 12) {
+                continue;
+            }
+            if (!once.claim("mp:" + plan.id() + ":" + date)) {
+                continue;
+            }
+            boolean in = "in".equals(d.path("type").asString(""));
+            String note = d.path("note").asString("");
+            String amount = d.path("amount").isNumber()
+                    ? (d.path("approx").asBoolean(false) ? "~" : "") + String.format(java.util.Locale.ROOT, "%,.2f", d.path("amount").asLong() / 100.0)
+                    : "";
+            String tail = amount.isEmpty() ? "" : " · " + amount;
+            push.notify(plan.ownerId(), new PushService.Message(
+                    (in ? "📥 To collect today: " : "📤 To pay today: ") + note + tail,
+                    in ? "Got it? Tap ✓ Got it in Money to add it to income." : "Paid? Tap ✓ Paid in Money to add it to spending.",
+                    (in ? "📥 今天要收：" : "📤 今天要付：") + note + tail,
+                    in ? "收到了吗？在钱里点 ✓ 收到 记入收入。" : "付了吗？在钱里点 ✓ 已付 记入支出。",
+                    "money"));
         }
     }
 

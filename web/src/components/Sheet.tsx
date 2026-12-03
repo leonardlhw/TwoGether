@@ -11,16 +11,18 @@ const DRAG_TO_CLOSE = 90
  * A bottom sheet, like iOS: slides up over a dimmed screen. Drag it down by the top, tap
  * outside, press Escape, or use the close button to dismiss it. The page behind it does not scroll.
  */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children, dirty: changed }: { title: string; onClose: () => void; children: ReactNode; /** Unsaved changes (when the sheet knows better than "something was typed"). */ dirty?: boolean }) {
   const [closing, setClosing] = useState(false)
   const [drag, setDrag] = useState(0)
   const start = useRef<{ y: number; at: number } | null>(null)
   /** Has something been typed or picked in here? Then a stray tap outside mustn't throw it away. */
   const dirty = useRef(false)
+  const told = useRef(changed)
+  told.current = changed
 
   // Slide away first, then really close. (Saving closes through the form itself, without asking.)
   const close = useCallback(() => {
-    if (dirty.current && !window.confirm(t('Discard your changes?'))) {
+    if ((told.current ?? dirty.current) && !window.confirm(t('Discard your changes?'))) {
       setDrag(0)
       return
     }

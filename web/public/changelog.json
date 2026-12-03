@@ -3,6 +3,34 @@
     "date": "2026-12-03",
     "new": [
       {
+        "en": "Money: “Coming up” for money you expect to collect or spend, even if you’re not sure of the amount. See your balance after them, get a reminder on the day, and tap ✓ to record it as income or spending",
+        "zh": "记账：新增“即将到来”，记下快要收或要付的钱，金额不确定也可以。能看到收付后的余额，当天会提醒，点 ✓ 就记成收入或支出"
+      },
+      {
+        "en": "Money overview: Me vs partner with both avatars, comparing income, spending, what’s left and money now in amounts and percent",
+        "zh": "记账总览：我 vs 对方，带上两人的头像，比较收入、支出、结余和现在的钱（金额和百分比）"
+      },
+      {
+        "en": "Savings: see how much each of you saved in any month, and your share in percent",
+        "zh": "存钱：看每个月两人各存了多少、各占百分之几"
+      },
+      {
+        "en": "Trips: dates are optional (plan “someday” trips), and you can add when you leave and get back",
+        "zh": "旅行：日期可以先不填（“改天去”的旅行），也可以填出发和回来的时间"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Customise Us: changes are now kept only when you tap Save; closing with X really discards them",
+        "zh": "自定义“我们”页：现在点“保存”才会保存，点 X 关闭就真的不保存"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-03",
+    "new": [
+      {
         "en": "Money → Accounts: mark an account “Don’t count in the total” (EPF, fixed deposit…). Its balance is still shown, set aside",
         "zh": "记账 → 账户：可以把账户设为“不计入总额”（EPF、定期存款…），余额照样显示"
       },

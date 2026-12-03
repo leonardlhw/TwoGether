@@ -36,7 +36,7 @@ export function ChatMediaSheet({ onClose }: { messages: Item<ChatData>[]; onClos
   const [textOn, setTextOn] = useState(voiceTextOn)
 
   return (
-    <Sheet title={t('Photos, links and voice')} onClose={onClose}>
+    <Sheet title={t('Photos, links and voice')} onClose={onClose} dirty={false}>
       <Segmented
         label={t('Show')}
         value={view}

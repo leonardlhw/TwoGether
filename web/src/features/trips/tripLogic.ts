@@ -5,8 +5,12 @@ export interface TripData {
   name: string
   emoji: string
   destination: string
+  /** '' when we don't know the dates yet. */
   start: ISODate
   end: ISODate
+  /** Optional: when we leave on the first day and get back on the last ('HH:MM'). */
+  startTime?: string | null
+  endTime?: string | null
   /** Cents; 0 = no budget. */
   budget: number
   /** The money used there ("JPY"), if not ours; and how many of it make 1 of ours (1 RM = 33 JPY → 33). */
@@ -66,8 +70,13 @@ export function tripPhotos(
 
 export const PACKING_IDEAS = ['Passport', 'Phone charger', 'Toothbrush', 'Clothes', 'Sunscreen', 'Medicine', 'Power bank', 'Swimsuit', 'Snacks', 'Umbrella']
 
-/** Before, during or after the trip, with a friendly label. */
-export function tripPhase(trip: TripData, today: ISODate): { phase: 'upcoming' | 'now' | 'past'; inDays: number; dayOf: number; days: number } {
+/** We know when it is (a trip can be saved before we pick the dates). */
+export const hasDates = (trip: TripData) => !!trip.start
+
+/** Before, during or after the trip, with a friendly label. No dates yet: 'someday'. */
+export function tripPhase(trip: TripData, today: ISODate): { phase: 'someday' | 'upcoming' | 'now' | 'past'; inDays: number; dayOf: number; days: number } {
+  if (!hasDates(trip)) return { phase: 'someday', inDays: 0, dayOf: 0, days: 0 }
+  trip = { ...trip, end: trip.end || trip.start }
   const days = daysBetween(trip.start, trip.end) + 1
   const toStart = daysBetween(today, trip.start)
   if (toStart > 0) return { phase: 'upcoming', inDays: toStart, dayOf: 0, days }
@@ -78,6 +87,8 @@ export function tripPhase(trip: TripData, today: ISODate): { phase: 'upcoming' |
 /** Every day of the trip, in order. */
 export function tripDays(trip: TripData): ISODate[] {
   const out: ISODate[] = []
+  if (!hasDates(trip)) return out
+  trip = { ...trip, end: trip.end || trip.start }
   const d = new Date(`${trip.start}T12:00:00`)
   for (let i = 0; i < 60 && out.length <= daysBetween(trip.start, trip.end); i++) {
     out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
@@ -85,6 +96,9 @@ export function tripDays(trip: TripData): ISODate[] {
   }
   return out
 }
+
+/** Sort order: trips with dates by start, those without after them. */
+export const tripSortKey = (trip: TripData) => trip.start || '9999'
 
 /** A trip amount in our own money (cents), from cents in the trip's money. */
 export function toHome(localCents: number, perHome: number): number {

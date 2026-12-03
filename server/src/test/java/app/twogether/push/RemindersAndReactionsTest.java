@@ -132,6 +132,11 @@ class RemindersAndReactionsTest {
             String samId = call("GET", "/api/space", sam, null).get("me").asString();
             call("POST", "/api/items", alex, "{\"kind\":\"todo\",\"data\":{\"text\":\"Buy flowers\",\"done\":false,\"assignee\":\"" + samId + "\",\"dueDate\":\""
                     + LocalDate.now(ZoneOffset.UTC) + "\",\"dueTime\":\"15:30\"}}");
+            // Money Sam expects to collect today (a guess): reminded once on the day; Alex's own stays with Alex.
+            call("POST", "/api/items", sam, "{\"kind\":\"money_plan\",\"data\":{\"type\":\"in\",\"amount\":5000,\"approx\":true,\"note\":\"Ali pays back\",\"category\":\"Other\",\"due\":\""
+                    + LocalDate.now(ZoneOffset.UTC) + "\"}}");
+            call("POST", "/api/items", alex, "{\"kind\":\"money_plan\",\"data\":{\"type\":\"out\",\"amount\":null,\"note\":\"Car service\",\"category\":\"Other\",\"due\":\""
+                    + LocalDate.now(ZoneOffset.UTC) + "\"}}");
             Instant fourPm = LocalDate.now(ZoneOffset.UTC).atTime(16, 0).toInstant(ZoneOffset.UTC);
             reminders.run(fourPm);
             reminders.run(fourPm.plusSeconds(600)); // nothing twice
@@ -140,7 +145,7 @@ class RemindersAndReactionsTest {
                 String title = n.get("title").asString();
                 if (!title.startsWith("🎁")) titles.add(title); // the monthly recap, if this runs on the 1st to 3rd
             }
-            assertThat(titles).containsExactlyInAnyOrder("📝 Alex added a to-do for us", "📝 Alex added a to-do for you", "💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema", "⏰ Buy flowers");
+            assertThat(titles).containsExactlyInAnyOrder("📝 Alex added a to-do for us", "📝 Alex added a to-do for you", "💧 Time for some water", "🎉 Alex earned a reward!", "⏰ Book the cinema", "⏰ Buy flowers", "📥 To collect today: Ali pays back · ~50.00");
 
             // Monthly bills: one due on the 1st is added once, however often it's checked;
             // one due tomorrow reminds its owner (Sam, who lives on UTC).

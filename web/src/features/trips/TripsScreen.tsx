@@ -11,7 +11,7 @@ import { t } from '../../lib/i18n'
 import { DEFAULT_BUDGET, formatMoney, parseAmount, type BudgetData, type ExpenseData, type Split } from '../../lib/money'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
-import { mapsLink, PACKING_IDEAS, toHome, tripDays, tripPhase, tripPhotos, type PackData, type TripData, type TripPlanData } from './tripLogic'
+import { hasDates, mapsLink, PACKING_IDEAS, toHome, tripDays, tripPhase, tripPhotos, tripSortKey, type PackData, type TripData, type TripPlanData } from './tripLogic'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoUrl } from '../../lib/photos'
 import type { MemoryData } from '../memories/MemoriesScreen'
@@ -25,9 +25,20 @@ function useCurrency() {
 
 function phaseLabel(trip: TripData, today: string) {
   const p = tripPhase(trip, today)
+  if (p.phase === 'someday') return t('Dates not set yet')
+  if (p.phase === 'now' && p.dayOf === 1 && trip.startTime && new Date().toTimeString().slice(0, 5) < trip.startTime) return t('Today at {time}!', { time: trip.startTime })
   if (p.phase === 'upcoming') return p.inDays === 1 ? t('Tomorrow!') : t('In {n} days', { n: p.inDays })
   if (p.phase === 'now') return t('Day {d} of {n}', { d: p.dayOf, n: p.days })
   return t('Done ✓')
+}
+
+/** "3 Dec 8:30 – 7 Dec", or "No dates yet". */
+function whenText(trip: TripData): string {
+  if (!hasDates(trip)) return ''
+  const at = (time?: string | null) => (time ? ` ${time}` : '')
+  const end = trip.end || trip.start
+  if (end === trip.start) return `${formatDate(trip.start)}${at(trip.startTime)}${trip.endTime ? ` – ${trip.endTime}` : ''}`
+  return `${formatDate(trip.start)}${at(trip.startTime)} – ${formatDate(end)}${at(trip.endTime)}`
 }
 
 /** Our trips: a countdown, a day-by-day plan, a shared packing list and the trip budget. */
@@ -40,7 +51,7 @@ export function TripsScreen({ space }: { space: Space }) {
   const list = [...(trips.data ?? [])].sort((a, b) => {
     const pa = tripPhase(a.data, today).phase === 'past'
     const pb = tripPhase(b.data, today).phase === 'past'
-    return pa !== pb ? Number(pa) - Number(pb) : pa ? b.data.start.localeCompare(a.data.start) : a.data.start.localeCompare(b.data.start)
+    return pa !== pb ? Number(pa) - Number(pb) : pa ? b.data.start.localeCompare(a.data.start) : tripSortKey(a.data).localeCompare(tripSortKey(b.data))
   })
   const trip = list.find((x) => x.id === open)
 
@@ -69,8 +80,7 @@ export function TripsScreen({ space }: { space: Space }) {
             <span className="trip-info">
               <strong>{x.data.name}</strong>
               <span className="muted small">
-                {x.data.destination && `${x.data.destination} · `}
-                {formatDate(x.data.start)} – {formatDate(x.data.end)}
+                {[x.data.destination, whenText(x.data)].filter(Boolean).join(' · ')}
               </span>
             </span>
             <span className={p.phase === 'now' ? 'trip-when now' : 'trip-when'}>{phaseLabel(x.data, today)}</span>
@@ -102,10 +112,10 @@ function TripDetail(props: { space: Space; trip: Item<TripData>; onBack: () => v
               <a className="map-link" href={mapsLink(trip.data.destination)} target="_blank" rel="noreferrer noopener">
                 📍 {trip.data.destination}
               </a>
-              {' · '}
+              {hasDates(trip.data) && ' · '}
             </>
           )}
-          {formatDate(trip.data.start)} – {formatDate(trip.data.end)}
+          {whenText(trip.data)}
         </p>
         <p className="trip-countdown">{phaseLabel(trip.data, today)}</p>
         <button className="button small" onClick={props.onEdit}>
@@ -153,15 +163,25 @@ function TripPlan({ trip }: { trip: Item<TripData> }) {
     }
   }
 
+  // Plans without a day (or on a day no longer in the trip) show as ideas; with no dates, that's all.
+  const days = tripDays(trip.data)
+  const sections = [...(days.length === 0 || mine.some((p) => !days.includes(p.data.day)) ? [''] : []), ...days]
+
   return (
     <>
-      {tripDays(trip.data).map((day, i) => {
-        const items = mine.filter((p) => p.data.day === day).sort((a, b) => (a.data.time || '99').localeCompare(b.data.time || '99'))
+      {sections.map((day, i) => {
+        const items = mine.filter((p) => (day ? p.data.day === day : !days.includes(p.data.day))).sort((a, b) => (a.data.time || '99').localeCompare(b.data.time || '99'))
         return (
-          <section key={day} className="card trip-day">
+          <section key={day || 'ideas'} className="card trip-day">
             <div className="card-head">
               <h2>
-                {t('Day {n}', { n: i + 1 })} <span className="muted small">{formatDate(day)}</span>
+                {day ? (
+                  <>
+                    {t('Day {n}', { n: i + (sections[0] === '' ? 0 : 1) })} <span className="muted small">{formatDate(day)}</span>
+                  </>
+                ) : (
+                  <>💡 {t('Ideas (no day yet)')}</>
+                )}
               </h2>
               <button className="button small" onClick={() => setAdding(adding === day ? null : day)}>
                 +
@@ -414,8 +434,11 @@ function TripSheet(props: { item: Item<TripData> | null; onClose: () => void; on
   const [name, setName] = useState(d?.name ?? '')
   const [emoji, setEmoji] = useState(d?.emoji ?? '✈️')
   const [destination, setDestination] = useState(d?.destination ?? '')
-  const [start, setStart] = useState(d?.start ?? todayISO())
-  const [end, setEnd] = useState(d?.end ?? todayISO())
+  const [start, setStart] = useState(d?.start || todayISO())
+  const [end, setEnd] = useState(d?.end || d?.start || todayISO())
+  const [noDates, setNoDates] = useState(!!d && !d.start)
+  const [startTime, setStartTime] = useState(d?.startTime ?? '')
+  const [endTime, setEndTime] = useState(d?.endTime ?? '')
   const [budget, setBudget] = useState(d?.budget ? String(d.budget / 100) : '')
   const [abroad, setAbroad] = useState(!!d?.currency)
   const [code, setCode] = useState(d?.currency ?? '')
@@ -425,15 +448,18 @@ function TripSheet(props: { item: Item<TripData> | null; onClose: () => void; on
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return setError(t('Give the trip a name.'))
-    if (end < start) return setError(t('The trip ends before it starts.'))
+    if (!noDates && (!start || !end)) return setError(t('Pick both dates, or tick “No dates yet”.'))
+    if (!noDates && (end < start || (end === start && startTime && endTime && endTime < startTime))) return setError(t('The trip ends before it starts.'))
     const perHome = Number(rate.replace(',', '.'))
     if (abroad && (!code.trim() || !(perHome > 0))) return setError(t('Add the currency and how much 1 {home} is there.', { home: currency }))
     const data: TripData = {
       name: name.trim(),
       emoji: emoji.trim() || '✈️',
       destination: destination.trim(),
-      start,
-      end,
+      start: noDates ? '' : start,
+      end: noDates ? '' : end,
+      startTime: noDates ? null : startTime || null,
+      endTime: noDates ? null : endTime || null,
       budget: budget.trim() ? (parseAmount(budget) ?? 0) : 0,
       currency: abroad ? code.trim().toUpperCase().slice(0, 6) : null,
       perHome: abroad ? perHome : null,
@@ -477,10 +503,22 @@ function TripSheet(props: { item: Item<TripData> | null; onClose: () => void; on
           <Field label={t('Trip name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t('Bali getaway')} />
         </div>
         <Field label={t('Where')} value={destination} onChange={(e) => setDestination(e.target.value)} maxLength={60} placeholder={t('Bali, Indonesia')} />
-        <div className="due-fields">
-          <Field label={t('From')} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-          <Field label={t('To')} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </div>
+        <label className="check">
+          <input type="checkbox" checked={noDates} onChange={(e) => setNoDates(e.target.checked)} />
+          🗓️ {t('No dates yet')}
+        </label>
+        {!noDates && (
+          <>
+            <div className="due-fields">
+              <Field label={t('From')} type="date" value={start} onChange={(e) => { setStart(e.target.value); if (end && e.target.value > end) setEnd(e.target.value) }} />
+              <Field label={t('To')} type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
+            </div>
+            <div className="due-fields">
+              <Field label={t('Leave at (optional)')} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+              <Field label={t('Back at (optional)')} type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+            </div>
+          </>
+        )}
         <Field label={t('Budget ({currency}, optional)', { currency })} value={budget} onChange={(e) => setBudget(e.target.value)} inputMode="decimal" />
         <label className="check">
           <input type="checkbox" checked={abroad} onChange={(e) => setAbroad(e.target.checked)} />
@@ -550,7 +588,9 @@ function TripAlbum({ trip }: { trip: Item<TripData> }) {
   return (
     <section className="card trip-photos">
       <h2>📷 {t('Trip photos')}</h2>
-      {!chat.data || !moments.data || !meals.data || !memories.data ? (
+      {!hasDates(trip.data) ? (
+        <p className="muted small">{t('Add the trip’s dates and photos from those days will collect here.')}</p>
+      ) : !chat.data || !moments.data || !meals.data || !memories.data ? (
         <p className="muted small">{t('Loading…')}</p>
       ) : ids.length === 0 ? (
         <p className="muted small">{phase.phase === 'upcoming' ? t('Photos you share during the trip will collect here.') : t('No photos from these days yet.')}</p>
@@ -561,7 +601,7 @@ function TripAlbum({ trip }: { trip: Item<TripData> }) {
           ))}
         </div>
       )}
-      {phase.phase !== 'upcoming' && (
+      {phase.phase !== 'upcoming' && phase.phase !== 'someday' && (
         <button className="button primary" onClick={keep} disabled={busy}>
           {saved ? `✓ ${t('Update the memory')}` : `💾 ${t('Save the trip as a memory')}`}
         </button>

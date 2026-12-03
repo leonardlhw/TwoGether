@@ -5,9 +5,10 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { t } from '../../lib/i18n'
-import { DEFAULT_BUDGET, formatMoney, parseAmount, savingsHistory, savingsStreak, type BudgetData, type ExpenseData, type IncomeData } from '../../lib/money'
+import { DEFAULT_BUDGET, formatMoney, parseAmount, personMonth, savingsHistory, shiftMonth, savingsStreak, type BudgetData, type ExpenseData, type IncomeData } from '../../lib/money'
 import { celebrate, CountUp } from '../../lib/motion'
-import type { Item } from '../../lib/types'
+import type { Item, Space } from '../../lib/types'
+import { savingShares } from '../../lib/moneyPlan'
 import { monthLabel } from './charts'
 
 const CELEBRATED_KEY = 'twogether.savingsCelebrated'
@@ -19,6 +20,7 @@ export function SavingsCard(props: {
   budget: BudgetData
   budgetItem: Item<BudgetData> | null
   onSaved: () => void
+  space: Space
 }) {
   const [editing, setEditing] = useState(false)
   const goal = props.budget.savingsGoal ?? 0
@@ -27,6 +29,7 @@ export function SavingsCard(props: {
   const history = savingsHistory(props.expenses, props.incomes, goal, thisMonth, 6)
   const now = history[history.length - 1]
   const streak = savingsStreak(history)
+  const [picked, setPicked] = useState(thisMonth)
   const progress = goal > 0 ? Math.max(0, Math.min(1, now.saved / goal)) : 0
   const daysLeft = (() => {
     const d = new Date()
@@ -86,13 +89,20 @@ export function SavingsCard(props: {
 
           <div className="savings-months" role="list" aria-label={t('Last 6 months')}>
             {history.map((m) => (
-              <div key={m.month} role="listitem" className={`savings-month is-${m.status}`} title={`${monthLabel(m.month, true)}: ${formatMoney(m.saved, currency)}`}>
+              <button
+                key={m.month}
+                role="listitem"
+                className={`savings-month is-${m.status}${props.space.members.length > 1 && m.month === picked ? ' picked' : ''}`}
+                title={`${monthLabel(m.month, true)}: ${formatMoney(m.saved, currency)}`}
+                onClick={() => setPicked(m.month)}
+                aria-pressed={m.month === picked}
+              >
                 <span className="savings-mark" aria-hidden>
                   {m.status === 'hit' ? '✅' : m.status === 'missed' ? '❌' : m.status === 'progress' ? '⏳' : '·'}
                 </span>
                 <span className="savings-label">{monthLabel(m.month)}</span>
                 <span className="savings-amount">{m.status === 'empty' ? '–' : shortMoney(m.saved)}</span>
-              </div>
+              </button>
             ))}
           </div>
           <p className="muted small">
@@ -105,8 +115,47 @@ export function SavingsCard(props: {
         </>
       )}
 
+      {props.space.members.length > 1 && <WhoSaved space={props.space} expenses={props.expenses} incomes={props.incomes} month={picked} currency={currency} onMonth={setPicked} thisMonth={thisMonth} />}
+
       {editing && <GoalSheet budget={props.budget} item={props.budgetItem} onClose={() => setEditing(false)} onSaved={props.onSaved} />}
     </section>
+  )
+}
+
+/** How much each of us put into one month's saving (own income minus what we paid), and the share. */
+function WhoSaved(props: { space: Space; expenses: Item<ExpenseData>[]; incomes: Item<IncomeData>[]; month: string; currency: string; onMonth: (m: string) => void; thisMonth: string }) {
+  const { space, month, currency } = props
+  const people = space.members.map((m) => ({ id: m.id, ...personMonth(props.expenses, props.incomes, m.id, month) }))
+  const shares = savingShares(people)
+  const total = shares.reduce((s, p) => s + p.saved, 0)
+  const name = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? '?'))
+  return (
+    <div className="who-saved">
+      <div className="who-saved-head">
+        <button className="icon-button" onClick={() => props.onMonth(shiftMonth(month, -1))} aria-label={t('Previous month')}>
+          ‹
+        </button>
+        <p className="small">
+          <strong>{t('Who saved it · {month}', { month: monthLabel(month, true) })}</strong>
+          <span className="muted"> · {t('{amount} together', { amount: formatMoney(total, currency) })}</span>
+        </p>
+        <button className="icon-button" onClick={() => props.onMonth(shiftMonth(month, 1))} disabled={month >= props.thisMonth} aria-label={t('Next month')}>
+          ›
+        </button>
+      </div>
+      {shares.map((p) => (
+        <div key={p.id} className="who-saved-row">
+          <span className="who-saved-name">{name(p.id)}</span>
+          <span className="hbar" aria-hidden>
+            <span className={p.id === space.me ? 'me' : 'them'} style={{ width: `${p.pct}%` }} />
+          </span>
+          <span className={p.saved < 0 ? 'num negative' : 'num'}>
+            {formatMoney(p.saved, currency)} <span className="muted">{p.saved < 0 ? t('overspent') : `${p.pct}%`}</span>
+          </span>
+        </div>
+      ))}
+      <p className="muted small">{t('Each person’s income minus what they paid.')}</p>
+    </div>
   )
 }
 

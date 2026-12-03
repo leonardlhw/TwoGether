@@ -37,7 +37,9 @@ import { BillsCard } from './BillsCard'
 import { CategoryPicker } from './CategoryPicker'
 import { YearCard } from './YearCard'
 import { AccountPicker, AccountsTab, MoneyTotals, TransferSheet, type AccountsProps } from './AccountsTab'
-import { accountIcon, lastAccount, rememberAccount, type AccountData, type TransferData, type WithAccount } from '../../lib/accounts'
+import { PlansCard } from './PlansCard'
+import { VersusCard } from './VersusCard'
+import { accountIcon, balances, lastAccount, personTotals, rememberAccount, type AccountData, type TransferData, type WithAccount } from '../../lib/accounts'
 
 type Section = 'overview' | 'spending' | 'income' | 'accounts'
 
@@ -67,6 +69,13 @@ export function MoneyScreen({ space }: { space: Space }) {
 
   const accountsProps = { space, currency: budget.currency, accounts: accounts.data ?? [], expenses: list as Item<WithAccount<ExpenseData>>[], incomes: incomeList as Item<WithAccount<IncomeData>>[], transfers: transfers.data ?? [], onChange: () => { accounts.reload(); transfers.reload(); expenses.reload(); incomes.reload() } }
 
+  const accountBalances = balances(accountsProps.accounts, accountsProps.expenses, accountsProps.incomes, accountsProps.transfers)
+  const versus = (m: Member) => ({
+    member: m,
+    ...personMonth(list, incomeList, m.id, month),
+    balance: accountsProps.accounts.some((a) => a.owner === m.id) ? personTotals(accountsProps.accounts, accountBalances, m.id).net : null,
+  })
+
   return (
     <>
       <Segmented
@@ -84,8 +93,9 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'overview' && (
         <>
           <MoneyTotals {...accountsProps} onOpen={() => setSection('accounts')} />
+          <PlansCard space={space} accountsProps={accountsProps} onRecorded={() => { expenses.reload(); incomes.reload() }} />
           {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} accountsProps={accountsProps} />}
-          <SavingsCard expenses={list} incomes={incomeList} budget={budget} budgetItem={budgetItem} onSaved={budgets.reload} />
+          <SavingsCard expenses={list} incomes={incomeList} budget={budget} budgetItem={budgetItem} onSaved={budgets.reload} space={space} />
           <div className="month-nav">
             <button className="button small" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={t('Previous month')}>
               ‹
@@ -95,11 +105,15 @@ export function MoneyScreen({ space }: { space: Space }) {
               ›
             </button>
           </div>
-          <section className="card">
-            <h2>{t('Each of us this month')}</h2>
-            <PersonCompare people={people} currency={budget.currency} />
-            <p className="muted small chart-note">{t('Spending counts what each person paid. Private items are only counted for their owner.')}</p>
-          </section>
+          {partner ? (
+            <VersusCard me={versus(me)} them={versus(partner)} month={month} currency={budget.currency} />
+          ) : (
+            <section className="card">
+              <h2>{t('Each of us this month')}</h2>
+              <PersonCompare people={people} currency={budget.currency} />
+              <p className="muted small chart-note">{t('Spending counts what each person paid. Private items are only counted for their owner.')}</p>
+            </section>
+          )}
           <section className="card">
             <h2>{t('Income and spending, last 6 months')}</h2>
             <TrendChart data={monthlyTotals(list, incomeList, lastMonths(`${month}-01`, 6))} currency={budget.currency} />
@@ -112,6 +126,7 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'spending' && (
         <>
           <AddExpense startOpen={quickExpense} me={me} partner={partner} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} onAdded={expenses.reload} />
+          <PlansCard space={space} accountsProps={accountsProps} type="out" onRecorded={expenses.reload} />
           <BillsCard type="expense" space={space} currency={budget.currency} used={[...new Set(list.map((e) => e.data.category))]} />
           <RecentCard list={list} space={space} currency={budget.currency} onChange={expenses.reload} />
         </>
@@ -122,6 +137,7 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'income' && (
         <>
           <AddIncome me={space.me} currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} onAdded={incomes.reload} />
+          <PlansCard space={space} accountsProps={accountsProps} type="in" onRecorded={incomes.reload} />
           <BillsCard type="income" space={space} currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} />
           <IncomeList list={incomeList} space={space} currency={budget.currency} onChange={incomes.reload} />
         </>
@@ -519,17 +535,17 @@ function AddIncome(props: { me: string; currency: string; used: string[]; onAdde
 }
 
 /** Add income, or change your own (tap it in the list). */
-function IncomeSheet(props: { item: Item<IncomeData> | null; me: string; currency: string; used: string[]; onClose: () => void; onSaved: () => void }) {
+export function IncomeSheet(props: { item: Item<IncomeData> | null; initial?: Partial<WithAccount<IncomeData>>; me: string; currency: string; used: string[]; onClose: () => void; onSaved: () => void }) {
   const { item } = props
-  const d = item?.data
-  const [amount, setAmount] = useState(d ? String(d.amount / 100) : '')
+  const d = item?.data ?? (props.initial as IncomeData | undefined)
+  const [amount, setAmount] = useState(d?.amount ? String(d.amount / 100) : '')
   const [note, setNote] = useState(d?.note ?? '')
   const [category, setCategory] = useState<string>(d?.category ?? 'Salary')
   const [date, setDate] = useState(d?.date ?? todayISO())
   const [isPrivate, setIsPrivate] = useState(item?.visibility === 'private')
   const accountList = useItems<AccountData>('account').data ?? []
   const owner = item?.owner ?? props.me
-  const [accountId, setAccountId] = useState<string | null>(item ? ((d as WithAccount<IncomeData>)?.accountId ?? null) : lastAccount('income'))
+  const [accountId, setAccountId] = useState<string | null>(item ? ((d as WithAccount<IncomeData>)?.accountId ?? null) : props.initial ? (props.initial.accountId ?? null) : lastAccount('income'))
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
