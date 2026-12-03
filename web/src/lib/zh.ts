@@ -1148,6 +1148,7 @@ export const zh: Record<string, string> = {
   "Monthly bills": "每月账单",
   "Rent, phone, Netflix… add them once and they are added to spending every month, with a reminder the day before.": "房租、电话费、Netflix… 加一次，每个月就会自动记入支出，前一天还会提醒。",
   "Paused": "已暂停",
+  "All paused": "全部已暂停",
   "Every month on {day}": "每月 {day}",
   "next {date}": "下次 {date}",
   "{amount} a month in bills": "每月账单共 {amount}",

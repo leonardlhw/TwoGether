@@ -1,6 +1,21 @@
 [
   {
     "date": "2026-12-03",
+    "new": [],
+    "fixed": [],
+    "ui": [
+      {
+        "en": "Money: recurring spending and income fold into one line (how much a month, what’s next), so your real records show first. Tap to open; your phone remembers",
+        "zh": "记账：固定支出和固定收入收成一行（每月多少、下次是什么），真正的记录一眼就看到。点一下展开，手机会记住"
+      },
+      {
+        "en": "Money: an empty “Money to spend / to collect” card is now just one line",
+        "zh": "记账：没有内容的「待付 / 待收的钱」卡片现在只占一行"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-03",
     "new": [
       {
         "en": "Notes: write anything, just for you 🔒 or shared 💞 (you can both edit shared ones). Pin, search, edit and delete",

@@ -70,13 +70,8 @@ export function PlansCard(props: { space: Space; accountsProps: AccountsProps; t
         </button>
       </div>
       {all.length === 0 ? (
-        <p className="muted small">
-          {type === 'in'
-            ? t('Money someone will pay you, a refund, a bonus… Add it here so you don’t forget, even if you don’t know the exact amount.')
-            : type === 'out'
-              ? t('Money you will need to pay or pay back soon. Add it here so you don’t forget, even if you don’t know the exact amount.')
-              : t('Money you expect to collect or to spend soon, even if you don’t know the exact amount. See what your balance will be after.')}
-        </p>
+        // In the Spending and Income tabs an empty card stays one line, so the records show first.
+        !type && <p className="muted small">{t('Money you expect to collect or to spend soon, even if you don’t know the exact amount. See what your balance will be after.')}</p>
       ) : (
         <>
           {mine.inCount + mine.outCount > 0 && (

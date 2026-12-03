@@ -6396,3 +6396,16 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .app-lock-forgot { margin-top: 6px; color: var(--muted); }
 .pin-input { letter-spacing: 0.6em; font-size: 1.3rem !important; }
 @media (max-width: 340px) { .pin-pad { grid-template-columns: repeat(3, 64px); gap: 12px 18px; } .pin-pad button { width: 64px; height: 64px; } }
+
+/* A card that folds into its header (recurring spending/income): the real records show first. */
+.fold-toggle { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fold-toggle h2 { margin: 0; }
+.fold-count { font-size: 0.8rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
+.fold-chevron { color: var(--muted); font-size: 1.3rem; line-height: 1; transition: transform 0.2s ease; }
+.open > .card-head .fold-chevron { transform: rotate(90deg); }
+.bills:not(.open) > .card-head { margin-bottom: 0; }
+.fold-summary { display: block; width: 100%; margin-top: 4px; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bills.open > .card-head + * { animation: fold-in 0.2s ease; }
+@keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .fold-chevron { transition: none; } .bills.open > .card-head + * { animation: none; } }
+.card > .card-head:last-child { margin-bottom: 0; }

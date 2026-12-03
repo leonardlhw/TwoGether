@@ -5,6 +5,7 @@ import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { formatDate, todayISO } from '../../lib/dates'
+import { useFolded } from '../../lib/folded'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import {
@@ -92,7 +93,11 @@ export function BillsCard({ type, space, currency, used }: { type: Kind; space: 
     .filter((b) => billType(b.data) === type)
     .map((b) => ({ b, next: b.data.active ? nextRecurringDate(b.data, doneToday.has(b.id) ? tomorrowOf(today) : today) : null }))
     .sort((x, y) => Number(!x.b.data.active) - Number(!y.b.data.active) || (x.next ?? '').localeCompare(y.next ?? ''))
-  const monthly = list.filter(({ b }) => b.data.active).reduce((sum, { b }) => sum + monthlyAmount(b.data), 0)
+  const active = list.filter(({ b }) => b.data.active)
+  const monthly = active.reduce((sum, { b }) => sum + monthlyAmount(b.data), 0)
+  const soonest = active.find((x) => x.next)
+  // Folded by default, so the real records show first; this phone remembers if I open it.
+  const [open, setOpen] = useFolded(`bills.${type}`)
 
   // Opening Money adds anything due today right away (instead of waiting for the server's next check).
   useEffect(() => {
@@ -100,14 +105,27 @@ export function BillsCard({ type, space, currency, used }: { type: Kind; space: 
   }, [type])
 
   return (
-    <section className="card bills">
+    <section className={open ? 'card bills open' : 'card bills'}>
       <div className="card-head">
-        <h2>🔁 {type === 'income' ? t('Recurring income') : t('Recurring spending')}</h2>
+        <button type="button" className="fold-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <h2>🔁 {type === 'income' ? t('Recurring income') : t('Recurring spending')}</h2>
+          {active.length > 0 && <span className="fold-count">{active.length}</span>}
+          <span className="fold-chevron" aria-hidden>
+            ›
+          </span>
+        </button>
         <button className="button small" onClick={() => setEditing('new')}>
           + {t('Add')}
         </button>
       </div>
-      {list.length === 0 ? (
+      {!open ? (
+        list.length > 0 && (
+          <button type="button" className="fold-summary muted small" onClick={() => setOpen(true)}>
+            {active.length > 0 ? t('About {amount} a month', { amount: formatMoney(monthly, currency) }) : t('All paused')}
+            {soonest && ` · ${t('next {date}', { date: `${soonest.b.data.name}, ${formatDate(soonest.next!)}` })}`}
+          </button>
+        )
+      ) : list.length === 0 ? (
         <p className="muted small">
           {type === 'income'
             ? t('Salary on the 25th, part-time every Saturday… add it once and it’s recorded for you on its days.')
