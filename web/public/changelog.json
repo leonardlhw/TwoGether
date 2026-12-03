@@ -5,6 +5,10 @@
     "fixed": [],
     "ui": [
       {
+        "en": "Money: spending, income and account history are listed under each day (Today · Wed, Yesterday…), with that day’s total",
+        "zh": "记账：支出、收入和账户记录按日期分组（今天 · 周三、昨天……），并显示当天合计"
+      },
+      {
         "en": "Money: recurring spending and income fold into one line (how much a month, what’s next), so your real records show first. Tap to open; your phone remembers",
         "zh": "记账：固定支出和固定收入收成一行（每月多少、下次是什么），真正的记录一眼就看到。点一下展开，手机会记住"
       },

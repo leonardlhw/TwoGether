@@ -7,7 +7,7 @@ import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
-import { formatDate, todayISO } from '../../lib/dates'
+import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import {
@@ -36,6 +36,8 @@ import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoUrl } from '../../lib/photos'
 import { takeIntent } from '../../lib/intent'
 import { BillsCard } from './BillsCard'
+import { DayHead } from '../../components/DayHead'
+import { dayGroups, dayTotals } from '../../lib/dayGroups'
 import { CategoryPicker } from './CategoryPicker'
 import { YearCard } from './YearCard'
 import { AccountPicker, AccountsTab, MoneyTotals, TransferSheet, type AccountsProps } from './AccountsTab'
@@ -440,6 +442,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
   const close = useCallback(() => setEditing(null), [])
   const all = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt))
   const recent = all.slice(0, shown)
+  const totals = dayTotals(all, (e) => e.data.date, (e) => e.data.amount)
   const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
   const me = props.space.members.find((m) => m.id === props.space.me)!
   const partner = props.space.members.find((m) => m.id !== props.space.me) ?? null
@@ -474,8 +477,11 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
       {recent.length === 0 ? (
         <p className="muted small">{t('Nothing logged yet.')}</p>
       ) : (
+        dayGroups(recent, (e) => e.data.date).map((day) => (
+          <div key={day.date} className="day-group">
+            <DayHead date={day.date} total={formatMoney(totals.get(day.date) ?? 0, props.currency)} />
         <ul className="list money-list">
-          {recent.map((item) => (
+          {day.items.map((item) => (
             <li key={item.id}>
               <button className="money-row" onClick={() => setEditing(item)}>
                 <div>
@@ -490,7 +496,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
                     )}
                   </p>
                   <p className="muted small">
-                    {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(props.space.members.some((m) => m.id === item.data.paidBy) ? item.data.paidBy : item.owner) })}
+                    {t(item.data.category)} · {t('paid by {name}', { name: name(props.space.members.some((m) => m.id === item.data.paidBy) ? item.data.paidBy : item.owner) })}
                     {item.data.local && ` · ${formatMoney(item.data.local.amount, item.data.local.currency)}`}
                     {accountName((item.data as WithAccount<ExpenseData>).accountId)}
                   </p>
@@ -503,6 +509,8 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
             </li>
           ))}
         </ul>
+          </div>
+        ))
       )}
       {all.length > shown && (
         <button className="button small" onClick={() => setShown((n) => n + PAGE)}>
@@ -598,6 +606,7 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
   const close = useCallback(() => setEditing(null), [])
   const all = [...props.list].sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt))
   const recent = all.slice(0, shown)
+  const totals = dayTotals(all, (e) => e.data.date, (e) => e.data.amount)
   const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
   const used = [...new Set(props.list.map((e) => e.data.category))]
   const accountName = useAccountName()
@@ -611,8 +620,11 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
       {recent.length === 0 ? (
         <p className="muted small">{t('Nothing logged yet.')}</p>
       ) : (
+        dayGroups(recent, (e) => e.data.date).map((day) => (
+          <div key={day.date} className="day-group">
+            <DayHead date={day.date} total={`+${formatMoney(totals.get(day.date) ?? 0, props.currency)}`} className="income-text" />
         <ul className="list money-list">
-          {recent.map((item) => {
+          {day.items.map((item) => {
             const mine = item.owner === props.space.me
             const body = (
               <>
@@ -622,7 +634,7 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
                     {item.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
                   </p>
                   <p className="muted small">
-                    {name(item.owner)} · {t(item.data.category)} · {formatDate(item.data.date)}
+                    {name(item.owner)} · {t(item.data.category)}
                     {accountName((item.data as WithAccount<IncomeData>).accountId)}
                   </p>
                 </div>
@@ -647,6 +659,8 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
             )
           })}
         </ul>
+          </div>
+        ))
       )}
       {all.length > shown && (
         <button className="button small" onClick={() => setShown((n) => n + PAGE)}>

@@ -20,7 +20,9 @@ import {
   type WithAccount,
 } from '../../lib/accounts'
 import { api } from '../../lib/api'
-import { formatDate, todayISO } from '../../lib/dates'
+import { todayISO } from '../../lib/dates'
+import { DayHead } from '../../components/DayHead'
+import { dayGroups, dayTotals } from '../../lib/dayGroups'
 import { t } from '../../lib/i18n'
 import { CountUp } from '../../lib/motion'
 import { hiddenMoney, useBalanceText, useBalancesShown } from '../../lib/hideMoney'
@@ -284,6 +286,7 @@ function AccountDetail(props: AccountsProps & { account: Item<AccountData>; bala
   const nameOf = (id: string) => props.accounts.find((x) => x.id === id)?.data.name ?? t('another account')
   const personOf = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? ''))
   const list = movements(a.id, props.expenses, props.incomes, props.transfers, nameOf, personOf)
+  const totals = dayTotals(list, (m) => m.date, (m) => m.amount)
 
   async function archive() {
     if (await run(() => api.updateItem(a.id, { ...a.data, archived: !a.data.archived }))) {
@@ -332,14 +335,19 @@ function AccountDetail(props: AccountsProps & { account: Item<AccountData>; bala
         {list.length === 0 ? (
           <p className="muted small">{t('Nothing yet. Pick this account when you add spending or income.')}</p>
         ) : (
+          dayGroups(list.slice(0, shown), (m) => m.date).map((day) => {
+            const net = totals.get(day.date) ?? 0
+            return (
+          <div key={day.date} className="day-group">
+            <DayHead date={day.date} total={`${net > 0 ? '+' : ''}${formatMoney(net, currency)}`} className={net > 0 ? 'income-text' : undefined} />
           <ul className="list money-list">
-            {list.slice(0, shown).map((m) => (
+            {day.items.map((m) => (
               <li key={m.id}>
                 <div className="money-row">
                   <div>
                     <p>{m.what === 'fix' ? t('Balance fixed') : m.what === 'expense' || m.what === 'income' ? t(m.label) : m.label}</p>
                     <p className="muted small">
-                      {formatDate(m.date)} · {t(m.what === 'expense' ? 'Spending' : m.what === 'income' ? 'Income' : m.what === 'fix' ? 'Correction' : 'Transfer')}
+                      {t(m.what === 'expense' ? 'Spending' : m.what === 'income' ? 'Income' : m.what === 'fix' ? 'Correction' : 'Transfer')}
                     </p>
                   </div>
                   <span className={m.amount < 0 ? 'num' : 'num income-text'}>
@@ -355,6 +363,9 @@ function AccountDetail(props: AccountsProps & { account: Item<AccountData>; bala
               </li>
             ))}
           </ul>
+          </div>
+            )
+          })
         )}
         {list.length > shown && (
           <button className="button small" onClick={() => setShown((n) => n + 20)}>

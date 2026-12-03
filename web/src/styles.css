@@ -6409,3 +6409,14 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 @keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .fold-chevron { transition: none; } .bills.open > .card-head + * { animation: none; } }
 .card > .card-head:last-child { margin-bottom: 0; }
+
+/* Money records under a heading per day ("Today · Wed      RM 58.00"). */
+.day-group + .day-group { margin-top: 6px; }
+.day-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  padding: 8px 0 4px; border-bottom: 1px solid var(--border);
+  font-size: 0.85rem; font-weight: 700;
+}
+.day-head .muted { font-weight: 500; }
+.day-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day-total:not(.income-text) { color: var(--muted); }
