@@ -2437,4 +2437,9 @@ export const zh: Record<string, string> = {
   "Add the trip’s dates and photos from those days will collect here.": "加上旅行日期后，那几天的照片会自动收集在这里。",
   "Hide balances": "隐藏余额",
   "Show balances": "显示余额",
+  "Where the money went": "钱花在哪里",
+  "Whose spending": "谁的支出",
+  "No spending in {month} yet.": "{month}还没有支出。",
+  "All spending in {month}, by who paid (settling up doesn’t count).": "{month}的全部支出，按谁付的算（结清不算）。",
+  "Total": "合计",
 }

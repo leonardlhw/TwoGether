@@ -38,6 +38,7 @@ import { CategoryPicker } from './CategoryPicker'
 import { YearCard } from './YearCard'
 import { AccountPicker, AccountsTab, MoneyTotals, TransferSheet, type AccountsProps } from './AccountsTab'
 import { PlansCard } from './PlansCard'
+import { CategoryPie } from './CategoryPie'
 import { VersusCard } from './VersusCard'
 import { accountIcon, balances, lastAccount, personTotals, rememberAccount, type AccountData, type TransferData, type WithAccount } from '../../lib/accounts'
 
@@ -114,6 +115,7 @@ export function MoneyScreen({ space }: { space: Space }) {
               <p className="muted small chart-note">{t('Spending counts what each person paid. Private items are only counted for their owner.')}</p>
             </section>
           )}
+          <CategoryPie list={list} space={space} month={month} currency={budget.currency} />
           <section className="card">
             <h2>{t('Income and spending, last 6 months')}</h2>
             <TrendChart data={monthlyTotals(list, incomeList, lastMonths(`${month}-01`, 6))} currency={budget.currency} />

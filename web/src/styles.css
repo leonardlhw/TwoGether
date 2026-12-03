@@ -6301,3 +6301,25 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .money-totals-wrap > .card { width: 100%; }
 .money-eye { position: absolute; top: 10px; right: 10px; font-size: 1.15rem; }
 .balance-reveal { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 2px 6px; }
+
+/* ───── Money: where the money went (donut by category) ───── */
+:root { --cat-1: #2a78d6; --cat-2: #eb6834; --cat-3: #1d9a6c; --cat-4: #8e5bd0; --cat-5: #c99a1e; --cat-6: #d6517d; --cat-0: #9a9290; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode='light']) { --cat-1: #5c9ded; --cat-2: #f08a5d; --cat-3: #3fc196; --cat-4: #a98be6; --cat-5: #e0b84a; --cat-6: #e87b9f; --cat-0: #8a8280; }
+}
+:root[data-mode='dark'] { --cat-1: #5c9ded; --cat-2: #f08a5d; --cat-3: #3fc196; --cat-4: #a98be6; --cat-5: #e0b84a; --cat-6: #e87b9f; --cat-0: #8a8280; }
+.cat-1 { --c: var(--cat-1); } .cat-2 { --c: var(--cat-2); } .cat-3 { --c: var(--cat-3); } .cat-4 { --c: var(--cat-4); }
+.cat-5 { --c: var(--cat-5); } .cat-6 { --c: var(--cat-6); } .cat-0 { --c: var(--cat-0); }
+.category-pie .segmented { margin: 4px 0 8px; }
+.pie-wrap { display: grid; gap: 12px; justify-items: center; }
+.pie { width: min(220px, 70vw); height: auto; overflow: visible; }
+.pie-slice { fill: var(--c); stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; cursor: pointer; transition: opacity 0.2s; }
+.pie-slice.dim { opacity: 0.3; }
+.pie-label { font-size: 12px; fill: var(--muted); font-weight: 600; }
+.pie-total { font-size: 17px; font-weight: 800; fill: var(--text); font-variant-numeric: tabular-nums; }
+.pie-legend { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 2px; }
+.pie-legend button { width: 100%; display: grid; grid-template-columns: 12px 1fr auto auto; align-items: center; gap: 8px; padding: 7px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 0.92rem; text-align: left; cursor: pointer; }
+.pie-legend button.active { background: var(--surface-2); }
+.pie-legend .swatch { width: 12px; height: 12px; border-radius: 4px; background: var(--c); display: inline-block; }
+.pie-legend .pie-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-legend .num { font-variant-numeric: tabular-nums; font-weight: 650; }

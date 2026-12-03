@@ -3,6 +3,17 @@
     "date": "2026-12-03",
     "new": [
       {
+        "en": "Money overview: “Where the money went” pie chart by category, for both of us or each of us. Tap a slice for its amount and percent",
+        "zh": "记账总览：新增“钱花在哪里”分类饼图，可看两人一起或各自的。点一块看金额和百分比"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-03",
+    "new": [
+      {
         "en": "Money: “Coming up” for money you expect to collect or spend, even if you’re not sure of the amount. See your balance after them, get a reminder on the day, and tap ✓ to record it as income or spending",
         "zh": "记账：新增“即将到来”，记下快要收或要付的钱，金额不确定也可以。能看到收付后的余额，当天会提醒，点 ✓ 就记成收入或支出"
       },
