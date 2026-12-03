@@ -215,7 +215,6 @@ export const zh: Record<string, string> = {
   "Each of us this month": "我们各自本月",
   "Spending counts what each person paid. Private items are only counted for their owner.": "支出按每个人实际付的钱计算。仅自己可见的记录只计入本人。",
   "Income and spending, last 6 months": "近 6 个月收入与支出",
-  "Shared spending by category": "共同支出分类",
   "No shared spending this month.": "本月没有共同支出。",
   "+ Add income": "+ 记一笔收入",
   "Add income": "记一笔收入",
@@ -2442,4 +2441,6 @@ export const zh: Record<string, string> = {
   "No spending in {month} yet.": "{month}还没有支出。",
   "All spending in {month}, by who paid (settling up doesn’t count).": "{month}的全部支出，按谁付的算（结清不算）。",
   "Total": "合计",
+  "Shared spending budget": "共同支出预算",
+  "Set a monthly budget to see how much is left.": "设个每月预算，就能看到还剩多少。",
 }

@@ -5,6 +5,10 @@
       {
         "en": "Money overview: “Where the money went” pie chart by category, for both of us or each of us. Tap a slice for its amount and percent",
         "zh": "记账总览：新增“钱花在哪里”分类饼图，可看两人一起或各自的。点一块看金额和百分比"
+      },
+      {
+        "en": "The shared spending card now just shows the budget; categories are in the pie chart",
+        "zh": "共同支出卡片现在只显示预算，分类都在饼图里"
       }
     ],
     "fixed": [],

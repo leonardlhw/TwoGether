@@ -357,7 +357,7 @@ export function ExpenseSheet(props: {
 
 function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: BudgetData; budgetItem: Item<BudgetData> | null; budgetReady: boolean; onBudgetSaved: () => void }) {
   const { budget, month } = props
-  const { total, categories } = monthSpending(props.list, month)
+  const { total } = monthSpending(props.list, month)
   const [editing, setEditing] = useState(false)
   const [limit, setLimit] = useState(budget.monthly ? String(budget.monthly / 100) : '')
   const [currency, setCurrency] = useState(budget.currency)
@@ -377,7 +377,7 @@ function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: Bu
   return (
     <section className="card">
       <div className="card-head">
-        <h2>{t('Shared spending by category')}</h2>
+        <h2>💳 {t('Shared spending budget')}</h2>
         <button
           className="button small"
           onClick={() => {
@@ -422,21 +422,8 @@ function MonthCard(props: { month: string; list: Item<ExpenseData>[]; budget: Bu
           </p>
         </>
       )}
-      {categories.length > 0 ? (
-        <ul className="bars">
-          {categories.map(([name, cents]) => (
-            <li key={name}>
-              <span>{t(name)}</span>
-              <span className="bar" aria-hidden>
-                <span style={{ width: `${(cents / categories[0][1]) * 100}%` }} />
-              </span>
-              <span className="num">{formatMoney(cents, budget.currency)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted small">{t('No shared spending this month.')}</p>
-      )}
+      {total === 0 && <p className="muted small">{t('No shared spending this month.')}</p>}
+      {budget.monthly <= 0 && total > 0 && <p className="muted small">{t('Set a monthly budget to see how much is left.')}</p>}
     </section>
   )
 }
