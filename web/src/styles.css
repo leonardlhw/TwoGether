@@ -6300,7 +6300,6 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .money-totals-wrap { position: relative; }
 .money-totals-wrap > .card { width: 100%; }
 .money-eye { position: absolute; top: 10px; right: 10px; font-size: 1.15rem; }
-.balance-reveal { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 2px 6px; }
 
 /* ───── Money: where the money went (donut by category) ───── */
 :root { --cat-1: #2a78d6; --cat-2: #eb6834; --cat-3: #1d9a6c; --cat-4: #8e5bd0; --cat-5: #c99a1e; --cat-6: #d6517d; --cat-0: #9a9290; }
@@ -6338,7 +6337,6 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .vs-row:nth-of-type(5) .vs-bar span { animation-delay: 470ms; }
 .hbar > span { animation: bar-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) backwards 150ms; transition: width 0.5s ease; }
 .plan-row { animation: rise 0.3s ease backwards; }
-.vs-bar.hidden > span { opacity: 0.25; }
 
 /* ───── Chat: avatar actions in the sticker panel ───── */
 .sticker-grid.avatar-actions { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
