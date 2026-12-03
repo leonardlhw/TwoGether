@@ -38,6 +38,8 @@ import { SwipeToReply } from './SwipeToReply'
 import { MomentViewer } from '../moments/MomentViewer'
 import { BACKGROUNDS, seenUpTo, type MomentData, type MomentSeenData } from '../moments/momentsLogic'
 import { VoiceNote } from './VoiceNote'
+import type { ShareData } from '../../lib/shareChat'
+import type { Tab } from '../Shell'
 
 export interface ChatData {
   text?: string
@@ -65,6 +67,8 @@ export interface ChatData {
   cid?: string
   /** A moment shared from Moments (shown as a little story card). */
   moment?: { id: string; photoId: string | null; text: string; bg: string; caption: string }
+  /** Something shared from another screen (an event, a trip, a note…): a card that opens it. */
+  share?: ShareData
   /** A meal logged in Food, shared here automatically (a little card). */
   meal?: { id: string; date: string; slot: string; text: string; who: string; place: string; photoId?: string; rating: number; time?: string }
   /** A voice message: when the person it was sent to first played it. */
@@ -142,6 +146,7 @@ export function preview(d: ChatData): string {
   if (d.viewOnce) return `📸 ${t('View-once photo')}`
   if (d.photoId) return `📷 ${d.caption || t('Photo')}`
   if (d.moment) return `📸 ${t('Shared a moment')}`
+  if (d.share) return `${d.share.emoji} ${d.share.title}`
   if (d.meal) return `${SLOTS.find((x) => x.id === d.meal!.slot)?.emoji ?? '🍽️'} ${d.meal.text}`
   if (d.avatar) return `${actionOf(d.avatar.action).emoji} ${t(actionOf(d.avatar.action).label)}`
   return ''
@@ -197,7 +202,7 @@ function PartnerBusyHint({ space }: { space: Space }) {
   )
 }
 
-export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | null; onSent: () => void }) {
+export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | null; onSent: () => void; goTo?: (tab: Tab) => void }) {
   const { space } = props
   const [text, setText] = useState('')
   const [viewing, setViewing] = useState<number | null>(null)
@@ -638,8 +643,8 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
   }, [shown])
 
   // Handlers for the rows, stable across renders so unchanged rows can skip redrawing.
-  const live = useRef({ startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen, me: space.me })
-  live.current = { startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen, me: space.me }
+  const live = useRef({ startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen, me: space.me, goTo: props.goTo })
+  live.current = { startReply, setActing, setViewing, photoIds, jumpTo, setViewingMoment, setOnceOpen, me: space.me, goTo: props.goTo }
   const rowActions = useMemo<RowActions>(
     () => ({
       reply: (m) => live.current.startReply(m),
@@ -647,6 +652,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       openPhoto: (id) => live.current.setViewing(live.current.photoIds.indexOf(id)),
       jump: (id) => live.current.jumpTo(id),
       openMoment: (id) => live.current.setViewingMoment(id),
+      openTab: (tab) => live.current.goTo?.(tab as Tab),
       openOnce: (m) => live.current.setOnceOpen(m),
       heard: (m) => {
         // My partner's voice message, played for the first time: it now shows as listened (for both of us).
@@ -1109,6 +1115,7 @@ interface RowActions {
   openPhoto: (photoId: string) => void
   jump: (id: string) => void
   openMoment: (id: string) => void
+  openTab: (tab: string) => void
   openOnce: (m: Item<ChatData>) => void
   heard: (m: Item<ChatData>) => void
 }
@@ -1143,6 +1150,7 @@ const ChatRow = memo(
               onOpenPhoto={() => actions.openPhoto(m.data.photoId!)}
               onJump={actions.jump}
               onOpenMoment={actions.openMoment}
+              onOpenTab={actions.openTab}
               onOpenOnce={() => actions.openOnce(m)}
               onHeard={() => actions.heard(m)}
               mine={mine}
@@ -1176,6 +1184,7 @@ function Message(props: {
   onOpenPhoto: () => void
   onJump: (id: string) => void
   onOpenMoment: (id: string) => void
+  onOpenTab: (tab: string) => void
   onOpenOnce: () => void
   onHeard: () => void
   mine: boolean
@@ -1277,6 +1286,7 @@ function Message(props: {
       {d.photoId && <ChatPhoto photoId={d.photoId} caption={d.caption} onOpen={props.onOpenPhoto} />}
       {d.moment && <MomentCard moment={d.moment} onOpen={() => props.onOpenMoment(d.moment!.id)} />}
       {d.meal && <MealCard meal={d.meal} nameOf={props.nameOf} />}
+      {d.share && <ShareCard share={d.share} onOpen={() => props.onOpenTab(d.share!.tab)} />}
       {d.audioId && (
         <VoiceNote
           audioId={d.audioId}
@@ -1475,6 +1485,37 @@ function MealCard({ meal, nameOf }: { meal: NonNullable<ChatData['meal']>; nameO
           {meal.place && meal.rating > 0 && ' · '}
           {meal.rating > 0 && `${RATINGS[meal.rating]} ${t(RATING_LABELS[meal.rating])}`}
         </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Something shared from another screen: its emoji, title and a line about it; tap to open that screen.
+ * A note carries its words: shown here (a few lines, tap "Read more" for all), so a private note can be read.
+ */
+function ShareCard({ share, onOpen }: { share: ShareData; onOpen: () => void }) {
+  const [more, setMore] = useState(false)
+  const long = (share.text?.length ?? 0) > 220 || (share.text?.split('\n').length ?? 0) > 5
+  return (
+    <div className="share-card" onClick={(e) => e.stopPropagation()}>
+      <button type="button" className="share-card-head" onClick={onOpen}>
+        <span className="share-card-emoji" aria-hidden>
+          {share.emoji}
+        </span>
+        <span className="share-card-title">
+          <strong>{share.title}</strong>
+          {share.sub && <span className="share-card-sub">{share.sub}</span>}
+        </span>
+        <span className="chevron" aria-hidden>
+          ›
+        </span>
+      </button>
+      {share.text && <p className={more ? 'share-card-text' : 'share-card-text clamp'}>{share.text}</p>}
+      {share.text && long && (
+        <button type="button" className="link-button small" onClick={() => setMore((v) => !v)}>
+          {more ? t('Show less') : t('Read more')}
+        </button>
       )}
     </div>
   )

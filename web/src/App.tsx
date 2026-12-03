@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { UpdateBanner } from './components/UpdateBanner'
+import { AppLock } from './components/AppLock'
 import { WakingUp } from './components/WakingUp'
 import { AuthScreen } from './features/auth/AuthScreen'
 import { Shell } from './features/Shell'
@@ -14,6 +15,7 @@ export function App() {
     <>
       <UpdateBanner />
       {token ? <SignedIn key={token + lang} /> : <AuthScreen key={lang} />}
+      {token && <AppLock />}
     </>
   )
 }

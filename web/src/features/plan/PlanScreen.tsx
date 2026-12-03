@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { removeWithUndo } from '../../lib/toast'
 import { Skeleton } from '../../components/Skeleton'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
@@ -415,6 +417,7 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
             <button className="button primary" disabled={busy}>
               {busy ? t('Saving…') : t('Save')}
             </button>
+            <ShareInChat share={{ kind: 'todo', id: props.item.id, emoji: '📝', title: props.item.data.text, sub: [shareDay(props.item.data.dueDate), props.item.data.dueTime].filter(Boolean).join(' ') || undefined, tab: 'plan' }} />
             <button type="button" className="button danger" onClick={remove} disabled={busy}>
               {t('Delete')}
             </button>

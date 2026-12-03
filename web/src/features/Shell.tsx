@@ -50,6 +50,7 @@ const screens = {
   SearchScreen: () => import('./search/SearchScreen').then((m) => ({ default: m.SearchScreen })),
   AlbumScreen: () => import('./album/AlbumScreen').then((m) => ({ default: m.AlbumScreen })),
   TripsScreen: () => import('./trips/TripsScreen').then((m) => ({ default: m.TripsScreen })),
+  NotesScreen: () => import('./notes/NotesScreen').then((m) => ({ default: m.NotesScreen })),
   MonthRecapScreen: () => import('./recap/MonthRecapScreen').then((m) => ({ default: m.MonthRecapScreen })),
   MatchScreen: () => import('./match/MatchScreen').then((m) => ({ default: m.MatchScreen })),
   QuestionsScreen: () => import('./question/QuestionCard').then((m) => ({ default: m.QuestionsScreen })),
@@ -62,6 +63,7 @@ const screens = {
 const BodyScreen = lazy(screens.BodyScreen)
 const PeriodScreen = lazy(screens.PeriodScreen)
 const ReportScreen = lazy(screens.ReportScreen)
+const NotesScreen = lazy(screens.NotesScreen)
 const FoodScreen = lazy(screens.FoodScreen)
 const HabitsScreen = lazy(screens.HabitsScreen)
 const LettersScreen = lazy(screens.LettersScreen)
@@ -94,7 +96,7 @@ function preloadScreens() {
 }
 
 /** Tabs in the bottom bar, plus pages opened from them (settings, memories, letters). */
-export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges' | 'avatar' | 'asks' | 'period' | 'report'
+export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 'memories' | 'letters' | 'habits' | 'body' | 'shopping' | 'wishes' | 'makeup' | 'moments' | 'bucket' | 'chores' | 'sleep' | 'search' | 'album' | 'trips' | 'recap' | 'match' | 'questions' | 'draw' | 'badges' | 'avatar' | 'asks' | 'period' | 'report' | 'notes'
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
@@ -109,6 +111,7 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
   pets: () => t('Pets'),
   period: () => t('Period'),
   report: () => t('Day report'),
+  notes: () => t('Notes'),
   memories: () => t('Memories'),
   letters: () => t('Letters'),
   habits: () => t('Bad habit jar'),
@@ -133,7 +136,7 @@ const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
 }
 
 const TAB_KEY = 'twogether.tab'
-const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap', 'match', 'questions', 'draw', 'badges', 'avatar', 'asks', 'period', 'report']
+const ALL: Tab[] = ['us', 'chat', 'plan', 'money', 'food', 'pets', 'more', 'memories', 'letters', 'habits', 'body', 'shopping', 'wishes', 'makeup', 'moments', 'bucket', 'chores', 'sleep', 'search', 'album', 'trips', 'recap', 'match', 'questions', 'draw', 'badges', 'avatar', 'asks', 'period', 'report', 'notes']
 
 function savedTab(): Tab {
   try {
@@ -244,7 +247,8 @@ export function Shell({ space }: { space: Space }) {
         <LeaveBanner space={space} onTalk={() => setTab('makeup')} />
         <Suspense fallback={<Skeleton rows={4} card />}>
         {tab === 'us' && <UsScreen space={space} goTo={setTab} />}
-        {tab === 'chat' && <ChatScreen space={space} messages={chat.data} onSent={chat.reload} />}
+        {tab === 'chat' && <ChatScreen space={space} messages={chat.data} onSent={chat.reload} goTo={setTab} />}
+        {tab === 'notes' && <NotesScreen space={space} goTo={setTab} />}
         {tab === 'plan' && <PlanScreen space={space} />}
         {tab === 'money' && <MoneyScreen space={space} />}
         {tab === 'food' && <FoodScreen space={space} />}

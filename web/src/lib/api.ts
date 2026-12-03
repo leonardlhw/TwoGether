@@ -3,6 +3,7 @@ import { setCacheOwner } from './cache'
 import { clearPending, isOffline, queueAdd, queueRemove, queueUpdate, rememberKinds } from './pending'
 import { t } from './i18n'
 import { timeKey } from './dates'
+import { forgetPasscode } from './passcode'
 import type { ISODate, Item, Space, SpaceState, Visibility } from './types'
 
 /**
@@ -210,6 +211,7 @@ export const api = {
     try {
       await request<void>('POST', '/api/auth/logout')
     } finally {
+      forgetPasscode() // the passcode belongs to this sign-in on this phone
       setToken(null)
     }
   },

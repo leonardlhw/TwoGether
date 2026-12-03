@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { useState, type FormEvent } from 'react'
 import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
@@ -241,6 +243,7 @@ function PlanSheet(props: { item: Item<MoneyPlanData> | null; type?: 'in' | 'out
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
+        {props.item && <ShareInChat share={{ kind: 'money_plan', id: props.item.id, emoji: props.item.data.type === 'in' ? '💰' : '💸', title: props.item.data.note, sub: [props.item.data.amount != null ? `${props.item.data.approx ? '~' : ''}${formatMoney(props.item.data.amount, props.currency)}` : t('Not sure yet'), shareDay(props.item.data.due)].filter(Boolean).join(' · '), tab: 'money' }} />}
         {props.item && (
           <button type="button" className="button danger" onClick={remove} disabled={busy}>
             {t('Delete')}

@@ -1,3 +1,4 @@
+import { ShareInChat } from '../../components/ShareInChat'
 import { useCallback, useState, type FormEvent } from 'react'
 import { celebrate } from '../../lib/motion'
 import { Field } from '../../components/Field'
@@ -352,6 +353,7 @@ function PlaceForm({ place, onDone }: { place?: Item<PlaceData>; onDone: () => v
       <button className="button primary" disabled={busy}>
         {busy ? t('Saving…') : place ? t('Save') : t('Add to our list')}
       </button>
+      {place && <ShareInChat share={{ kind: 'place', id: place.id, emoji: '📍', title: place.data.name, sub: [place.data.cuisine, place.data.notes].filter(Boolean).join(' · ') || undefined, tab: 'food' }} />}
       {place && (
         <button type="button" className="button danger" onClick={remove} disabled={busy}>
           {t('Delete')}

@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { Skeleton } from '../../components/Skeleton'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
@@ -224,6 +226,7 @@ export function MemoryDetail({ memory, onBack, onChange }: { memory: Item<Memory
           <button className="button small" onClick={() => setEditing(true)}>
             {t('Edit')}
           </button>
+          <ShareInChat small share={{ kind: 'memory', id: memory.id, emoji: '📸', title: memory.data.title, sub: [shareDay(memory.data.date), memory.data.place].filter(Boolean).join(' · '), tab: 'memories' }} />
           <button className="button small danger" onClick={remove} disabled={busy}>
             {t('Delete')}
           </button>

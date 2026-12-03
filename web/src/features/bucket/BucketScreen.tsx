@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { canDoOn, DAY_PRESETS, DAY_SHORT, daysLabel, type Days } from './bucketDays'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
@@ -362,6 +364,7 @@ function DoneSheet({ item, onClose, onChanged }: { item: Item<BucketData>; onClo
           </>
         )}
         {(error || picker.error) && <p className="error">{error ?? picker.error}</p>}
+        <ShareInChat share={{ kind: 'bucket', id: item.id, emoji: d.emoji || '🪣', title: d.title, sub: d.done ? `✅ ${shareDay(d.doneOn)}` : t(d.category), tab: 'bucket' }} />
         <button className="button danger" onClick={remove} disabled={busy}>
           {t('Delete')}
         </button>

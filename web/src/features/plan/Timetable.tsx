@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { Field } from '../../components/Field'
 import { STATUS_PRESETS, suggestStatus } from '../status/statusLogic'
@@ -484,6 +486,7 @@ function EventForm({ space, draft, onDone }: { space: Space; draft: Draft; onDon
       <button className="button primary" disabled={busy}>
         {busy ? t('Saving…') : item ? t('Save') : t('Add')}
       </button>
+      {item && <ShareInChat share={{ kind: 'event', id: item.id, emoji: '📅', title: item.data.title, sub: `${shareDay(item.data.date)} ${item.data.start}–${item.data.end}`, tab: 'plan' }} />}
       {item && (
         <button type="button" className="button danger" onClick={remove} disabled={busy}>
           {t('Delete')}

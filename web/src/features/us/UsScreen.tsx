@@ -803,6 +803,13 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
           <span className="shortcut-label">{t('Monthly recap')}</span>
           <span className="muted small">{t('Our {month}', { month: monthName(previousMonth(today)) })}</span>
         </button>
+        <button className="card shortcut" onClick={() => goTo('notes')}>
+          <span className="shortcut-emoji" aria-hidden>
+            📝
+          </span>
+          <span className="shortcut-label">{t('Notes')}</span>
+          <span className="muted small">{t('Just for me, or shared')}</span>
+        </button>
         <button className="card shortcut" onClick={() => goTo('trips')}>
           <span className="shortcut-emoji" aria-hidden>
             ✈️

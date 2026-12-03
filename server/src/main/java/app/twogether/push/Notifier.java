@@ -77,6 +77,12 @@ public class Notifier {
                 } else if (data.path("viewOnce").asBoolean(false)) {
                     body = "📸 View-once photo";
                     bodyZh = "📸 一次性照片";
+                } else if (data.has("share")) {
+                    // Something shared from another screen: "📅 Dinner at Mama's · Sat 6 Dec".
+                    JsonNode sh = data.path("share");
+                    String sub = sh.path("sub").asString("");
+                    body = sh.path("emoji").asString("🔗") + " " + sh.path("title").asString("") + (sub.isBlank() ? "" : " · " + sub);
+                    bodyZh = body;
                 } else if (data.has("avatar")) {
                     String[] act = AVATAR_ACTIONS.getOrDefault(data.path("avatar").path("action").asString(""), new String[] {"💕", "sent you some love", "给你送来了爱"});
                     body = act[0] + " " + act[1];
@@ -352,6 +358,11 @@ public class Notifier {
                     return; // a saved monthly recap, not news
                 }
                 activity(from, new PushService.Message("📸 " + name + " added a memory", title, "📸 " + name + " 添加了一段回忆", title, "memory"));
+            }
+            case "note" -> {
+                String title = data.path("title").asString("");
+                activity(from, new PushService.Message("📝 " + name + " shared a note", title.isBlank() ? shorten(data.path("body").asString("")) : title,
+                        "📝 " + name + " 分享了一则笔记", title.isBlank() ? shorten(data.path("body").asString("")) : title, "notes"));
             }
             case "todo" -> {
                 String assignee = data.path("assignee").asString("both");

@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { useState } from 'react'
 import { Field } from '../../components/Field'
 import { Sheet } from '../../components/Sheet'
@@ -197,6 +199,7 @@ function PlanSheet({ item, initial, onClose, onSaved }: { item: Item<FoodPlanDat
             {t('Save')}
           </button>
         </div>
+        {item && <ShareInChat share={{ kind: 'food_plan', id: item.id, emoji: '🍲', title: item.data.what, sub: [item.data.where, shareDay(item.data.day || null)].filter(Boolean).join(' · ') || undefined, tab: 'food' }} />}
         {item && (
           <button className="link-button danger-text" onClick={remove} disabled={busy}>
             {t('Remove this plan')}

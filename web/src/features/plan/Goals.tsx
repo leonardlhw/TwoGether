@@ -1,3 +1,4 @@
+import { ShareInChat } from '../../components/ShareInChat'
 import { useCallback, useState, type FormEvent } from 'react'
 import { celebrate, floatText } from '../../lib/motion'
 import { CountUp } from '../../lib/motion'
@@ -325,6 +326,7 @@ function GoalForm(props: { space: Space; currency: string; goal?: Item<GoalData>
       <button className="button primary" disabled={busy}>
         {busy ? t('Saving…') : goal ? t('Save') : t('Add goal')}
       </button>
+      {goal && <ShareInChat share={{ kind: 'goal', id: goal.id, emoji: goal.data.emoji || '🎯', title: goal.data.title, sub: `${goal.data.current} / ${goal.data.target} ${goal.data.unit}`.trim(), tab: 'plan' }} />}
       {goal && (
         <button type="button" className="button danger" onClick={remove} disabled={busy}>
           {t('Delete')}

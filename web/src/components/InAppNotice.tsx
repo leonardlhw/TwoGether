@@ -19,6 +19,8 @@ const PAGE: Record<string, Tab> = {
   sleep: 'sleep',
   memory: 'memories',
   moment: 'moments',
+  notes: 'notes',
+  money: 'money',
 }
 
 /**

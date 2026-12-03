@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { removeWithUndo } from '../../lib/toast'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
@@ -118,6 +120,7 @@ function TripDetail(props: { space: Space; trip: Item<TripData>; onBack: () => v
           {whenText(trip.data)}
         </p>
         <p className="trip-countdown">{phaseLabel(trip.data, today)}</p>
+        <ShareInChat small share={{ kind: 'trip', id: trip.id, emoji: trip.data.emoji || '✈️', title: trip.data.name, sub: [trip.data.destination, hasDates(trip.data) ? `${shareDay(trip.data.start)} – ${shareDay(trip.data.end || trip.data.start)}` : ''].filter(Boolean).join(' · ') || undefined, tab: 'trips' }} />
         <button className="button small" onClick={props.onEdit}>
           {t('Edit trip')}
         </button>

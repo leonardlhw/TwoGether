@@ -1,6 +1,34 @@
 [
   {
     "date": "2026-12-03",
+    "new": [
+      {
+        "en": "Notes: write anything, just for you 🔒 or shared 💞 (you can both edit shared ones). Pin, search, edit and delete",
+        "zh": "笔记：想写什么都可以，只给自己看 🔒 或共享 💞（共享的两人都能改）。可置顶、搜索、编辑和删除"
+      },
+      {
+        "en": "Send a note as a love letter, or share it in chat",
+        "zh": "笔记可以当作情书寄出，或分享到聊天"
+      },
+      {
+        "en": "Share in chat: events, to-dos, goals, trips, expenses, memories, wishes, food plans and more become a card your partner can tap",
+        "zh": "分享到聊天：活动、待办、目标、旅行、支出、回忆、心愿、吃饭计划等，都能变成对方可以点开的卡片"
+      },
+      {
+        "en": "Passcode lock: ask for a 4-digit passcode when the app opens (Settings → Passcode lock)",
+        "zh": "密码锁：打开 App 时要输入 4 位密码（设置 → 密码锁）"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Tapping a field’s label in Chinese now always focuses the right box",
+        "zh": "中文界面下点输入框的标题，现在一定会选中对的输入框"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-03",
     "new": [],
     "fixed": [
       {

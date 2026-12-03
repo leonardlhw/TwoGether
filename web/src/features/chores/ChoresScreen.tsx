@@ -1,3 +1,4 @@
+import { ShareInChat } from '../../components/ShareInChat'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
@@ -390,6 +391,7 @@ function ChoreSheet({ item, space, onClose, onSaved }: { item: Item<ChoreData> |
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
+        {item && <ShareInChat share={{ kind: 'chore', id: item.id, emoji: item.data.emoji || '🧽', title: item.data.title, sub: `+${item.data.points}`, tab: 'chores' }} />}
         {item && (
           <button type="button" className="button danger" onClick={remove} disabled={busy}>
             {t('Delete')}

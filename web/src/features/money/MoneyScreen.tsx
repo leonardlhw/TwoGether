@@ -1,3 +1,5 @@
+import { ShareInChat } from '../../components/ShareInChat'
+import { shareDay } from '../../lib/shareChat'
 import { useCallback, useState, type FormEvent } from 'react'
 import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
@@ -346,6 +348,7 @@ export function ExpenseSheet(props: {
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
+        {item && <ShareInChat share={{ kind: 'expense', id: item.id, emoji: '💸', title: item.data.note || t(item.data.category), sub: `${formatMoney(item.data.amount, props.currency)} · ${shareDay(item.data.date)}`, tab: 'money' }} confirmText={item.visibility === 'private' ? t('This is hidden from {name}. Share it in chat anyway?', { name: other }) : undefined} />}
         {item && (
           <button type="button" className="button danger" onClick={remove} disabled={busy}>
             {t('Delete')}
@@ -578,6 +581,7 @@ export function IncomeSheet(props: { item: Item<IncomeData> | null; initial?: Pa
         <button className="button primary" disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
+        {item && item.owner === props.me && <ShareInChat share={{ kind: 'income', id: item.id, emoji: '💰', title: item.data.note || t(item.data.category), sub: `${formatMoney(item.data.amount, props.currency)} · ${shareDay(item.data.date)}`, tab: 'money' }} />}
         {item && (
           <button type="button" className="button danger" onClick={remove} disabled={busy}>
             {t('Delete')}

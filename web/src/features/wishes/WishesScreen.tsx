@@ -1,3 +1,4 @@
+import { ShareInChat } from '../../components/ShareInChat'
 import { removeWithUndo } from '../../lib/toast'
 import { useCallback, useState } from 'react'
 import { celebrate } from '../../lib/motion'
@@ -233,6 +234,7 @@ function WishSheet(props: { item: Item<WishData> | null; currency: string; onClo
         <button className="button primary" onClick={save} disabled={busy}>
           {busy ? t('Saving…') : t('Save')}
         </button>
+        {props.item && <ShareInChat share={{ kind: 'wish', id: props.item.id, emoji: '🎁', title: props.item.data.title, sub: props.item.data.price ? `${props.currency} ${(props.item.data.price / 100).toFixed(2)}` : undefined, tab: 'wishes' }} />}
         {props.item && (
           <button className="button danger" onClick={remove} disabled={busy}>
             {t('Delete')}

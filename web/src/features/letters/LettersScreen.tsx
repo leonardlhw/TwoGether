@@ -70,6 +70,26 @@ const OPENED_KEY = 'twogether.lettersOpened'
 
 /** The pop-up leaves the letter's id here; Letters opens it. */
 export const OPEN_LETTER_KEY = 'twogether.openLetter'
+const LETTER_DRAFT_KEY = 'twogether.letterDraft'
+
+/** Start a letter with these words (from a note): the Letters screen opens with it ready to send. */
+export function draftLetter(title: string, body: string) {
+  try {
+    sessionStorage.setItem(LETTER_DRAFT_KEY, JSON.stringify({ title: title.slice(0, 60), body: body.slice(0, 8000) }))
+  } catch {
+    // the screen just opens normally
+  }
+}
+
+function takeLetterDraft(): { title: string; body: string } | null {
+  try {
+    const raw = sessionStorage.getItem(LETTER_DRAFT_KEY)
+    sessionStorage.removeItem(LETTER_DRAFT_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
 
 export function openedIds(): string[] {
   try {
@@ -128,7 +148,9 @@ export function openedLabel(d: LetterData): string {
 
 export function LettersScreen({ space }: { space: Space }) {
   const letters = useItems<LetterData>('letter')
-  const [writing, setWriting] = useState(false)
+  // Opened from a note ("Send as a love letter"): start writing with its words.
+  const [draft] = useState(takeLetterDraft)
+  const [writing, setWriting] = useState(!!draft)
   const [reading, setReading] = useState<Item<LetterData> | null>(null)
   const [editingLetter, setEditingLetter] = useState<Item<LetterData> | null>(null)
   // Opened from the "you've got a letter" pop-up: show that letter straight away.
@@ -307,6 +329,7 @@ export function LettersScreen({ space }: { space: Space }) {
         <Sheet title={t('Write a letter')} onClose={closeWrite}>
           <LetterForm
             to={partner.id}
+            draft={draft}
             onSaved={() => {
               setWriting(false)
               letters.reload()
@@ -324,10 +347,10 @@ function startOfDay(date: ISODate): string {
   return new Date(y, m - 1, d).toISOString()
 }
 
-function LetterForm({ to, item, onSaved }: { to: string; item?: Item<LetterData>; onSaved: () => void }) {
+function LetterForm({ to, item, draft, onSaved }: { to: string; item?: Item<LetterData>; draft?: { title: string; body: string } | null; onSaved: () => void }) {
   const d = item?.data
-  const [title, setTitle] = useState(d?.title ?? '')
-  const [body, setBody] = useState(d?.body ?? '')
+  const [title, setTitle] = useState(d?.title ?? draft?.title ?? '')
+  const [body, setBody] = useState(d?.body ?? draft?.body ?? '')
   const [openOn, setOpenOn] = useState(d && !d.openWhen ? d.openOn : todayISO())
   const [mode, setMode] = useState<'date' | 'when'>(d?.openWhen ? 'when' : 'date')
   const [when, setWhen] = useState(d?.openWhen ?? OPEN_WHEN[0])
