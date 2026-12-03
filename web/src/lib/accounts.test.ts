@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balances, movements, personTotals, type AccountData, type TransferData } from './accounts'
+import { balances, epfParts, movements, personTotals, splitEpf, type AccountData, type TransferData } from './accounts'
 import type { Item } from './types'
 
 const item = <T,>(id: string, kind: string, owner: string, data: T, createdAt = '2026-12-01T00:00:00Z'): Item<T> => ({ id, kind, owner, visibility: 'shared', data, createdAt, updatedAt: createdAt })
@@ -29,7 +29,7 @@ describe('accounts', () => {
 
   it('splits what each person has from what they owe on credit cards', () => {
     const b = balances(accounts, expenses, incomes, transfers)
-    expect(personTotals(accounts, b, 'a')).toEqual({ have: 1037_00 + 38_00, owe: 80_00, net: 1037_00 + 38_00 - 80_00 })
+    expect(personTotals(accounts, b, 'a')).toEqual({ have: 1037_00 + 38_00, owe: 80_00, net: 1037_00 + 38_00 - 80_00, aside: 0 })
     expect(personTotals(accounts, b, 'b').net).toBe(30_00)
   })
 
@@ -42,5 +42,34 @@ describe('accounts', () => {
       ['income', 1000_00],
     ].sort(() => 0))
     expect(m.find((x) => x.id === 't1')?.label).toBe('→ tng')
+  })
+
+  it('leaves set-aside accounts (EPF) out of the total but keeps their balance', () => {
+    const list = [acc('bank', 'a', 100_00), { ...acc('epf', 'a', 5000_00, 'EPF'), data: { name: 'EPF', type: 'EPF', start: 5000_00, excluded: true } }]
+    const b = balances(list, [], [], [])
+    expect(personTotals(list, b, 'a')).toEqual({ have: 100_00, owe: 0, net: 100_00, aside: 5000_00 })
+  })
+
+  it('moves a pay-back into my partner’s account, and names who sent money', () => {
+    const settle = item('s1', 'expense', 'a', { amount: 20_00, note: 'Settle up', category: 'Settle up', paidBy: 'a', split: 'other' as const, date: '2026-12-03', accountId: 'bank', toAccountId: 'hers', toMember: 'b' })
+    const sent = item<TransferData>('t9', 'transfer', 'a', { from: 'bank', to: null, toMember: 'b', amount: 5_00, date: '2026-12-03', note: '' })
+    const b = balances(accounts, [settle], [], [sent])
+    expect(b.get('bank')).toBe(100_00 - 20_00 - 5_00)
+    expect(b.get('hers')).toBe(20_00 + 20_00)
+    const people = (id: string) => (id === 'a' ? 'Alex' : 'Sam')
+    expect(movements('hers', [settle], [], [sent], (id) => id, people)[0].label).toBe('← Alex')
+    expect(movements('bank', [settle], [], [sent], (id) => id, people).find((m) => m.id === 't9')?.label).toBe('→ Sam')
+  })
+
+  it('splits money into EPF 75 / 15 / 10, takes it out of Flexible only, and fixes each part', () => {
+    expect(splitEpf(1000_00)).toEqual({ retirement: 750_00, sejahtera: 150_00, flexible: 100_00 })
+    expect(splitEpf(1)).toEqual({ retirement: 1, sejahtera: 0, flexible: 0 })
+    const epf = item<AccountData>('epf', 'account', 'a', { name: 'EPF', type: 'EPF', start: 600_00, excluded: true, epf: { retirement: 400_00, sejahtera: 100_00, flexible: 100_00 } })
+    const pay = item('i', 'income', 'a', { amount: 200_00, note: '', category: 'EPF', date: '2026-12-01', accountId: 'epf' })
+    const out = item<TransferData>('t', 'transfer', 'a', { from: 'epf', to: 'bank', amount: 50_00, date: '2026-12-02', note: '' })
+    const fix = item<TransferData>('f', 'transfer', 'a', { from: null, to: 'epf', amount: 10_00, date: '2026-12-03', note: '', parts: { retirement: 0, sejahtera: 10_00, flexible: 0 } })
+    const parts = epfParts(epf, [], [pay], [out, fix])
+    expect(parts).toEqual({ retirement: 550_00, sejahtera: 140_00, flexible: 70_00 })
+    expect(balances([epf], [], [pay], [out, fix]).get('epf')).toBe(parts.retirement + parts.sejahtera + parts.flexible)
   })
 })

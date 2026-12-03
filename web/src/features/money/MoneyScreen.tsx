@@ -36,7 +36,7 @@ import { takeIntent } from '../../lib/intent'
 import { BillsCard } from './BillsCard'
 import { CategoryPicker } from './CategoryPicker'
 import { YearCard } from './YearCard'
-import { AccountPicker, AccountsTab, MoneyTotals } from './AccountsTab'
+import { AccountPicker, AccountsTab, MoneyTotals, TransferSheet, type AccountsProps } from './AccountsTab'
 import { accountIcon, lastAccount, rememberAccount, type AccountData, type TransferData, type WithAccount } from '../../lib/accounts'
 
 type Section = 'overview' | 'spending' | 'income' | 'accounts'
@@ -84,7 +84,7 @@ export function MoneyScreen({ space }: { space: Space }) {
       {section === 'overview' && (
         <>
           <MoneyTotals {...accountsProps} onOpen={() => setSection('accounts')} />
-          {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} />}
+          {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} accountsProps={accountsProps} />}
           <SavingsCard expenses={list} incomes={incomeList} budget={budget} budgetItem={budgetItem} onSaved={budgets.reload} />
           <div className="month-nav">
             <button className="button small" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={t('Previous month')}>
@@ -130,12 +130,19 @@ export function MoneyScreen({ space }: { space: Space }) {
   )
 }
 
-function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Member; currency: string; onChange: () => void }) {
+function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Member; currency: string; onChange: () => void; accountsProps: AccountsProps }) {
   const { list, me, partner, currency } = props
   const owed = balance(list, me.id, partner.id)
   const { busy, error, run } = useSubmit()
+  const [sending, setSending] = useState(false)
+  const myAccounts = props.accountsProps.accounts.some((a) => a.owner === me.id && !a.data.archived)
 
   async function settle() {
+    // I owe and have accounts: pay back from one of them (into theirs), like a transfer.
+    if (owed < 0 && myAccounts) {
+      setSending(true)
+      return
+    }
     // The one who owes pays the other back: recorded as a payment "for the other person".
     const data: ExpenseData = {
       amount: Math.abs(owed),
@@ -168,6 +175,7 @@ function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Me
         </>
       )}
       {error && <p className="error">{error}</p>}
+      {sending && <TransferSheet {...props.accountsProps} from={null} toPartner amount={Math.abs(owed)} onClose={() => setSending(false)} />}
     </section>
   )
 }
@@ -292,7 +300,7 @@ export function ExpenseSheet(props: {
             )}
           </>
         )}
-        <AccountPicker accounts={accountList} owner={split === 'personal' ? item?.owner ?? me.id : paidBy} value={accountId} onChange={setAccountId} label={t('Paid from')} />
+        <AccountPicker accounts={accountList} owner={split === 'personal' ? item?.owner ?? me.id : paidBy} value={accountId} onChange={setAccountId} label={t('Paid from')} spending />
         <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         <div className="field">
           <span className="field-label">🧾 {t('Receipt (optional)')}</span>

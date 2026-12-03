@@ -3,6 +3,25 @@
     "date": "2026-12-03",
     "new": [
       {
+        "en": "Money → Accounts: mark an account “Don’t count in the total” (EPF, fixed deposit…). Its balance is still shown, set aside",
+        "zh": "记账 → 账户：可以把账户设为“不计入总额”（EPF、定期存款…），余额照样显示"
+      },
+      {
+        "en": "EPF accounts: money in is split 75% Retirement, 15% Sejahtera, 10% Flexible automatically, and only Flexible can be taken out",
+        "zh": "EPF 账户：存入的钱自动分成 75% 退休户口、15% 福利户口、10% 灵活户口，只能从灵活户口提取"
+      },
+      {
+        "en": "Send money to your partner from your account into theirs. It can pay back what you owe, and they get a notification",
+        "zh": "可以从你的账户转钱到对方的账户，可以用来还欠对方的钱，对方会收到通知"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-03",
+    "new": [
+      {
         "en": "Money → Accounts: add your bank, cards, e-wallets, cash (or your own types). Pick which account each spending or income used, move money between accounts, and fix a balance to match your bank",
         "zh": "记账 → 账户：添加银行、卡、电子钱包、现金（也可以自定义类型）。记支出或收入时选用哪个账户，账户之间可以转账，也能校正余额跟银行一致"
       },

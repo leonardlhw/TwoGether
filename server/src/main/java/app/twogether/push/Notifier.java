@@ -274,7 +274,26 @@ public class Notifier {
                 }
             }
             case "water" -> waterGoal(item, from, name);
+            case "transfer" -> {
+                // Money sent to my partner (not between my own accounts, not a balance fix).
+                String to = data.path("toMember").asString("");
+                if (!to.isBlank() && !to.equals(from.id().toString()) && data.path("amount").asLong(0) > 0) {
+                    String amount = money(from.spaceId(), data.path("amount").asLong(0));
+                    String note = data.path("note").asString("");
+                    partners(from).filter(id -> id.toString().equals(to)).forEach(id -> push.notify(id, new PushService.Message(
+                            "💸 " + name + " sent you " + amount, note.isBlank() ? "Check your account" : note,
+                            "💸 " + name + " 转给你 " + amount, note.isBlank() ? "去看看你的账户" : note, "money")));
+                }
+            }
             case "expense" -> {
+                if ("Settle up".equals(data.path("category").asString("")) && !data.path("toMember").asString("").isBlank()) {
+                    String to = data.path("toMember").asString("");
+                    String amount = money(from.spaceId(), data.path("amount").asLong(0));
+                    partners(from).filter(id -> id.toString().equals(to)).forEach(id -> push.notify(id, new PushService.Message(
+                            "💸 " + name + " paid you back " + amount, "Settled up 🤝",
+                            "💸 " + name + " 还了你 " + amount, "两清啦 🤝", "money")));
+                    return;
+                }
                 if ("personal".equals(data.path("split").asString("")) || "Settle up".equals(data.path("category").asString(""))) {
                     return;
                 }

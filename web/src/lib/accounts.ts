@@ -2,7 +2,10 @@ import type { ExpenseData, IncomeData } from './money'
 import type { Item } from './types'
 
 /** Account types offered first; people can type their own too. */
-export const ACCOUNT_TYPES = ['Bank', 'Debit card', 'Credit card', 'E-wallet', 'Cash', 'Savings', 'Investment'] as const
+export const ACCOUNT_TYPES = ['Bank', 'Debit card', 'Credit card', 'E-wallet', 'Cash', 'Savings', 'Investment', 'EPF'] as const
+
+/** Types that usually aren't money you can use now, so they start out not counted in the total. */
+export const SET_ASIDE_TYPES = ['EPF']
 
 const ICONS: Record<string, string> = {
   Bank: '🏦',
@@ -12,6 +15,7 @@ const ICONS: Record<string, string> = {
   Cash: '💵',
   Savings: '🐷',
   Investment: '📈',
+  EPF: '🏛️',
 }
 
 /** One place money sits: a bank account, a card, an e-wallet, cash… Whose it is = the item's owner. */
@@ -25,6 +29,10 @@ export interface AccountData {
   icon?: string
   /** Hidden from the lists, kept for history. */
   archived?: boolean
+  /** Not counted in my / our total (EPF, money locked away…); still shown with its own balance. */
+  excluded?: boolean
+  /** EPF only: what was in each of its three accounts when added (cents). `start` is their sum. */
+  epf?: EpfParts
 }
 
 /**
@@ -33,14 +41,20 @@ export interface AccountData {
  */
 export interface TransferData {
   from: string | null
-  to: string
+  /** The account it went into; null when sent to my partner without picking their account. */
+  to: string | null
+  /** Sent to my partner: who (so they're told, and it shows for them without an account). */
+  toMember?: string
   /** Cents; above zero except for a correction. */
   amount: number
   date: string
   note: string
+  /** EPF balance fix: the change in each of its three accounts (adds up to `amount`). */
+  parts?: EpfParts
 }
 
-export type WithAccount<T> = T & { accountId?: string | null }
+/** A spending / income record tied to an account. A settle-up may also name the account it was paid into. */
+export type WithAccount<T> = T & { accountId?: string | null; toAccountId?: string | null; toMember?: string }
 
 export function accountIcon(a: AccountData): string {
   return a.icon || ICONS[a.type] || '👛'
@@ -61,7 +75,10 @@ export function balances(
   const add = (id: string | null | undefined, cents: number) => {
     if (id && out.has(id)) out.set(id, out.get(id)! + cents)
   }
-  for (const e of expenses) add(e.data.accountId, -e.data.amount)
+  for (const e of expenses) {
+    add(e.data.accountId, -e.data.amount)
+    add(e.data.toAccountId, e.data.amount) // paid back into my partner's account
+  }
   for (const i of incomes) add(i.data.accountId, i.data.amount)
   for (const tr of transfers) {
     add(tr.data.from, -tr.data.amount)
@@ -70,17 +87,22 @@ export function balances(
   return out
 }
 
-/** One person's money: what's in their accounts, what they owe on credit cards, and the two together. */
+/**
+ * One person's money: what's in their accounts, what they owe on credit cards, and the two together.
+ * Accounts set aside (EPF…) aren't in any of these; `aside` is their total, shown on its own.
+ */
 export function personTotals(accounts: Item<AccountData>[], bal: Map<string, number>, owner: string) {
   let have = 0
   let owe = 0
+  let aside = 0
   for (const a of accounts) {
     if (a.owner !== owner) continue
     const b = bal.get(a.id) ?? 0
-    if (isCredit(a.data)) owe -= b
+    if (a.data.excluded) aside += b
+    else if (isCredit(a.data)) owe -= b
     else have += b
   }
-  return { have, owe, net: have - owe }
+  return { have, owe, net: have - owe, aside }
 }
 
 export interface Movement {
@@ -101,10 +123,12 @@ export function movements(
   incomes: Item<WithAccount<IncomeData>>[],
   transfers: Item<TransferData>[],
   nameOf: (accountId: string) => string,
+  personOf: (member: string) => string = () => '',
 ): Movement[] {
   const out: Movement[] = []
   for (const e of expenses) {
     if (e.data.accountId === accountId) out.push({ id: e.id, date: e.data.date, createdAt: e.createdAt, amount: -e.data.amount, label: e.data.note || e.data.category, what: 'expense', item: e })
+    if (e.data.toAccountId === accountId) out.push({ id: `${e.id}-in`, date: e.data.date, createdAt: e.createdAt, amount: e.data.amount, label: `← ${personOf(e.owner)}`, what: 'transfer', item: e })
   }
   for (const i of incomes) {
     if (i.data.accountId === accountId) out.push({ id: i.id, date: i.data.date, createdAt: i.createdAt, amount: i.data.amount, label: i.data.note || i.data.category, what: 'income', item: i })
@@ -112,14 +136,21 @@ export function movements(
   for (const tr of transfers) {
     const d = tr.data
     if (d.to !== accountId && d.from !== accountId) continue
-    if (!d.from) {
+    if (!d.from && d.to) {
       out.push({ id: tr.id, date: d.date, createdAt: tr.createdAt, amount: d.amount, label: d.note, what: 'fix', item: tr })
     } else {
       const into = d.to === accountId
-      out.push({ id: tr.id, date: d.date, createdAt: tr.createdAt, amount: into ? d.amount : -d.amount, label: d.note || (into ? `← ${nameOf(d.from)}` : `→ ${nameOf(d.to)}`), what: 'transfer', item: tr })
+      out.push({ id: tr.id, date: d.date, createdAt: tr.createdAt, amount: into ? d.amount : -d.amount, label: transferLabel(d, into, tr.owner, nameOf, personOf), what: 'transfer', item: tr })
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+}
+
+/** "→ Touch n Go", "→ Sam", "← Sam · Top up"… */
+function transferLabel(d: TransferData, into: boolean, by: string, nameOf: (id: string) => string, personOf: (m: string) => string): string {
+  const other = d.toMember ? (into ? personOf(by) : personOf(d.toMember)) : into ? nameOf(d.from!) : nameOf(d.to!)
+  const arrow = `${into ? '←' : '→'} ${other}`
+  return d.note ? `${arrow} · ${d.note}` : arrow
 }
 
 /** Accounts someone can pick, theirs first by most used, without archived ones (unless already picked). */
@@ -144,4 +175,54 @@ export function rememberAccount(kind: 'expense' | 'income', id: string | null | 
   } catch {
     // private mode: just don't remember
   }
+}
+
+/** EPF (KWSP): its three accounts. */
+export interface EpfParts {
+  /** Akaun Persaraan: locked until retirement. */
+  retirement: number
+  /** Akaun Sejahtera: housing, education, health… */
+  sejahtera: number
+  /** Akaun Fleksibel: can be taken out any time. */
+  flexible: number
+}
+
+export const isEpf = (a: AccountData) => a.type === 'EPF'
+
+/** New money into EPF is split 75% / 15% / 10% (KWSP, since May 2024). */
+export function splitEpf(cents: number): EpfParts {
+  const retirement = Math.round(cents * 0.75)
+  const sejahtera = Math.round(cents * 0.15)
+  return { retirement, sejahtera, flexible: cents - retirement - sejahtera }
+}
+
+/**
+ * An EPF account's three balances now: its start, each payment in split 75/15/10, and anything
+ * taken out from Flexible (the only one you can withdraw from freely).
+ */
+export function epfParts(
+  account: Item<AccountData>,
+  expenses: Item<WithAccount<ExpenseData>>[],
+  incomes: Item<WithAccount<IncomeData>>[],
+  transfers: Item<TransferData>[],
+): EpfParts {
+  const p: EpfParts = account.data.epf ? { ...account.data.epf } : splitEpf(account.data.start ?? 0)
+  const add = (x: EpfParts) => {
+    p.retirement += x.retirement
+    p.sejahtera += x.sejahtera
+    p.flexible += x.flexible
+  }
+  const id = account.id
+  for (const i of incomes) if (i.data.accountId === id) add(splitEpf(i.data.amount))
+  for (const e of expenses) {
+    if (e.data.toAccountId === id) add(splitEpf(e.data.amount))
+    if (e.data.accountId === id) p.flexible -= e.data.amount
+  }
+  for (const tr of transfers) {
+    const d = tr.data
+    if (d.to === id && !d.from) add(d.parts ?? (d.amount >= 0 ? splitEpf(d.amount) : { retirement: 0, sejahtera: 0, flexible: d.amount }))
+    else if (d.to === id) add(splitEpf(d.amount))
+    if (d.from === id) p.flexible -= d.amount
+  }
+  return p
 }

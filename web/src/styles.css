@@ -6241,3 +6241,8 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .report-chips .chip { cursor: default; }
 .report-note { text-align: center; padding: 0 12px; }
 .account-row .tag, .money-row .tag { white-space: nowrap; }
+.epf-fields { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.epf-fields legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.epf-parts li { grid-template-columns: 1fr auto; row-gap: 4px; }
+.epf-parts li > span:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-weight: 600; }
+.epf-parts li > span:first-child .muted { font-weight: 400; }

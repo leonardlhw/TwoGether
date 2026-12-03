@@ -282,7 +282,7 @@ function BillSheet(props: { type: Kind; space: Space; item: Item<BillData> | nul
           </div>
         )}
         <CategoryPicker value={category} options={income ? INCOME_CATEGORIES : CATEGORIES} used={props.used} onChange={setCategory} />
-        <AccountPicker accounts={accountList} owner={income || split === 'personal' ? (item?.owner ?? space.me) : paidBy} value={accountId} onChange={setAccountId} label={income ? t('Went into') : t('Paid from')} />
+        <AccountPicker accounts={accountList} owner={income || split === 'personal' ? (item?.owner ?? space.me) : paidBy} value={accountId} onChange={setAccountId} label={income ? t('Went into') : t('Paid from')} spending={!income} />
         {partner && !income && (
           <>
             <div className="field">
