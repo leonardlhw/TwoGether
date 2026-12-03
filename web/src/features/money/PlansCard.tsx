@@ -12,6 +12,7 @@ import { formatDate, todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { CATEGORIES, formatMoney, INCOME_CATEGORIES, parseAmount, type ExpenseData } from '../../lib/money'
+import { useBalanceText, useBalancesShown } from '../../lib/hideMoney'
 import { planTotals, sortPlans, type MoneyPlanData } from '../../lib/moneyPlan'
 import type { Item, Member, Space } from '../../lib/types'
 import { AccountPicker, type AccountsProps } from './AccountsTab'
@@ -32,7 +33,8 @@ export function PlansCard(props: { space: Space; accountsProps: AccountsProps; t
   const { space, type } = props
   const { currency } = props.accountsProps
   const plans = useItems<MoneyPlanData>('money_plan')
-  const bm = (cents: number) => formatMoney(cents, currency)
+  const bm = useBalanceText(currency)
+  const [shownBal] = useBalancesShown()
   const [editing, setEditing] = useState<Item<MoneyPlanData> | 'new' | null>(null)
   const [doing, setDoing] = useState<Item<MoneyPlanData> | null>(null)
   const me = space.members.find((m) => m.id === space.me)!
@@ -96,7 +98,7 @@ export function PlansCard(props: { space: Space; accountsProps: AccountsProps; t
           )}
           {hasAccounts && mine.inCount + mine.outCount > 0 && (
             <p className="plan-after small">
-              {t('My money now {now} → after these {after}', { now: bm(now), after: `${unsure ? '~' : ''}${bm(after)}` })}
+              {t('My money now {now} → after these {after}', { now: bm(now), after: `${unsure && shownBal ? '~' : ''}${bm(after)}` })}
             </p>
           )}
           <ul className="list money-list">

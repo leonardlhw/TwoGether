@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import { formatMoney } from './money'
 
 /**
- * Our total money hidden behind ••••, like banking and e-wallet apps, until I tap the eye
- * (each account and each of us always show). Per phone
+ * Balances hidden behind ••••, like banking and e-wallet apps, until I tap the eye. Per phone
  * (someone looking over my shoulder is a this-phone thing), hidden until I choose to show them.
  */
 const KEY = 'twogether.showBalances'
@@ -43,3 +43,8 @@ export function useBalancesShown(): [boolean, () => void] {
 /** "RM ••••••" in place of an amount. */
 export const hiddenMoney = (currency: string) => `${currency} ••••••`
 
+/** formatMoney for a balance: the amount when shown, "RM ••••••" when hidden. */
+export function useBalanceText(currency: string): (cents: number) => string {
+  const [on] = useBalancesShown()
+  return (cents) => (on ? formatMoney(cents, currency) : hiddenMoney(currency))
+}

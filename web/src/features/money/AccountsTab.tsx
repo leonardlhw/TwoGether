@@ -25,7 +25,7 @@ import { DayHead } from '../../components/DayHead'
 import { dayGroups, dayTotals } from '../../lib/dayGroups'
 import { t } from '../../lib/i18n'
 import { CountUp } from '../../lib/motion'
-import { hiddenMoney, useBalancesShown } from '../../lib/hideMoney'
+import { hiddenMoney, useBalanceText, useBalancesShown } from '../../lib/hideMoney'
 import { balance as debtBetween, formatMoney, parseAmount, SETTLE_UP, type ExpenseData, type IncomeData } from '../../lib/money'
 import { Segmented } from '../../components/Segmented'
 import type { Item, Space } from '../../lib/types'
@@ -44,7 +44,7 @@ export interface AccountsProps {
 /** Where our money is: each account's balance, each of us, and both together. */
 export function AccountsTab(props: AccountsProps) {
   const { space, currency, accounts } = props
-  const bm = (cents: number) => formatMoney(cents, currency)
+  const bm = useBalanceText(currency)
   const [adding, setAdding] = useState(false)
   const [moving, setMoving] = useState(false)
   const [open, setOpen] = useState<Item<AccountData> | null>(null)
@@ -124,9 +124,8 @@ export function AccountsTab(props: AccountsProps) {
 /** "Our money": both of us together, then each of us. Also shown on the Overview. */
 export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
   const { space, currency, accounts } = props
-  // Only the total hides behind the eye; each of us and each account always show.
   const [on, flip] = useBalancesShown()
-  const bm = (cents: number) => formatMoney(cents, currency)
+  const bm = useBalanceText(currency)
   if (accounts.length === 0) return null
   const bal = balances(accounts, props.expenses, props.incomes, props.transfers)
   const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1)).map((m) => ({ m, ...personTotals(accounts, bal, m.id) }))
@@ -144,7 +143,7 @@ export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
             <li key={p.m.id}>
               <span>{p.m.id === space.me ? t('Me') : p.m.displayName}</span>
               <span className="bar" aria-hidden>
-                <span className={p.net < 0 ? 'over' : ''} style={{ width: `${(Math.abs(p.net) / most) * 100}%` }} />
+                <span className={p.net < 0 ? 'over' : ''} style={{ width: on ? `${(Math.abs(p.net) / most) * 100}%` : '0%' }} />
               </span>
               <span className="num">{bm(p.net)}</span>
             </li>
@@ -279,6 +278,7 @@ function AccountSheet(props: { item: Item<AccountData> | null; space: Space; cur
 
 function AccountDetail(props: AccountsProps & { account: Item<AccountData>; balance: number; onClose: () => void }) {
   const { account: a, currency, space } = props
+  const [on, flip] = useBalancesShown()
   const mine = a.owner === space.me
   const [mode, setMode] = useState<null | 'edit' | 'fix' | 'move'>(null)
   const [shown, setShown] = useState(20)
@@ -311,7 +311,10 @@ function AccountDetail(props: AccountsProps & { account: Item<AccountData>; bala
       <div className="form">
         <div className="account-balance">
           <span className="muted small">{isCredit(a.data) && props.balance < 0 ? t('Owing') : t('Balance')}</span>
-          <strong className={props.balance < 0 ? 'warn-text' : undefined}>{formatMoney(isCredit(a.data) ? Math.abs(props.balance) : props.balance, currency)}</strong>
+          <button type="button" className="balance-reveal" onClick={flip} aria-label={on ? t('Hide balances') : t('Show balances')}>
+            <strong className={on && props.balance < 0 ? 'warn-text' : undefined}>{on ? formatMoney(isCredit(a.data) ? Math.abs(props.balance) : props.balance, currency) : hiddenMoney(currency)}</strong>
+            <span aria-hidden>{on ? '🙈' : '👁️'}</span>
+          </button>
           <span className="muted small">{t(a.data.type)}</span>
         </div>
         {isEpf(a.data) && <EpfBreakdown parts={epfParts(a, props.expenses, props.incomes, props.transfers)} currency={currency} />}
@@ -637,7 +640,7 @@ function EpfFields(props: { parts: PartsText; onChange: (p: PartsText) => void; 
 
 /** EPF's three accounts, with what each is for. */
 function EpfBreakdown({ parts, currency }: { parts: EpfParts; currency: string }) {
-  const bm = (cents: number) => formatMoney(cents, currency)
+  const bm = useBalanceText(currency)
   const total = Math.max(1, parts.retirement + parts.sejahtera + parts.flexible)
   const notes: Record<keyof EpfParts, string> = {
     retirement: 'Locked until you retire (55)',

@@ -5,8 +5,8 @@
     "fixed": [],
     "ui": [
       {
-        "en": "Money: the eye now hides only the total (“Our money”). Each person, each account, Coming up and the versus card always show their amounts",
-        "zh": "记账：小眼睛现在只隐藏总额（「我们的钱」）。每个人、每个账户、待付待收和对比卡片的金额都会直接显示"
+        "en": "Money: the eye hides our total and every account balance (Overview and Accounts); spending, income and account history amounts always show",
+        "zh": "记账：小眼睛会隐藏总额和每个账户的余额（总览和账户页）；支出、收入和账户记录的金额照常显示"
       },
       {
         "en": "Money: spending, income and account history are listed under each day (Today · Wed, Yesterday…), with that day’s total",
