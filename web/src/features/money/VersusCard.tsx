@@ -1,5 +1,6 @@
 import { Avatar } from '../avatar/Avatar'
 import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
+import { hiddenMoney, useBalancesShown } from '../../lib/hideMoney'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { formatMoney } from '../../lib/money'
@@ -21,12 +22,15 @@ export interface VersusPerson {
  */
 export function VersusCard({ me, them, month, currency }: { me: VersusPerson; them: VersusPerson; month: string; currency: string }) {
   const avatars = useItems<AvatarData>('avatar')
+  const [shownBal] = useBalancesShown()
   const rows = [
     { key: 'income', emoji: '💰', label: t('Income'), a: me.income, b: them.income },
     { key: 'spent', emoji: '💸', label: t('Spending'), a: me.spent, b: them.spent },
     { key: 'left', emoji: '🐷', label: t('Left over'), a: me.income - me.spent, b: them.income - them.spent },
     ...(me.balance != null || them.balance != null ? [{ key: 'balance', emoji: '🏦', label: t('Money now'), a: me.balance ?? 0, b: them.balance ?? 0 }] : []),
   ]
+  // "Money now" is a balance: hidden with the others until the eye is tapped.
+  const hide = (key: string) => key === 'balance' && !shownBal
   const face = (m: Member, i: number) => (
     <span className="vs-face">
       <Avatar data={avatarOf(avatars.data, m.id, i, m.gender)} full={false} />
@@ -59,10 +63,10 @@ export function VersusCard({ me, them, month, currency }: { me: VersusPerson; th
             </p>
             <div className="vs-nums">
               <span className={r.a < 0 ? 'negative' : undefined}>
-                <strong>{formatMoney(r.a, currency)}</strong> <span className="muted">{pa}%</span>
+                <strong>{hide(r.key) ? hiddenMoney(currency) : formatMoney(r.a, currency)}</strong> <span className="muted">{pa}%</span>
               </span>
               <span className={r.b < 0 ? 'negative' : undefined}>
-                <span className="muted">{pb}%</span> <strong>{formatMoney(r.b, currency)}</strong>
+                <span className="muted">{pb}%</span> <strong>{hide(r.key) ? hiddenMoney(currency) : formatMoney(r.b, currency)}</strong>
               </span>
             </div>
             <div className="vs-bar" role="img" aria-label={`${t('Me')} ${pa}%, ${them.member.displayName} ${pb}%`}>

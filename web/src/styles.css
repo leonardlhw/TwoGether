@@ -6295,3 +6295,9 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
   .plan-row .money-row { gap: 8px; }
   .plan-row .money-row .num { font-size: 0.85rem; }
 }
+
+/* ───── Hidden balances (tap the eye) ───── */
+.money-totals-wrap { position: relative; }
+.money-totals-wrap > .card { width: 100%; }
+.money-eye { position: absolute; top: 10px; right: 10px; font-size: 1.15rem; }
+.balance-reveal { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 2px 6px; }

@@ -23,6 +23,7 @@ import { api } from '../../lib/api'
 import { formatDate, todayISO } from '../../lib/dates'
 import { t } from '../../lib/i18n'
 import { CountUp } from '../../lib/motion'
+import { hiddenMoney, useBalanceText, useBalancesShown } from '../../lib/hideMoney'
 import { balance as debtBetween, formatMoney, parseAmount, SETTLE_UP, type ExpenseData, type IncomeData } from '../../lib/money'
 import { Segmented } from '../../components/Segmented'
 import type { Item, Space } from '../../lib/types'
@@ -41,6 +42,7 @@ export interface AccountsProps {
 /** Where our money is: each account's balance, each of us, and both together. */
 export function AccountsTab(props: AccountsProps) {
   const { space, currency, accounts } = props
+  const bm = useBalanceText(currency)
   const [adding, setAdding] = useState(false)
   const [moving, setMoving] = useState(false)
   const [open, setOpen] = useState<Item<AccountData> | null>(null)
@@ -70,7 +72,7 @@ export function AccountsTab(props: AccountsProps) {
           <section className="card" key={m.id}>
             <div className="card-head">
               <h2>{mineSelf ? t('My accounts') : t('{name}’s accounts', { name: m.displayName })}</h2>
-              <span className="num">{formatMoney(personTotals(accounts, bal, m.id).net, currency)}</span>
+              <span className="num">{bm(personTotals(accounts, bal, m.id).net)}</span>
             </div>
             {mine.length === 0 ? (
               <p className="muted small">{t('Add your bank, cards, e-wallets and cash to see how much you have.')}</p>
@@ -92,11 +94,11 @@ export function AccountsTab(props: AccountsProps) {
                           </p>
                           <p className="muted small">
                             {t(a.data.type)}
-                            {isEpf(a.data) && ` · ${t('Flexible')} ${formatMoney(epfParts(a, props.expenses, props.incomes, props.transfers).flexible, currency)}`}
+                            {isEpf(a.data) && ` · ${t('Flexible')} ${bm(epfParts(a, props.expenses, props.incomes, props.transfers).flexible)}`}
                           </p>
                         </div>
                         <span className={[b < 0 ? 'num warn-text' : 'num', a.data.excluded ? 'muted' : ''].join(' ')}>
-                          {isCredit(a.data) && b < 0 ? t('owe {amount}', { amount: formatMoney(-b, currency) }) : formatMoney(b, currency)}
+                          {isCredit(a.data) && b < 0 ? t('owe {amount}', { amount: bm(-b) }) : bm(b)}
                         </span>
                         <span className="chevron" aria-hidden>
                           ›
@@ -120,6 +122,8 @@ export function AccountsTab(props: AccountsProps) {
 /** "Our money": both of us together, then each of us. Also shown on the Overview. */
 export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
   const { space, currency, accounts } = props
+  const [on, flip] = useBalancesShown()
+  const bm = useBalanceText(currency)
   if (accounts.length === 0) return null
   const bal = balances(accounts, props.expenses, props.incomes, props.transfers)
   const people = [...space.members].sort((a) => (a.id === space.me ? -1 : 1)).map((m) => ({ m, ...personTotals(accounts, bal, m.id) }))
@@ -129,7 +133,7 @@ export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
     <>
       <p className="hero-label">{people.length > 1 ? t('Our money') : t('My money')}</p>
       <p className="big-number money">
-        <CountUp value={total} format={(n) => formatMoney(Math.round(n), currency)} />
+        {on ? <CountUp value={total} format={(n) => formatMoney(Math.round(n), currency)} /> : hiddenMoney(currency)}
       </p>
       {people.length > 1 && (
         <ul className="bars money-people">
@@ -137,9 +141,9 @@ export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
             <li key={p.m.id}>
               <span>{p.m.id === space.me ? t('Me') : p.m.displayName}</span>
               <span className="bar" aria-hidden>
-                <span className={p.net < 0 ? 'over' : ''} style={{ width: `${(Math.abs(p.net) / most) * 100}%` }} />
+                <span className={p.net < 0 ? 'over' : ''} style={{ width: on ? `${(Math.abs(p.net) / most) * 100}%` : '0%' }} />
               </span>
-              <span className="num">{formatMoney(p.net, currency)}</span>
+              <span className="num">{bm(p.net)}</span>
             </li>
           ))}
         </ul>
@@ -148,7 +152,7 @@ export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
         <p className="muted small">
           {people
             .filter((p) => p.owe > 0)
-            .map((p) => (p.m.id === space.me ? t('You owe {amount} on cards', { amount: formatMoney(p.owe, currency) }) : t('{name} owes {amount} on cards', { name: p.m.displayName, amount: formatMoney(p.owe, currency) })))
+            .map((p) => (p.m.id === space.me ? t('You owe {amount} on cards', { amount: bm(p.owe) }) : t('{name} owes {amount} on cards', { name: p.m.displayName, amount: bm(p.owe) })))
             .join(' · ')}
         </p>
       )}
@@ -157,7 +161,7 @@ export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
           🏛️{' '}
           {people
             .filter((p) => p.aside !== 0)
-            .map((p) => t('{name}: {amount} set aside', { name: p.m.id === space.me ? t('Me') : p.m.displayName, amount: formatMoney(p.aside, currency) }))
+            .map((p) => t('{name}: {amount} set aside', { name: p.m.id === space.me ? t('Me') : p.m.displayName, amount: bm(p.aside) }))
             .join(' · ')}{' '}
           ({t('not counted')})
         </p>
@@ -165,12 +169,23 @@ export function MoneyTotals(props: AccountsProps & { onOpen?: () => void }) {
       <p className="muted small">{t('Accounts marked “Only me” aren’t counted for the other person.')}</p>
     </>
   )
-  return props.onOpen ? (
-    <button className="card hero money-totals tappable" onClick={props.onOpen}>
-      {body}
+  // The eye sits beside the card (not inside the tappable card), like a banking app's.
+  const eye = (
+    <button className="icon-button money-eye" onClick={flip} aria-pressed={on} aria-label={on ? t('Hide balances') : t('Show balances')}>
+      {on ? '🙈' : '👁️'}
     </button>
-  ) : (
-    <section className="card hero money-totals">{body}</section>
+  )
+  return (
+    <div className="money-totals-wrap">
+      {props.onOpen ? (
+        <button className="card hero money-totals tappable" onClick={props.onOpen}>
+          {body}
+        </button>
+      ) : (
+        <section className="card hero money-totals">{body}</section>
+      )}
+      {eye}
+    </div>
   )
 }
 
@@ -261,6 +276,7 @@ function AccountSheet(props: { item: Item<AccountData> | null; space: Space; cur
 
 function AccountDetail(props: AccountsProps & { account: Item<AccountData>; balance: number; onClose: () => void }) {
   const { account: a, currency, space } = props
+  const [on, flip] = useBalancesShown()
   const mine = a.owner === space.me
   const [mode, setMode] = useState<null | 'edit' | 'fix' | 'move'>(null)
   const [shown, setShown] = useState(20)
@@ -292,7 +308,10 @@ function AccountDetail(props: AccountsProps & { account: Item<AccountData>; bala
       <div className="form">
         <div className="account-balance">
           <span className="muted small">{isCredit(a.data) && props.balance < 0 ? t('Owing') : t('Balance')}</span>
-          <strong className={props.balance < 0 ? 'warn-text' : undefined}>{formatMoney(isCredit(a.data) ? Math.abs(props.balance) : props.balance, currency)}</strong>
+          <button type="button" className="balance-reveal" onClick={flip} aria-label={on ? t('Hide balances') : t('Show balances')}>
+            <strong className={on && props.balance < 0 ? 'warn-text' : undefined}>{on ? formatMoney(isCredit(a.data) ? Math.abs(props.balance) : props.balance, currency) : hiddenMoney(currency)}</strong>
+            <span aria-hidden>{on ? '🙈' : '👁️'}</span>
+          </button>
           <span className="muted small">{t(a.data.type)}</span>
         </div>
         {isEpf(a.data) && <EpfBreakdown parts={epfParts(a, props.expenses, props.incomes, props.transfers)} currency={currency} />}
@@ -610,6 +629,7 @@ function EpfFields(props: { parts: PartsText; onChange: (p: PartsText) => void; 
 
 /** EPF's three accounts, with what each is for. */
 function EpfBreakdown({ parts, currency }: { parts: EpfParts; currency: string }) {
+  const bm = useBalanceText(currency)
   const total = Math.max(1, parts.retirement + parts.sejahtera + parts.flexible)
   const notes: Record<keyof EpfParts, string> = {
     retirement: 'Locked until you retire (55)',
@@ -627,7 +647,7 @@ function EpfBreakdown({ parts, currency }: { parts: EpfParts; currency: string }
           <span className="bar" aria-hidden>
             <span style={{ width: `${(Math.max(0, parts[k.key]) / total) * 100}%` }} />
           </span>
-          <span className="num">{formatMoney(parts[k.key], currency)}</span>
+          <span className="num">{bm(parts[k.key])}</span>
         </li>
       ))}
     </ul>

@@ -2435,4 +2435,6 @@ export const zh: Record<string, string> = {
   "Leave at (optional)": "出发时间（可不填）",
   "Back at (optional)": "回来时间（可不填）",
   "Add the trip’s dates and photos from those days will collect here.": "加上旅行日期后，那几天的照片会自动收集在这里。",
+  "Hide balances": "隐藏余额",
+  "Show balances": "显示余额",
 }

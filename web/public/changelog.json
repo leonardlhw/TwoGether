@@ -17,6 +17,10 @@
       {
         "en": "Trips: dates are optional (plan “someday” trips), and you can add when you leave and get back",
         "zh": "旅行：日期可以先不填（“改天去”的旅行），也可以填出发和回来的时间"
+      },
+      {
+        "en": "Money: balances are hidden as RM •••••• like a banking app. Tap 👁️ to show or hide them",
+        "zh": "记账：余额像银行 App 一样显示为 RM ••••••，点 👁️ 显示或隐藏"
       }
     ],
     "fixed": [
