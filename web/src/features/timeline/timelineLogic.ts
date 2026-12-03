@@ -150,3 +150,55 @@ export function timeline(input: TimelineInput, members: string[], day: ISODate):
 }
 
 export const TIMELINE_WORDS = ['Rough', 'Low', 'Okay', 'Good', 'Great', 'Home safe', 'On the way', 'Arrived', 'Shared location', 'Checked in']
+
+/** What someone did in the last `hours` hours (across midnight too), newest first. */
+export function justNow(input: TimelineInput, member: string, now: number, hours = 3): TimelineEvent[] {
+  const since = now - hours * 3_600_000
+  const days = [...new Set([todayISO(new Date(since)), todayISO(new Date(now))])]
+  return days
+    .flatMap((d) => timeline(input, [member], d))
+    .filter((e) => {
+      const at = new Date(e.at).getTime()
+      return at >= since && at <= now + 60_000
+    })
+    .sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/** One day in numbers, for the report: meals, water, sleep, chores, spending, mood. */
+export interface DaySummary {
+  meals: number
+  waterMl: number
+  /** Minutes slept in the sleep that ended this day. */
+  sleptMin: number
+  chores: number
+  points: number
+  spent: number
+  /** Average mood 1–5, or 0 if none. */
+  mood: number
+  things: number
+}
+
+export function daySummary(input: TimelineInput, member: string, day: ISODate): DaySummary {
+  const on = (iso: string | null | undefined) => !!iso && todayISO(new Date(iso)) === day
+  const meals = input.meals.filter((m) => m.data.date === day && (m.data.who === member || m.data.who === 'both')).length
+  const waterMl = input.water.filter((w) => w.owner === member && on(w.createdAt)).reduce((s, w) => s + w.data.ml, 0)
+  const sleptMin = input.sleeps.filter((s) => s.owner === member && s.data.end && on(s.data.end)).reduce((s, x) => s + minutes(x.data.start, x.data.end!), 0)
+  const choreDones = input.choreDones.filter((c) => c.owner === member && on(c.createdAt))
+  const spent = input.expenses
+    .filter((e) => (e.data.paidBy || e.owner) === member && e.data.date === day && e.data.category !== SETTLE_UP)
+    .reduce((s, e) => s + e.data.amount, 0)
+  const moods = input.moods.filter((m) => m.owner === member && on(m.createdAt))
+  const mood = moods.length ? moods.reduce((s, m) => s + m.data.level, 0) / moods.length : 0
+  return {
+    meals,
+    waterMl,
+    sleptMin,
+    chores: choreDones.length,
+    points: choreDones.reduce((s, c) => s + (c.data.points || 0), 0),
+    spent,
+    mood,
+    things: timeline(input, [member], day).length,
+  }
+}
+
+export { duration as durationText, MOOD_FACE }

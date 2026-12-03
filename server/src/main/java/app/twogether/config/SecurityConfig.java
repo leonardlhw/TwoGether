@@ -23,7 +23,7 @@ public class SecurityConfig {
             "default-src 'self'",
             "script-src 'self'",
             "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: blob:",
+            "img-src 'self' data: blob: https://tile.openstreetmap.org",
             "media-src 'self' data: blob:",
             "font-src 'self' data:",
             "connect-src 'self' ws: wss:",

@@ -168,6 +168,9 @@ public class Bills {
         }
         e.put("date", date.toString());
         e.put("billId", bill.id().toString());
+        if (!b.path("accountId").asString("").isBlank()) {
+            e.put("accountId", b.path("accountId").asString(""));
+        }
         var at = Times.now();
         String kind = income ? "income" : "expense";
         items.insert(new Item(UUID.randomUUID(), kind, bill.ownerId(), bill.visibility(), json.writeValueAsString(e), at, at));

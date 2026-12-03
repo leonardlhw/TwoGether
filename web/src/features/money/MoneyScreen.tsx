@@ -36,8 +36,10 @@ import { takeIntent } from '../../lib/intent'
 import { BillsCard } from './BillsCard'
 import { CategoryPicker } from './CategoryPicker'
 import { YearCard } from './YearCard'
+import { AccountPicker, AccountsTab, MoneyTotals } from './AccountsTab'
+import { accountIcon, lastAccount, rememberAccount, type AccountData, type TransferData, type WithAccount } from '../../lib/accounts'
 
-type Section = 'overview' | 'spending' | 'income'
+type Section = 'overview' | 'spending' | 'income' | 'accounts'
 
 export function MoneyScreen({ space }: { space: Space }) {
   const me = space.members.find((m) => m.id === space.me)!
@@ -50,6 +52,8 @@ export function MoneyScreen({ space }: { space: Space }) {
   const incomes = useItems<IncomeData>('income')
   const list = expenses.data ?? []
   const incomeList = incomes.data ?? []
+  const accounts = useItems<AccountData>('account')
+  const transfers = useItems<TransferData>('transfer')
   // Opened from Quick add: go straight to adding an expense.
   const [quickExpense] = useState(() => takeIntent('add-expense'))
   const [section, setSection] = useState<Section>(quickExpense ? 'spending' : 'overview')
@@ -61,6 +65,8 @@ export function MoneyScreen({ space }: { space: Space }) {
     ...personMonth(list, incomeList, m.id, month),
   }))
 
+  const accountsProps = { space, currency: budget.currency, accounts: accounts.data ?? [], expenses: list as Item<WithAccount<ExpenseData>>[], incomes: incomeList as Item<WithAccount<IncomeData>>[], transfers: transfers.data ?? [], onChange: () => { accounts.reload(); transfers.reload(); expenses.reload(); incomes.reload() } }
+
   return (
     <>
       <Segmented
@@ -71,11 +77,13 @@ export function MoneyScreen({ space }: { space: Space }) {
           { value: 'overview', label: t('Overview') },
           { value: 'spending', label: t('Spending') },
           { value: 'income', label: t('Income') },
+          { value: 'accounts', label: t('Accounts') },
         ]}
       />
 
       {section === 'overview' && (
         <>
+          <MoneyTotals {...accountsProps} onOpen={() => setSection('accounts')} />
           {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} />}
           <SavingsCard expenses={list} incomes={incomeList} budget={budget} budgetItem={budgetItem} onSaved={budgets.reload} />
           <div className="month-nav">
@@ -109,9 +117,11 @@ export function MoneyScreen({ space }: { space: Space }) {
         </>
       )}
 
+      {section === 'accounts' && <AccountsTab {...accountsProps} />}
+
       {section === 'income' && (
         <>
-          <AddIncome currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} onAdded={incomes.reload} />
+          <AddIncome me={space.me} currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} onAdded={incomes.reload} />
           <BillsCard type="income" space={space} currency={budget.currency} used={[...new Set(incomeList.map((i) => i.data.category))]} />
           <IncomeList list={incomeList} space={space} currency={budget.currency} onChange={incomes.reload} />
         </>
@@ -196,6 +206,8 @@ export function ExpenseSheet(props: {
   const [paidBy, setPaidBy] = useState(d?.paidBy ?? me.id)
   const [split, setSplit] = useState<Split>(d?.split ?? (partner ? 'equal' : 'personal'))
   const [date, setDate] = useState(d?.date ?? todayISO())
+  const accountList = useItems<AccountData>('account').data ?? []
+  const [accountId, setAccountId] = useState<string | null>(item ? ((d as WithAccount<ExpenseData>)?.accountId ?? null) : ((props.initial as WithAccount<ExpenseData> | undefined)?.accountId ?? lastAccount('expense')))
   const [receiptId, setReceiptId] = useState<string | null>(d?.receiptId ?? null)
   const [viewReceipt, setViewReceipt] = useState(false)
   const receipt = usePhotoPicker((ids) => setReceiptId(ids[0] ?? null), { multiple: false, max: 1600 })
@@ -211,7 +223,11 @@ export function ExpenseSheet(props: {
       return
     }
     const personal = split === 'personal'
-    const data: ExpenseData = { ...item?.data, amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: personal ? item?.owner ?? me.id : paidBy, split, date, receiptId }
+    const payer = personal ? item?.owner ?? me.id : paidBy
+    // The account belongs to whoever paid: drop it if it's someone else's.
+    const acc = accountList.some((a) => a.id === accountId && a.owner === payer) ? accountId : null
+    const data: WithAccount<ExpenseData> = { ...item?.data, amount: cents, note: note.trim(), category: category.trim() || 'Other', paidBy: payer, split, date, receiptId, accountId: acc }
+    if (acc && payer === me.id) rememberAccount('expense', acc)
     const visibility = personal && hidden && partner ? 'private' : 'shared'
     if (await run(() => (item ? api.updateItem(item.id, data, mineItem ? visibility : undefined) : api.addItem('expense', data, visibility)))) {
       props.onSaved()
@@ -276,6 +292,7 @@ export function ExpenseSheet(props: {
             )}
           </>
         )}
+        <AccountPicker accounts={accountList} owner={split === 'personal' ? item?.owner ?? me.id : paidBy} value={accountId} onChange={setAccountId} label={t('Paid from')} />
         <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         <div className="field">
           <span className="field-label">🧾 {t('Receipt (optional)')}</span>
@@ -410,6 +427,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
   const me = props.space.members.find((m) => m.id === props.space.me)!
   const partner = props.space.members.find((m) => m.id !== props.space.me) ?? null
   const used = [...new Set(props.list.map((e) => e.data.category))]
+  const accountName = useAccountName()
   const hiddenMine = props.list.filter((e) => e.owner === props.space.me && e.visibility === 'private')
   const { busy, run } = useSubmit()
 
@@ -457,6 +475,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
                   <p className="muted small">
                     {t(item.data.category)} · {formatDate(item.data.date)} · {t('paid by {name}', { name: name(props.space.members.some((m) => m.id === item.data.paidBy) ? item.data.paidBy : item.owner) })}
                     {item.data.local && ` · ${formatMoney(item.data.local.amount, item.data.local.currency)}`}
+                    {accountName((item.data as WithAccount<ExpenseData>).accountId)}
                   </p>
                 </div>
                 <span className="num">{formatMoney(item.data.amount, props.currency)}</span>
@@ -478,7 +497,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
   )
 }
 
-function AddIncome(props: { currency: string; used: string[]; onAdded: () => void }) {
+function AddIncome(props: { me: string; currency: string; used: string[]; onAdded: () => void }) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   return (
@@ -486,13 +505,13 @@ function AddIncome(props: { currency: string; used: string[]; onAdded: () => voi
       <button className="button primary" onClick={() => setOpen(true)}>
         {t('+ Add income')}
       </button>
-      {open && <IncomeSheet item={null} currency={props.currency} used={props.used} onClose={close} onSaved={props.onAdded} />}
+      {open && <IncomeSheet item={null} me={props.me} currency={props.currency} used={props.used} onClose={close} onSaved={props.onAdded} />}
     </>
   )
 }
 
 /** Add income, or change your own (tap it in the list). */
-function IncomeSheet(props: { item: Item<IncomeData> | null; currency: string; used: string[]; onClose: () => void; onSaved: () => void }) {
+function IncomeSheet(props: { item: Item<IncomeData> | null; me: string; currency: string; used: string[]; onClose: () => void; onSaved: () => void }) {
   const { item } = props
   const d = item?.data
   const [amount, setAmount] = useState(d ? String(d.amount / 100) : '')
@@ -500,6 +519,9 @@ function IncomeSheet(props: { item: Item<IncomeData> | null; currency: string; u
   const [category, setCategory] = useState<string>(d?.category ?? 'Salary')
   const [date, setDate] = useState(d?.date ?? todayISO())
   const [isPrivate, setIsPrivate] = useState(item?.visibility === 'private')
+  const accountList = useItems<AccountData>('account').data ?? []
+  const owner = item?.owner ?? props.me
+  const [accountId, setAccountId] = useState<string | null>(item ? ((d as WithAccount<IncomeData>)?.accountId ?? null) : lastAccount('income'))
   const { busy, error, run, setError } = useSubmit()
 
   async function save(e: FormEvent) {
@@ -509,7 +531,9 @@ function IncomeSheet(props: { item: Item<IncomeData> | null; currency: string; u
       setError(t('Enter an amount above zero.'))
       return
     }
-    const data: IncomeData = { amount: cents, note: note.trim(), category: category.trim() || 'Other', date }
+    const acc = accountList.some((a) => a.id === accountId && a.owner === owner) ? accountId : null
+    if (acc) rememberAccount('income', acc)
+    const data: WithAccount<IncomeData> = { ...item?.data, amount: cents, note: note.trim(), category: category.trim() || 'Other', date, accountId: acc }
     const visibility = isPrivate ? 'private' : 'shared'
     if (await run(() => (item ? api.updateItem(item.id, data, visibility) : api.addItem('income', data, visibility)))) {
       props.onSaved()
@@ -530,6 +554,7 @@ function IncomeSheet(props: { item: Item<IncomeData> | null; currency: string; u
         <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="2500.00" required autoFocus={!item} />
         <CategoryPicker value={category} options={INCOME_CATEGORIES} used={props.used} onChange={setCategory} />
         <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={t('November salary')} />
+        <AccountPicker accounts={accountList} owner={owner} value={accountId} onChange={setAccountId} label={t('Went into')} />
         <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         <label className="check">
           <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
@@ -557,6 +582,7 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
   const recent = all.slice(0, shown)
   const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
   const used = [...new Set(props.list.map((e) => e.data.category))]
+  const accountName = useAccountName()
 
   return (
     <section className="card">
@@ -579,6 +605,7 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
                   </p>
                   <p className="muted small">
                     {name(item.owner)} · {t(item.data.category)} · {formatDate(item.data.date)}
+                    {accountName((item.data as WithAccount<IncomeData>).accountId)}
                   </p>
                 </div>
                 <span className="num income-text">+{formatMoney(item.data.amount, props.currency)}</span>
@@ -608,7 +635,7 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
           {t('Show more ({n} older)', { n: all.length - shown })}
         </button>
       )}
-      {editing && <IncomeSheet item={editing} currency={props.currency} used={used} onClose={close} onSaved={props.onChange} />}
+      {editing && <IncomeSheet item={editing} me={props.space.me} currency={props.currency} used={used} onClose={close} onSaved={props.onChange} />}
     </section>
   )
 }
@@ -620,4 +647,13 @@ function ReceiptThumb({ id, onOpen }: { id: string; onOpen: () => void }) {
       {url ? <img src={url} alt="" /> : '🧾'}
     </button>
   )
+}
+
+/** " · 🏦 Maybank" for a record tied to an account, or nothing. */
+function useAccountName() {
+  const accounts = useItems<AccountData>('account').data ?? []
+  return (id: string | null | undefined) => {
+    const a = id ? accounts.find((x) => x.id === id) : null
+    return a ? ` · ${accountIcon(a.data)} ${a.data.name}` : ''
+  }
 }

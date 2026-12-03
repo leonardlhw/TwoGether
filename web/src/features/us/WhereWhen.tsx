@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { timeAgo } from '../../lib/dates'
 import { usePresence, useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
-import { distanceLabel, kmBetween, mapLink, setLocationSharing, type LocationData } from '../../lib/location'
+import { distanceLabel, kmBetween, mapLink, nearness, setLocationSharing, type LocationData } from '../../lib/location'
+import type { MapPoint } from './MapView'
+
+const MapView = lazy(() => import('./MapView'))
 import { myPrefs, type PrefsData } from '../../lib/prefs'
 import type { Item, Member, Space } from '../../lib/types'
 
@@ -128,5 +131,82 @@ function LocationSheet(props: {
         {error && <p className="error">{error}</p>}
       </div>
     </Sheet>
+  )
+}
+
+const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?'
+
+/**
+ * Under the notes: both of us on a little map, and how far apart we are. Shown once either of us
+ * shares; tap for a bigger map you can move and zoom.
+ */
+export function DistanceCard({ space }: { space: Space }) {
+  const locations = useItems<LocationData>('location')
+  const [big, setBig] = useState(false)
+  const list = locations.data ?? []
+  const partner = space.members.find((m) => m.id !== space.me) ?? null
+  const mine = list.find((l) => l.owner === space.me) ?? null
+  const theirs = partner ? (list.find((l) => l.owner === partner.id) ?? null) : null
+  const me = space.members.find((m) => m.id === space.me)
+  const points = useMemo<MapPoint[]>(
+    () =>
+      [
+        mine && { lat: mine.data.lat, lng: mine.data.lng, label: initial(me?.displayName ?? t('Me')), mine: true },
+        theirs && partner && { lat: theirs.data.lat, lng: theirs.data.lng, label: initial(partner.displayName), mine: false },
+      ].filter(Boolean) as MapPoint[],
+    // Only move the map when a spot really changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mine?.data.lat, mine?.data.lng, theirs?.data.lat, theirs?.data.lng],
+  )
+  if (!partner || !theirs) return null
+  const km = mine ? kmBetween(mine.data, theirs.data) : null
+  const stale = Date.now() - new Date(theirs.data.at).getTime() > STALE_MS
+  const head =
+    km !== null ? (
+      <>
+        <strong>{t('{d} apart', { d: distanceLabel(km) })}</strong>
+        <span className="near-tag">{t(nearness(km))}</span>
+      </>
+    ) : (
+      <strong>📍 {theirs.data.place.split(/[,，]/)[0] || partner.displayName}</strong>
+    )
+  const foot = (
+    <span className={stale ? 'muted small stale' : 'muted small'}>
+      {partner.displayName}: {theirs.data.place || t('Somewhere without a name')} · {t('Updated {when}', { when: timeAgo(theirs.data.at) })}
+      {!mine && ` · ${t('Share yours to see how far apart you are')}`}
+    </span>
+  )
+  return (
+    <>
+      <button className="card distance-card" onClick={() => setBig(true)}>
+        <div className="distance-head">{head}</div>
+        <Suspense fallback={<div className="map-view" />}>
+          <MapView points={points} interactive={false} />
+        </Suspense>
+        {foot}
+      </button>
+      {big && (
+        <Sheet title={km !== null ? `📍 ${t('{d} apart', { d: distanceLabel(km) })}` : `📍 ${partner.displayName}`} onClose={() => setBig(false)}>
+          <div className="form">
+            <Suspense fallback={<div className="map-view big" />}>
+              <MapView points={points} interactive />
+            </Suspense>
+            {km !== null && <p className="near-line"><span className="near-tag">{t(nearness(km))}</span> {t('in a straight line')}</p>}
+            {[mine && { who: t('Me'), l: mine }, { who: partner.displayName, l: theirs }].filter(Boolean).map((x) => {
+              const { who, l } = x as { who: string; l: Item<LocationData> }
+              return (
+                <div className="location-card" key={l.id}>
+                  <strong>{who}: {l.data.place || t('Somewhere without a name')}</strong>
+                  <span className="muted small">{t('Updated {when}', { when: timeAgo(l.data.at) })}</span>
+                  <a className="button small" href={mapLink({ ...l.data })} target="_blank" rel="noreferrer">
+                    🗺️ {t('Open in Maps')}
+                  </a>
+                </div>
+              )
+            })}
+          </div>
+        </Sheet>
+      )}
+    </>
   )
 }

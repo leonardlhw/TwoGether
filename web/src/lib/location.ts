@@ -86,3 +86,12 @@ export function mapLink(l: { lat: number; lng: number; place?: string }): string
   const label = encodeURIComponent(l.place || '')
   return apple ? `https://maps.apple.com/?ll=${l.lat},${l.lng}&q=${label || `${l.lat},${l.lng}`}` : `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`
 }
+
+/** How near we are, in words. */
+export function nearness(km: number): string {
+  if (km < 0.2) return 'Together 💞'
+  if (km < 2) return 'Very close'
+  if (km < 15) return 'Nearby'
+  if (km < 100) return 'A bit far'
+  return 'Far apart'
+}

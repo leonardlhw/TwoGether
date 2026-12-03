@@ -918,9 +918,12 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
       {reviewing && (
         <PhotoCaptionSheet
           files={reviewing}
+          initial={text}
           onClose={() => setReviewing(null)}
           onSend={(caption) => {
             captionRef.current = caption
+            // What was typed in the message box went with the photo (like WhatsApp).
+            if (text.trim() && caption.trim()) setText('')
             const files = reviewing
             setReviewing(null)
             void photos.upload(files)
@@ -1348,15 +1351,25 @@ function ChatPhoto({ photoId, caption, onOpen }: { photoId: string; caption?: st
   )
 }
 
-/** Before sending photos: see the first one big and type words on it, like a moment. */
-function PhotoCaptionSheet({ files, onClose, onSend }: { files: File[]; onClose: () => void; onSend: (caption: string) => void }) {
-  const [caption, setCaption] = useState('')
-  const [preview, setPreview] = useState('')
+/** Before sending photos: see them big and type a message under them (like WhatsApp), then send. */
+function PhotoCaptionSheet({ files, initial, onClose, onSend }: { files: File[]; initial?: string; onClose: () => void; onSend: (caption: string) => void }) {
+  const [caption, setCaption] = useState(initial ?? '')
+  const [previews, setPreviews] = useState<string[]>([])
+  const [shown, setShown] = useState(0)
+  const box = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
-    const url = URL.createObjectURL(files[0])
-    setPreview(url)
-    return () => URL.revokeObjectURL(url)
+    const urls = files.map((f) => URL.createObjectURL(f))
+    setPreviews(urls)
+    return () => urls.forEach((u) => URL.revokeObjectURL(u))
   }, [files])
+  // Grows with the text, up to about 5 lines.
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 130)}px`
+  }, [caption])
+  const preview = previews[shown] ?? previews[0]
   return createPortal(
     <div className="story composer-story" role="dialog" aria-modal="true" aria-label={t('Send a photo')}>
       <div className="story-card">
@@ -1371,22 +1384,39 @@ function PhotoCaptionSheet({ files, onClose, onSend }: { files: File[]; onClose:
         <div className="story-media">
           {preview && <img className="story-bg" src={preview} alt="" aria-hidden />}
           {preview && <img className="story-photo" src={preview} alt="" />}
-          {caption.trim() && <p className="story-caption">{caption}</p>}
         </div>
         <div className="story-bottom">
+          {previews.length > 1 && (
+            <div className="photo-review-thumbs">
+              {previews.map((u, i) => (
+                <button key={u} className={i === shown ? 'selected' : undefined} onClick={() => setShown(i)} aria-label={t('Photo {n}', { n: i + 1 })}>
+                  <img src={u} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
           <form
-            className="story-reply"
+            className="story-reply photo-message"
             onSubmit={(e) => {
               e.preventDefault()
               onSend(caption)
             }}
           >
-            <input autoFocus value={caption} onChange={(e) => setCaption(e.target.value)} placeholder={t('Type something on it…')} aria-label={t('Type something on it…')} maxLength={150} />
+            <textarea
+              ref={box}
+              rows={1}
+              autoFocus
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder={t('Add a message…')}
+              aria-label={t('Add a message…')}
+              maxLength={1000}
+            />
             <button type="submit" aria-label={t('Send')}>
               ↑
             </button>
           </form>
-          {files.length > 1 && <p className="muted small photo-caption-hint">{t('The words go on the first photo.')}</p>}
+          {files.length > 1 && caption.trim() && <p className="muted small photo-caption-hint">{t('The message goes with the first photo.')}</p>}
         </div>
       </div>
     </div>,

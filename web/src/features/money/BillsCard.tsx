@@ -23,6 +23,8 @@ import {
 import type { Item, Space } from '../../lib/types'
 import { DAY_SHORT } from '../bucket/bucketDays'
 import { CategoryPicker } from './CategoryPicker'
+import { AccountPicker } from './AccountsTab'
+import type { AccountData } from '../../lib/accounts'
 
 type Kind = 'expense' | 'income'
 
@@ -162,6 +164,8 @@ function BillSheet(props: { type: Kind; space: Space; item: Item<BillData> | nul
   const [active, setActive] = useState(d?.active ?? true)
   const [hidden, setHidden] = useState(item?.visibility === 'private')
   const [startNow, setStartNow] = useState(false)
+  const accountList = useItems<AccountData>('account').data ?? []
+  const [accountId, setAccountId] = useState<string | null>((d as (BillData & { accountId?: string | null }) | undefined)?.accountId ?? null)
   const { busy, error, run, setError } = useSubmit()
   const dayN = Math.min(31, Math.max(1, Number(day) || 1))
   const passed = dayN < Number(today.slice(8, 10))
@@ -186,7 +190,10 @@ function BillSheet(props: { type: Kind; space: Space; item: Item<BillData> | nul
     const start =
       item && billRepeat(d!) === 'weekly' ? (d!.start && d!.start > today ? d!.start : today) : todayFits && startNow ? today : tomorrowOf(today)
     const personal = income || split === 'personal'
-    const data: BillData = {
+    const payer = personal ? (item?.owner ?? space.me) : paidBy
+    const acc = accountList.some((a) => a.id === accountId && a.owner === payer) ? accountId : null
+    const data: BillData & { accountId: string | null } = {
+      accountId: acc,
       name: name.trim(),
       amount: cents,
       category: category.trim() || 'Other',
@@ -196,7 +203,7 @@ function BillSheet(props: { type: Kind; space: Space; item: Item<BillData> | nul
       weekdays: repeat === 'weekly' ? weekdays : [],
       start,
       split: income ? 'personal' : split,
-      paidBy: personal ? (item?.owner ?? space.me) : paidBy,
+      paidBy: payer,
       active,
       from,
     }
@@ -275,6 +282,7 @@ function BillSheet(props: { type: Kind; space: Space; item: Item<BillData> | nul
           </div>
         )}
         <CategoryPicker value={category} options={income ? INCOME_CATEGORIES : CATEGORIES} used={props.used} onChange={setCategory} />
+        <AccountPicker accounts={accountList} owner={income || split === 'personal' ? (item?.owner ?? space.me) : paidBy} value={accountId} onChange={setAccountId} label={income ? t('Went into') : t('Paid from')} />
         {partner && !income && (
           <>
             <div className="field">

@@ -1,4 +1,4 @@
-import { WhereWhen } from './WhereWhen'
+import { DistanceCard, WhereWhen } from './WhereWhen'
 import { removeWithUndo } from '../../lib/toast'
 import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -114,6 +114,7 @@ export function UsScreen({ space, goTo }: { space: Space; goTo: (tab: Tab) => vo
         note={(p) => <MoodNote member={p} mine={p.id === space.me} latest={latestMood(moods.data, p.id)} onSaved={moods.reload} />}
         under={(p) => <WhereWhen space={space} member={p} />}
       />
+      <DistanceCard space={space} />
       {partner && <PartnerMoodAlert partner={partner} latest={partnerLatest} goTo={goTo} />}
       {partner && <NudgeBanner nudges={nudges.data} me={me} partner={partner} />}
       <MonthRecapBanner goTo={goTo} />
@@ -708,6 +709,13 @@ function Shortcuts({ space, today, goTo }: { space: Space; today: string; goTo: 
             <span className={cycleNow ? 'small accent' : 'muted small'}>{cycleText}</span>
           </button>
         )}
+        <button className="card shortcut" onClick={() => goTo('report')}>
+          <span className="shortcut-emoji" aria-hidden>
+            📊
+          </span>
+          <span className="shortcut-label">{t('Day report')}</span>
+          <span className="muted small">{t('Now · just now · by day')}</span>
+        </button>
         <button className="card shortcut" onClick={() => goTo('pets')}>
           <span className="shortcut-emoji" aria-hidden>
             🐾

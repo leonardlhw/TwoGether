@@ -14,7 +14,7 @@ import type { TodoData } from '../plan/todoLogic'
 import type { Tab } from '../Shell'
 import type { SleepData } from '../sleep/sleepLogic'
 import type { StatusData } from '../status/statusLogic'
-import { timeline, type TimelineEvent } from './timelineLogic'
+import { timeline, type TimelineEvent, type TimelineInput } from './timelineLogic'
 
 const SHOWN = 6
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -44,37 +44,11 @@ export function TimelineCard({ space, goTo }: { space: Space; goTo: (tab: Tab) =
     return () => document.removeEventListener('visibilitychange', onWake)
   }, [])
   const [all, setAll] = useState(false)
-  const src = {
-    meals: useItems<MealLogData>('meal_log'),
-    poops: useItems<PoopData>('poop'),
-    water: useItems<WaterData>('water'),
-    sleeps: useItems<SleepData>('sleep'),
-    moods: useItems<MoodData>('mood'),
-    statuses: useItems<StatusData>('status'),
-    moments: useItems<MomentData>('moment'),
-    todos: useItems<TodoData>('todo'),
-    choreDones: useItems<ChoreDoneData>('chore_done'),
-    expenses: useItems<ExpenseData>('expense'),
-    memories: useItems<MemoryData>('memory'),
-    checkins: useItems<{ type: string }>('checkin'),
-    loveTaps: useItems<{ day: ISODate }>('love_tap'),
-  }
-  const goals = useItems<BodyGoalData>('body_goal')
-  const budgets = useItems<BudgetData>('budget')
-  const currency = budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency
+  const input = useTimelineInput()
   const today = todayISO()
 
   const members = who === 'both' ? space.members.map((m) => m.id) : who === 'me' ? [space.me] : partner ? [partner.id] : []
-  const data = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, (v.data ?? []) as Item<unknown>[]]))
-  const events = timeline(
-    {
-      ...(data as unknown as Omit<Parameters<typeof timeline>[0], 'waterGoal' | 'money'>),
-      waterGoal: (m) => goalOf(goals.data, m).waterMl,
-      money: (c) => formatMoney(c, currency),
-    },
-    members,
-    day,
-  ).reverse()
+  const events = timeline(input, members, day).reverse()
   const shown = all ? events : events.slice(0, SHOWN)
   const nameOf = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? ''))
   const dayLabel = day === today ? t('Today') : day === addDays(today, -1) ? t('Yesterday') : new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
@@ -130,11 +104,14 @@ export function TimelineCard({ space, goTo }: { space: Space; goTo: (tab: Tab) =
           {all ? t('Show less') : t('Show all {n}', { n: events.length })}
         </button>
       )}
+      <button className="link-button timeline-more" onClick={() => goTo('report')}>
+        📊 {t('Full day report')} ›
+      </button>
     </section>
   )
 }
 
-function Row({ event, mine, who, onOpen }: { event: TimelineEvent; mine: boolean; who: string | null; onOpen: () => void }) {
+export function Row({ event, mine, who, onOpen }: { event: TimelineEvent; mine: boolean; who: string | null; onOpen: () => void }) {
   return (
     <li>
       <span className="timeline-time">{clock(event.at)}</span>
@@ -147,4 +124,32 @@ function Row({ event, mine, who, onOpen }: { event: TimelineEvent; mine: boolean
       </button>
     </li>
   )
+}
+
+/** Everything the timeline reads, loaded once (cached and live like every list). */
+export function useTimelineInput(): TimelineInput {
+  const src = {
+    meals: useItems<MealLogData>('meal_log'),
+    poops: useItems<PoopData>('poop'),
+    water: useItems<WaterData>('water'),
+    sleeps: useItems<SleepData>('sleep'),
+    moods: useItems<MoodData>('mood'),
+    statuses: useItems<StatusData>('status'),
+    moments: useItems<MomentData>('moment'),
+    todos: useItems<TodoData>('todo'),
+    choreDones: useItems<ChoreDoneData>('chore_done'),
+    expenses: useItems<ExpenseData>('expense'),
+    memories: useItems<MemoryData>('memory'),
+    checkins: useItems<{ type: string }>('checkin'),
+    loveTaps: useItems<{ day: ISODate }>('love_tap'),
+  }
+  const goals = useItems<BodyGoalData>('body_goal')
+  const budgets = useItems<BudgetData>('budget')
+  const currency = budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency
+  const data = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, (v.data ?? []) as Item<unknown>[]]))
+  return {
+    ...(data as unknown as Omit<TimelineInput, 'waterGoal' | 'money'>),
+    waterGoal: (m) => goalOf(goals.data, m).waterMl,
+    money: (c) => formatMoney(c, currency),
+  }
 }

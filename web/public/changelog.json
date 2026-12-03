@@ -1,5 +1,32 @@
 [
   {
+    "date": "2026-12-03",
+    "new": [
+      {
+        "en": "Money → Accounts: add your bank, cards, e-wallets, cash (or your own types). Pick which account each spending or income used, move money between accounts, and fix a balance to match your bank",
+        "zh": "记账 → 账户：添加银行、卡、电子钱包、现金（也可以自定义类型）。记支出或收入时选用哪个账户，账户之间可以转账，也能校正余额跟银行一致"
+      },
+      {
+        "en": "Money: see how much each of you has, what's owed on credit cards, and your total together",
+        "zh": "记账：看到你们各自有多少钱、信用卡欠多少，以及两人加起来的总额"
+      },
+      {
+        "en": "Us: a map under the notes with both of you and how far apart you are",
+        "zh": "“我们”页：便签下方的地图显示你们两人的位置和相距多远"
+      },
+      {
+        "en": "Day report: what your partner is doing now, what they did in the last 3 hours, and each day before",
+        "zh": "日报：对方现在在做什么、最近 3 小时做了什么，以及之前每一天的记录"
+      },
+      {
+        "en": "Chat: type a message under a photo before sending, like WhatsApp",
+        "zh": "聊天：发送照片前可以在下面打字，跟 WhatsApp 一样"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
     "date": "2026-12-02",
     "new": [
       {
