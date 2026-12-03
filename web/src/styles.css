@@ -6323,3 +6323,19 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .pie-legend .swatch { width: 12px; height: 12px; border-radius: 4px; background: var(--c); display: inline-block; }
 .pie-legend .pie-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pie-legend .num { font-variant-numeric: tabular-nums; font-weight: 650; }
+
+/* ───── Money charts: smooth entrances ───── */
+.pie-slice { transform-box: view-box; transform-origin: 100px 100px; animation: slice-in 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 100ms); transition: opacity 0.2s, transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.pie-slice.on { transform: scale(1.05); }
+@keyframes slice-in { from { opacity: 0; transform: scale(0.6) rotate(-40deg); } }
+.pie-legend li { animation: rise 0.35s ease backwards; animation-delay: calc(var(--i, 0) * 50ms + 200ms); }
+.vs-bar .me { transform-origin: right center; animation: vs-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) backwards 150ms; }
+.vs-bar .them { transform-origin: left center; animation: vs-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) backwards 150ms; }
+@keyframes vs-grow { from { transform: scaleX(0); } }
+.vs-row:nth-of-type(2) .vs-bar span { animation-delay: 230ms; }
+.vs-row:nth-of-type(3) .vs-bar span { animation-delay: 310ms; }
+.vs-row:nth-of-type(4) .vs-bar span { animation-delay: 390ms; }
+.vs-row:nth-of-type(5) .vs-bar span { animation-delay: 470ms; }
+.hbar > span { animation: bar-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) backwards 150ms; transition: width 0.5s ease; }
+.plan-row { animation: rise 0.3s ease backwards; }
+.vs-bar.hidden > span { opacity: 0.25; }

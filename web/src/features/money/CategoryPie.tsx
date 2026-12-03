@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CountUp } from '../../lib/motion'
 import { Segmented } from '../../components/Segmented'
 import { t } from '../../lib/i18n'
 import { formatMoney, SETTLE_UP, type ExpenseData } from '../../lib/money'
@@ -95,12 +96,13 @@ export function CategoryPie({ list, space, month, currency }: { list: Item<Expen
         <p className="muted small">{t('No spending in {month} yet.', { month: monthLabel(month, true) })}</p>
       ) : (
         <div className="pie-wrap">
-          <svg viewBox={`0 0 ${size} ${size}`} className="pie" role="img" aria-label={slices.map((s) => `${t(s.name)} ${pct(s.cents)}%`).join(', ')}>
-            {paths.map(({ s, d }) => (
+          <svg key={`pie-${who}-${month}`} viewBox={`0 0 ${size} ${size}`} className="pie" role="img" aria-label={slices.map((s) => `${t(s.name)} ${pct(s.cents)}%`).join(', ')}>
+            {paths.map(({ s, d }, i) => (
               <path
                 key={s.name}
                 d={d}
-                className={`pie-slice cat-${s.color}${active && active !== s.name ? ' dim' : ''}`}
+                style={{ '--i': i } as React.CSSProperties}
+                className={`pie-slice cat-${s.color}${active && active !== s.name ? ' dim' : ''}${active === s.name ? ' on' : ''}`}
                 onClick={() => setActive(active === s.name ? null : s.name)}
                 onMouseEnter={() => setActive(s.name)}
               />
@@ -109,7 +111,7 @@ export function CategoryPie({ list, space, month, currency }: { list: Item<Expen
               {picked ? t(picked.name) : t('Total')}
             </text>
             <text x={c} y={c + 14} textAnchor="middle" className="pie-total">
-              {formatMoney(picked ? picked.cents : total, currency)}
+              <CountUp value={picked ? picked.cents : total} format={(n) => formatMoney(Math.round(n), currency)} ms={500} />
             </text>
             {picked && (
               <text x={c} y={c + 32} textAnchor="middle" className="pie-label">
@@ -117,9 +119,9 @@ export function CategoryPie({ list, space, month, currency }: { list: Item<Expen
               </text>
             )}
           </svg>
-          <ul className="pie-legend">
-            {slices.map((s) => (
-              <li key={s.name}>
+          <ul className="pie-legend" key={`legend-${who}-${month}`}>
+            {slices.map((s, i) => (
+              <li key={s.name} style={{ '--i': i } as React.CSSProperties}>
                 <button className={active === s.name ? 'active' : undefined} onClick={() => setActive(active === s.name ? null : s.name)} aria-pressed={active === s.name}>
                   <i className={`swatch cat-${s.color}`} aria-hidden />
                   <span className="pie-name">{t(s.name)}</span>

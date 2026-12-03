@@ -3,6 +3,26 @@
     "date": "2026-12-03",
     "new": [
       {
+        "en": "Smoother money charts: pie slices fan in, bars grow, and totals count up",
+        "zh": "记账图表更顺滑：饼图逐块展开、条形慢慢变长、金额滚动增加"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Money overview in a clearer order: our money, who owes whom and what’s coming up first, then this month (budget, categories, each of us), then savings and the long view",
+        "zh": "记账总览顺序更清楚：先看我们的钱、谁欠谁、即将到来，再看本月（预算、分类、各自），最后是存钱和长期趋势"
+      },
+      {
+        "en": "Hidden balances no longer show who has more in “Money now”",
+        "zh": "隐藏余额时，“现在的钱”不再显示谁多谁少"
+      }
+    ],
+    "ui": true
+  },
+  {
+    "date": "2026-12-03",
+    "new": [
+      {
         "en": "Money overview: “Where the money went” pie chart by category, for both of us or each of us. Tap a slice for its amount and percent",
         "zh": "记账总览：新增“钱花在哪里”分类饼图，可看两人一起或各自的。点一块看金额和百分比"
       },

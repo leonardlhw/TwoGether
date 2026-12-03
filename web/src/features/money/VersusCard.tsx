@@ -1,6 +1,7 @@
 import { Avatar } from '../avatar/Avatar'
 import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
 import { hiddenMoney, useBalancesShown } from '../../lib/hideMoney'
+import { CountUp } from '../../lib/motion'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { formatMoney } from '../../lib/money'
@@ -54,7 +55,7 @@ export function VersusCard({ me, them, month, currency }: { me: VersusPerson; th
         </span>
       </div>
       {rows.map((r) => {
-        const [pa, pb] = splitPct(r.a, r.b)
+        const [pa, pb] = hide(r.key) ? [50, 50] : splitPct(r.a, r.b)
         return (
           <div key={r.key} className="vs-row">
             <p className="vs-label">
@@ -63,13 +64,13 @@ export function VersusCard({ me, them, month, currency }: { me: VersusPerson; th
             </p>
             <div className="vs-nums">
               <span className={r.a < 0 ? 'negative' : undefined}>
-                <strong>{hide(r.key) ? hiddenMoney(currency) : formatMoney(r.a, currency)}</strong> <span className="muted">{pa}%</span>
+                <strong>{hide(r.key) ? hiddenMoney(currency) : <CountUp value={r.a} format={(n) => formatMoney(Math.round(n), currency)} />}</strong> {!hide(r.key) && <span className="muted">{pa}%</span>}
               </span>
               <span className={r.b < 0 ? 'negative' : undefined}>
-                <span className="muted">{pb}%</span> <strong>{hide(r.key) ? hiddenMoney(currency) : formatMoney(r.b, currency)}</strong>
+                {!hide(r.key) && <span className="muted">{pb}%</span>} <strong>{hide(r.key) ? hiddenMoney(currency) : <CountUp value={r.b} format={(n) => formatMoney(Math.round(n), currency)} />}</strong>
               </span>
             </div>
-            <div className="vs-bar" role="img" aria-label={`${t('Me')} ${pa}%, ${them.member.displayName} ${pb}%`}>
+            <div className={hide(r.key) ? 'vs-bar hidden' : 'vs-bar'} role="img" aria-label={`${t('Me')} ${pa}%, ${them.member.displayName} ${pb}%`}>
               <span className="me" style={{ width: `${pa}%` }} />
               <span className="them" style={{ width: `${pb}%` }} />
             </div>

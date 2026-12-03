@@ -93,10 +93,10 @@ export function MoneyScreen({ space }: { space: Space }) {
 
       {section === 'overview' && (
         <>
+          {/* Daily glance first (what we have, who owes whom, what's coming), then this month in detail, then the long view. */}
           <MoneyTotals {...accountsProps} onOpen={() => setSection('accounts')} />
-          <PlansCard space={space} accountsProps={accountsProps} onRecorded={() => { expenses.reload(); incomes.reload() }} />
           {partner && <BalanceCard list={list} me={me} partner={partner} currency={budget.currency} onChange={expenses.reload} accountsProps={accountsProps} />}
-          <SavingsCard expenses={list} incomes={incomeList} budget={budget} budgetItem={budgetItem} onSaved={budgets.reload} space={space} />
+          <PlansCard space={space} accountsProps={accountsProps} onRecorded={() => { expenses.reload(); incomes.reload() }} />
           <div className="month-nav">
             <button className="button small" onClick={() => setMonth(shiftMonth(month, -1))} aria-label={t('Previous month')}>
               ‹
@@ -106,6 +106,8 @@ export function MoneyScreen({ space }: { space: Space }) {
               ›
             </button>
           </div>
+          <MonthCard month={month} list={list} budget={budget} budgetItem={budgetItem} budgetReady={!!budgets.data} onBudgetSaved={budgets.reload} />
+          <CategoryPie list={list} space={space} month={month} currency={budget.currency} />
           {partner ? (
             <VersusCard me={versus(me)} them={versus(partner)} month={month} currency={budget.currency} />
           ) : (
@@ -115,12 +117,11 @@ export function MoneyScreen({ space }: { space: Space }) {
               <p className="muted small chart-note">{t('Spending counts what each person paid. Private items are only counted for their owner.')}</p>
             </section>
           )}
-          <CategoryPie list={list} space={space} month={month} currency={budget.currency} />
+          <SavingsCard expenses={list} incomes={incomeList} budget={budget} budgetItem={budgetItem} onSaved={budgets.reload} space={space} />
           <section className="card">
             <h2>{t('Income and spending, last 6 months')}</h2>
             <TrendChart data={monthlyTotals(list, incomeList, lastMonths(`${month}-01`, 6))} currency={budget.currency} />
           </section>
-          <MonthCard month={month} list={list} budget={budget} budgetItem={budgetItem} budgetReady={!!budgets.data} onBudgetSaved={budgets.reload} />
           <YearCard expenses={list} incomes={incomeList} currency={budget.currency} space={space} />
         </>
       )}

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { CountUp } from '../../lib/motion'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { Sheet } from '../../components/Sheet'
@@ -83,7 +84,7 @@ export function PlansCard(props: { space: Space; accountsProps: AccountsProps; t
                   <span className="muted small">{t('To collect')}</span>
                   <strong>
                     +{mine.inUnsure ? '~' : ''}
-                    {formatMoney(mine.in, currency)}
+                    <CountUp value={mine.in} format={(n) => formatMoney(Math.round(n), currency)} />
                   </strong>
                 </div>
               )}
@@ -92,7 +93,7 @@ export function PlansCard(props: { space: Space; accountsProps: AccountsProps; t
                   <span className="muted small">{t('To spend')}</span>
                   <strong>
                     −{mine.outUnsure ? '~' : ''}
-                    {formatMoney(mine.out, currency)}
+                    <CountUp value={mine.out} format={(n) => formatMoney(Math.round(n), currency)} />
                   </strong>
                 </div>
               )}
