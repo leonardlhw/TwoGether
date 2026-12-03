@@ -6,7 +6,7 @@ import { nearBottom, onAnyScroll, scroller, scrollToBottom } from '../../lib/scr
 import { StatusLine, useNowTick, useStatuses } from '../status/StatusCard'
 import { createPortal } from 'react-dom'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { popReaction } from '../../lib/motion'
+import { haptic, popReaction } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
 import { PHOTO_CACHE } from '../../lib/cache'
 import { usePhotoPicker } from '../../components/PhotoPicker'
@@ -804,7 +804,7 @@ export function ChatScreen(props: { space: Space; messages: Item<ChatData>[] | n
         style={keyboardTop !== null ? { top: keyboardTop, bottom: 'auto', transform: 'translateY(-100%)' } : undefined}
       >
         <PartnerBusyHint space={space} />
-        {panel === 'stickers' && keyboard === 0 && <StickerPanel onPick={sendSticker} busy={busy} />}
+        {panel === 'stickers' && keyboard === 0 && <StickerPanel onPick={sendSticker} onAvatar={partner ? (action) => { haptic(15); void sendData({ avatar: { action } }) } : undefined} busy={busy} />}
         {replyTo && (
           <div className="reply-bar">
             <div>

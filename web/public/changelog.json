@@ -3,6 +3,17 @@
     "date": "2026-12-03",
     "new": [
       {
+        "en": "Chat: send avatar actions (hug, kiss, high five…) right from the sticker panel 😊 → 🫂",
+        "zh": "聊天：在贴图面板 😊 → 🫂 里直接发送头像互动（拥抱、亲亲、击掌…）"
+      }
+    ],
+    "fixed": [],
+    "ui": true
+  },
+  {
+    "date": "2026-12-03",
+    "new": [
+      {
         "en": "Smoother money charts: pie slices fan in, bars grow, and totals count up",
         "zh": "记账图表更顺滑：饼图逐块展开、条形慢慢变长、金额滚动增加"
       }

@@ -6339,3 +6339,10 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .hbar > span { animation: bar-grow 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) backwards 150ms; transition: width 0.5s ease; }
 .plan-row { animation: rise 0.3s ease backwards; }
 .vs-bar.hidden > span { opacity: 0.25; }
+
+/* ───── Chat: avatar actions in the sticker panel ───── */
+.sticker-grid.avatar-actions { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+.avatar-action { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; }
+.avatar-action-emoji { font-size: 1.7rem; line-height: 1.1; }
+.avatar-action-label { font-size: 0.72rem; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.avatar-action:active .avatar-action-emoji { transform: scale(1.25); }

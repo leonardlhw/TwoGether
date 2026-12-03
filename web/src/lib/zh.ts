@@ -2443,4 +2443,6 @@ export const zh: Record<string, string> = {
   "Total": "合计",
   "Shared spending budget": "共同支出预算",
   "Set a monthly budget to see how much is left.": "设个每月预算，就能看到还剩多少。",
+  "Avatar actions": "头像互动",
+  "Our avatars act it out in the chat.": "我们的头像会在聊天里演出来。",
 }

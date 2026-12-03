@@ -6,6 +6,7 @@ import { api } from '../../lib/api'
 import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import { usePhotoUrl } from '../../lib/photos'
+import { ACTIONS } from '../avatar/avatarLogic'
 import { forgetSticker, PACKS, recentStickers } from './stickers'
 
 interface MyStickerData {
@@ -35,7 +36,7 @@ function PhotoSticker({ photoId, size }: { photoId: string; size: 'big' | 'small
  * Sticker picker above the message box: recent ones, ready-made packs, and "Mine": stickers we
  * made from our own photos (shared by both of us, add several at once, remove any).
  */
-export function StickerPanel({ onPick, busy }: { onPick: (code: string) => void; busy: boolean }) {
+export function StickerPanel({ onPick, onAvatar, busy }: { onPick: (code: string) => void; /** Send our avatars doing something (hug, kiss…) right from here. */ onAvatar?: (action: string) => void; busy: boolean }) {
   const mine = useItems<MyStickerData>('sticker')
   const [tab, setTab] = useState<string>(() => (recentStickers().length ? 'recent' : PACKS[0].id))
   const [editing, setEditing] = useState(false)
@@ -62,6 +63,7 @@ export function StickerPanel({ onPick, busy }: { onPick: (code: string) => void;
 
   const tabs = [
     { id: 'recent', icon: '🕘', label: t('Recent') },
+    ...(onAvatar ? [{ id: 'avatar', icon: '🫂', label: t('Avatar actions') }] : []),
     ...PACKS.map((p) => ({ id: p.id, icon: p.icon, label: t(p.label) })),
     { id: 'mine', icon: '⭐', label: t('Mine') },
   ]
@@ -78,7 +80,19 @@ export function StickerPanel({ onPick, busy }: { onPick: (code: string) => void;
         ))}
       </div>
 
-      {tab === 'mine' ? (
+      {tab === 'avatar' && onAvatar ? (
+        <div className="sticker-grid avatar-actions">
+          {ACTIONS.map((a) => (
+            <button key={a.id} className="sticker-button avatar-action" onClick={() => onAvatar(a.id)} disabled={busy}>
+              <span className="avatar-action-emoji" aria-hidden>
+                {a.emoji}
+              </span>
+              <span className="avatar-action-label">{t(a.label)}</span>
+            </button>
+          ))}
+          <p className="muted small sticker-note">{t('Our avatars act it out in the chat.')}</p>
+        </div>
+      ) : tab === 'mine' ? (
         <div className="sticker-grid">
           <button className="sticker-add" onClick={upload.pick} disabled={upload.busy}>
             {upload.busy ? '…' : '+'}
