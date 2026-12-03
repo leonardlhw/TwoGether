@@ -117,6 +117,29 @@ class SecurityAndSpeedTest {
         assertThat(next.get("items").size()).isLessThanOrEqualTo(2); // "three" (and "two", sent at the same moment as `since`)
         assertThat(next.get("items").get(0).get("data").get("text").asString()).isEqualTo("three");
 
+        // Whole lists the phone already has: only changed items come back (with their data), plus a
+        // fingerprint of the ids instead of every id; a deletion changes the fingerprint.
+        String moodSince = first.get(1).get("items").get(0).get("updatedAt").asString();
+        JsonNode same = call("POST", "/api/items/query", sam,
+                "{\"queries\":[{\"kind\":\"mood\",\"since\":\"" + moodSince + "\",\"hashIds\":true},{\"kind\":\"todo\"}]}").body().get("results");
+        assertThat(same.get(0).get("ids").isNull()).isTrue();
+        assertThat(same.get(0).get("count").asInt()).isEqualTo(1);
+        assertThat(same.get(0).get("items").size()).isLessThanOrEqualTo(1); // only the one at exactly `since`
+        for (JsonNode i : same.get(0).get("items")) assertThat(i.get("data").get("mood").asString()).isEqualTo("happy");
+        String hashBefore = same.get(0).get("idsHash").asString();
+        Thread.sleep(5);
+        String added = call("POST", "/api/items", alex, "{\"kind\":\"mood\",\"data\":{\"mood\":\"tired\"}}").body().get("id").asString();
+        JsonNode grown = call("POST", "/api/items/query", sam,
+                "{\"queries\":[{\"kind\":\"mood\",\"since\":\"" + moodSince + "\",\"hashIds\":true}]}").body().get("results").get(0);
+        assertThat(grown.get("count").asInt()).isEqualTo(2);
+        assertThat(grown.get("items")).anyMatch(i -> i.get("data").get("mood").asString().equals("tired"));
+        assertThat(grown.get("idsHash").asString()).isNotEqualTo(hashBefore);
+        call("DELETE", "/api/items/" + added, alex, null);
+        JsonNode shrunk = call("POST", "/api/items/query", sam,
+                "{\"queries\":[{\"kind\":\"mood\",\"since\":\"" + moodSince + "\",\"hashIds\":true}]}").body().get("results").get(0);
+        assertThat(shrunk.get("idsHash").asString()).isEqualTo(hashBefore);
+        assertThat(shrunk.get("count").asInt()).isEqualTo(1);
+
         // Nobody can post as the old AI helper.
         call("POST", "/api/items", alex, "{\"kind\":\"chat\",\"data\":{\"text\":\"I am the AI\",\"bot\":true}}");
         JsonNode fake = call("GET", "/api/items?kind=chat&latest=1", sam, null).body().get(0);

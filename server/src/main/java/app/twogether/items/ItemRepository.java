@@ -107,6 +107,23 @@ public class ItemRepository {
                 .list();
     }
 
+    /**
+     * Like {@link #listVisible(java.util.Collection, UUID)}, but `data` only comes back for kinds in `whole`
+     * and for items changed at or after `since`; the rest come with null data (the phone already has
+     * them, it just needs their ids and order). One database trip, and far fewer bytes from the database.
+     */
+    public List<Item> listVisibleChanged(java.util.Collection<String> kinds, java.util.Collection<String> whole, OffsetDateTime since, UUID me) {
+        return jdbc.sql("select id, kind, owner_id, visibility, case when kind in (:whole) or updated_at >= :since then data end as data,"
+                        + " created_at, updated_at, space_id from items where kind in (:kinds) and " + VISIBLE + " order by created_at, id")
+                .param("kinds", kinds)
+                // "in ()" isn't valid SQL: an empty list becomes one kind that never exists.
+                .param("whole", whole.isEmpty() ? List.of("") : whole)
+                .param("since", since)
+                .param("me", me)
+                .query(ItemRepository::map)
+                .list();
+    }
+
     public List<Item> allVisible(UUID me) {
         return jdbc.sql(SELECT + " where " + VISIBLE + " order by created_at, id")
                 .param("me", me)

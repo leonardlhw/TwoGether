@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-12-03",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Faster refreshing: when you come back to a screen, only what changed is loaded (about 2× faster and 99% less data)",
+        "zh": "刷新更快：回到页面时只加载有变动的内容（快约 2 倍，流量少 99%）"
+      }
+    ],
+    "ui": false
+  },
+  {
+    "date": "2026-12-03",
     "new": [
       {
         "en": "Chat: send avatar actions (hug, kiss, high five…) right from the sticker panel 😊 → 🫂",

@@ -120,10 +120,24 @@ interface ListQuery {
   kind: string
   latest?: number
   since?: string
+  /** Send a fingerprint of the ids instead of all of them (we rebuild the list and check it). */
+  hashIds?: boolean
 }
 interface ListResult {
   ids: string[] | null
   items: Item<unknown>[]
+  count?: number | null
+  idsHash?: string | null
+}
+
+/** Same as the server's ItemController.idsHash: FNV-1a (32 bits) over "id,id,…". */
+export function idsHash(ids: string[]): string {
+  let h = 0x811c9dc5
+  ids.forEach((id, n) => {
+    if (n > 0) h = Math.imul(h ^ 44, 0x01000193)
+    for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193)
+  })
+  return (h >>> 0).toString(16).padStart(8, '0')
 }
 interface Waiting {
   query: ListQuery
@@ -159,12 +173,23 @@ async function sendWaiting() {
  * A list of items. Given what this phone already has, only asks for what changed since then, and puts
  * the list back together from the ids the server sends.
  */
-async function listItems<T>(kind: string, latest?: number, have?: Item<T>[] | null): Promise<Item<T>[]> {
+async function listItems<T>(kind: string, latest?: number, have?: Item<T>[] | null, sendIds = false): Promise<Item<T>[]> {
   let since: string | undefined
   for (const item of have ?? []) if (!since || timeKey(item.updatedAt) > since) since = timeKey(item.updatedAt)
-  const result = await queryList({ kind, latest, since })
+  // Whole lists we already have: the server only sends what changed plus a fingerprint of the ids.
+  const hashIds = !!since && latest === undefined && !sendIds
+  const result = await queryList({ kind, latest, since, ...(hashIds ? { hashIds } : {}) })
   const fresh = result.items as Item<T>[]
   rememberKinds(fresh)
+  if (result.idsHash) {
+    // Put our copy and the changes together in the server's order (oldest first), and check it.
+    const byId = new Map<string, Item<T>>()
+    for (const item of have ?? []) byId.set(item.id, item)
+    for (const item of fresh) byId.set(item.id, item)
+    const list = [...byId.values()].sort((a, b) => timeKey(a.createdAt).localeCompare(timeKey(b.createdAt)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    if (list.length === result.count && idsHash(list.map((i) => i.id)) === result.idsHash) return list
+    return listItems(kind, latest, have, true) // something was deleted (or order differs): get the ids
+  }
   if (!result.ids) return fresh
   const byId = new Map<string, Item<T>>()
   for (const item of have ?? []) byId.set(item.id, item)

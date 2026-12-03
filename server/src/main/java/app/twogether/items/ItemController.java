@@ -43,7 +43,11 @@ public class ItemController {
     public record UpdateRequest(JsonNode data, String visibility) {}
 
     /** One list the app wants: like GET /api/items?kind=…&latest=…, plus `since` = the newest `updatedAt` it already has. */
-    public record Query(String kind, Integer latest, OffsetDateTime since) {}
+    public record Query(String kind, Integer latest, OffsetDateTime since, Boolean hashIds) {
+        public Query(String kind, Integer latest, OffsetDateTime since) {
+            this(kind, latest, since, null);
+        }
+    }
 
     public record QueryRequest(List<Query> queries) {}
 
@@ -51,7 +55,31 @@ public class ItemController {
      * Without `since`: `items` is the whole list and `ids` is null. With it: `ids` is the whole list's ids
      * in order, and `items` only holds the ones changed since then (the app already has the rest).
      */
-    public record QueryResult(String kind, Integer latest, List<UUID> ids, List<Item> items) {}
+    public record QueryResult(String kind, Integer latest, List<UUID> ids, List<Item> items, Integer count, String idsHash) {
+        QueryResult(String kind, Integer latest, List<UUID> ids, List<Item> items) {
+            this(kind, latest, ids, items, null, null);
+        }
+    }
+
+    /**
+     * A short fingerprint of a list's ids in order (FNV-1a, 32 bits, over "id,id,…"). The app works out
+     * the same from its own copy; if they match it needs no id list (thousands of ids that don't compress).
+     */
+    static String idsHash(List<UUID> ids) {
+        int h = 0x811c9dc5;
+        boolean first = true;
+        for (UUID id : ids) {
+            if (!first) {
+                h = (h ^ ',') * 0x01000193;
+            }
+            first = false;
+            String s = id.toString();
+            for (int i = 0; i < s.length(); i++) {
+                h = (h ^ s.charAt(i)) * 0x01000193;
+            }
+        }
+        return String.format("%08x", h);
+    }
 
     public record QueryResponse(List<QueryResult> results) {}
 
@@ -123,7 +151,22 @@ public class ItemController {
         queries.stream().filter(q -> q.latest() == null).forEach(q -> allKinds.add(q.kind()));
         java.util.Map<String, List<Item>> byKind = new java.util.HashMap<>();
         if (!allKinds.isEmpty()) {
-            for (Item item : items.listVisible(allKinds, me)) {
+            // Lists the phone already has (`since`) only need what changed; others (and letters, which
+            // open by themselves without changing) come whole. Still one database trip.
+            java.util.Set<String> whole = new java.util.HashSet<>();
+            OffsetDateTime oldest = null;
+            for (Query q : queries) {
+                if (q.latest() != null) {
+                    continue;
+                }
+                if (q.since() == null || Letters.KIND.equals(q.kind())) {
+                    whole.add(q.kind());
+                } else if (oldest == null || q.since().isBefore(oldest)) {
+                    oldest = q.since();
+                }
+            }
+            List<Item> found = oldest == null ? items.listVisible(allKinds, me) : items.listVisibleChanged(allKinds, whole, oldest, me);
+            for (Item item : found) {
                 byKind.computeIfAbsent(item.kind(), k -> new java.util.ArrayList<>()).add(item);
             }
         }
@@ -148,8 +191,11 @@ public class ItemController {
                 results.add(new QueryResult(q.kind(), q.latest(), null, list));
             } else {
                 List<UUID> ids = list.stream().map(Item::id).toList();
-                List<Item> changed = list.stream().filter(i -> !i.updatedAt().isBefore(q.since())).toList();
-                results.add(new QueryResult(q.kind(), q.latest(), ids, changed));
+                List<Item> changed = list.stream().filter(i -> i.data() != null && !i.updatedAt().isBefore(q.since())).toList();
+                // Newer apps check a fingerprint instead of getting every id (they ask again without it if it doesn't match).
+                results.add(Boolean.TRUE.equals(q.hashIds())
+                        ? new QueryResult(q.kind(), q.latest(), null, changed, ids.size(), idsHash(ids))
+                        : new QueryResult(q.kind(), q.latest(), ids, changed));
             }
         }
         return new QueryResponse(results);
