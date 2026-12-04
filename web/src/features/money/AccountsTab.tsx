@@ -69,15 +69,18 @@ export function AccountsTab(props: AccountsProps) {
       {people.map((m) => {
         const mine = live.filter((a) => a.owner === m.id)
         const mineSelf = m.id === space.me
-        if (!mine.length && !mineSelf) return null
         return (
           <section className="card" key={m.id}>
             <div className="card-head">
               <h2>{mineSelf ? t('My accounts') : t('{name}’s accounts', { name: m.displayName })}</h2>
-              <span className="num">{bm(personTotals(accounts, bal, m.id).net)}</span>
+              {(mine.length > 0 || mineSelf) && <span className="num">{bm(personTotals(accounts, bal, m.id).net)}</span>}
             </div>
             {mine.length === 0 ? (
-              <p className="muted small">{t('Add your bank, cards, e-wallets and cash to see how much you have.')}</p>
+              <p className="muted small">
+                {mineSelf
+                  ? t('Add your bank, cards, e-wallets and cash to see how much you have.')
+                  : t('{name} hasn’t shared any accounts yet. Accounts {name} adds show here, unless they’re marked “Only me”.', { name: m.displayName })}
+              </p>
             ) : (
               <ul className="list money-list">
                 {mine.map((a) => {

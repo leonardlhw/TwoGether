@@ -4,6 +4,10 @@
     "new": [],
     "fixed": [
       {
+        "en": "Money: your partner’s accounts card always shows; when they share no accounts it says so, instead of the card going missing",
+        "zh": "记账：对方的账户卡片会一直显示；对方没有共享账户时会写明，而不是整张卡片不见"
+      },
+      {
         "en": "Money: an empty account of your partner’s now says their records will show there, instead of asking you to pick it",
         "zh": "记账：对方的空账户现在会说明对方记的会显示在这里，不再叫你去选这个账户"
       }

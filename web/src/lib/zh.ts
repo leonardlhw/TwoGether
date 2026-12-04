@@ -2328,6 +2328,7 @@ export const zh: Record<string, string> = {
   'Fix balance': '校正余额',
   'History': '记录',
   'Nothing yet. Pick this account when you add spending or income.': '还没有记录。记支出或收入时选这个账户就行。',
+  '{name} hasn’t shared any accounts yet. Accounts {name} adds show here, unless they’re marked “Only me”.': '{name} 还没有共享任何账户。{name} 添加的账户会显示在这里，标为“只有我”的除外。',
   'Nothing yet. What {name} adds to this account shows here.': '还没有记录。{name} 用这个账户记的会显示在这里。',
   'Balance fixed': '余额已校正',
   'Correction': '校正',
