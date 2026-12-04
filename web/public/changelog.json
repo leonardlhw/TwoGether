@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-04",
+    "new": [],
+    "fixed": [
+      {
+        "en": "Money: an empty account of your partner’s now says their records will show there, instead of asking you to pick it",
+        "zh": "记账：对方的空账户现在会说明对方记的会显示在这里，不再叫你去选这个账户"
+      }
+    ],
+    "ui": []
+  },
+  {
     "date": "2026-12-03",
     "new": [],
     "fixed": [],

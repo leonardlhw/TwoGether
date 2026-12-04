@@ -333,7 +333,7 @@ function AccountDetail(props: AccountsProps & { account: Item<AccountData>; bala
         )}
         <h3>{t('History')}</h3>
         {list.length === 0 ? (
-          <p className="muted small">{t('Nothing yet. Pick this account when you add spending or income.')}</p>
+          <p className="muted small">{mine ? t('Nothing yet. Pick this account when you add spending or income.') : t('Nothing yet. What {name} adds to this account shows here.', { name: personOf(a.owner) })}</p>
         ) : (
           dayGroups(list.slice(0, shown), (m) => m.date).map((day) => {
             const net = totals.get(day.date) ?? 0
