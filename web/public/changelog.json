@@ -5,6 +5,10 @@
       {
         "en": "Accounts: a line shows this month’s income and spending that aren’t in any account (how many and how much). Tap it to pick each one’s account and your balances update right away",
         "zh": "账户页：会显示本月没选账户的收入和支出（几笔、多少钱）。点一下就能逐笔选账户，余额马上更新"
+      },
+      {
+        "en": "Accounts: your partner’s income and spending that aren’t in any account show too, so you both know their balance may be off",
+        "zh": "账户页：对方没选账户的收入和支出也会显示，让你知道对方的余额可能不准"
       }
     ],
     "fixed": [

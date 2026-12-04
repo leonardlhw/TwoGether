@@ -14,38 +14,31 @@ type Rec = Item<WithAccount<ExpenseData>> | Item<WithAccount<IncomeData>>
 /**
  * "3 income records this month (RM 4,700) aren't in any account": they count in income and
  * spending, but no balance moved. Tap to put each one in the account it went into or came out of.
+ * My partner's show too, just so we both know (only they can pick their own accounts).
  */
 export function UnassignedCard(props: AccountsProps) {
   const { space, accounts, currency } = props
   const [open, setOpen] = useState(false)
   const month = todayISO().slice(0, 7)
+  const partner = space.members.find((m) => m.id !== space.me) ?? null
   const incomes = unassigned(props.incomes, accounts, space.me, month)
   const spending = unassigned(props.expenses, accounts, space.me, month)
-  if (!incomes.length && !spending.length && !open) return null
-  const sum = (l: Rec[]) => formatMoney(l.reduce((s, r) => s + r.data.amount, 0), currency)
+  // My partner's too (the ones I can see): only they can pick their accounts, so it's just to know.
+  const theirIncomes = partner ? unassigned(props.incomes, accounts, partner.id, month) : []
+  const theirSpending = partner ? unassigned(props.expenses, accounts, partner.id, month) : []
+  const mine = incomes.length + spending.length > 0
+  const theirs = theirIncomes.length + theirSpending.length > 0
+  if (!mine && !theirs && !open) return null
 
   return (
     <>
-      {(incomes.length > 0 || spending.length > 0) && (
+      {mine && (
         <button type="button" className="card unassigned-card" onClick={() => setOpen(true)}>
           <span className="unassigned-icon" aria-hidden>
             🧩
           </span>
           <span className="unassigned-text">
-            {incomes.length > 0 && (
-              <span>
-                {incomes.length === 1
-                  ? t('1 income record this month ({amount}) isn’t in any account', { amount: sum(incomes) })
-                  : t('{n} income records this month ({amount}) aren’t in any account', { n: incomes.length, amount: sum(incomes) })}
-              </span>
-            )}
-            {spending.length > 0 && (
-              <span>
-                {spending.length === 1
-                  ? t('1 spending record this month ({amount}) isn’t in any account', { amount: sum(spending) })
-                  : t('{n} spending records this month ({amount}) aren’t in any account', { n: spending.length, amount: sum(spending) })}
-              </span>
-            )}
+            <Lines incomes={incomes} spending={spending} currency={currency} />
             <span className="muted small">{t('Tap to pick their accounts, so your balances are right.')}</span>
           </span>
           <span className="chevron" aria-hidden>
@@ -53,7 +46,42 @@ export function UnassignedCard(props: AccountsProps) {
           </span>
         </button>
       )}
+      {theirs && partner && (
+        <div className="card unassigned-card theirs">
+          <span className="unassigned-icon" aria-hidden>
+            🧩
+          </span>
+          <span className="unassigned-text">
+            <strong>{partner.displayName}</strong>
+            <Lines incomes={theirIncomes} spending={theirSpending} currency={currency} />
+            <span className="muted small">{t('Only {name} can pick accounts for these, so {name}’s balances may be off.', { name: partner.displayName })}</span>
+          </span>
+        </div>
+      )}
       {open && <AssignSheet {...props} incomes={incomes} spending={spending} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** "3 income records this month (RM 4,700) aren't in any account", and the same for spending. */
+function Lines({ incomes, spending, currency }: { incomes: Rec[]; spending: Rec[]; currency: string }) {
+  const sum = (l: Rec[]) => formatMoney(l.reduce((s, r) => s + r.data.amount, 0), currency)
+  return (
+    <>
+      {incomes.length > 0 && (
+        <span>
+          {incomes.length === 1
+            ? t('1 income record this month ({amount}) isn’t in any account', { amount: sum(incomes) })
+            : t('{n} income records this month ({amount}) aren’t in any account', { n: incomes.length, amount: sum(incomes) })}
+        </span>
+      )}
+      {spending.length > 0 && (
+        <span>
+          {spending.length === 1
+            ? t('1 spending record this month ({amount}) isn’t in any account', { amount: sum(spending) })
+            : t('{n} spending records this month ({amount}) aren’t in any account', { n: spending.length, amount: sum(spending) })}
+        </span>
+      )}
     </>
   )
 }

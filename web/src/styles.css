@@ -6434,3 +6434,5 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .list li.assign-row:last-child { border-bottom: 0; }
 .assign-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .assign-head > span { min-width: 0; overflow-wrap: anywhere; }
+.unassigned-card.theirs { cursor: default; border-color: var(--border); background: var(--surface-2); }
+.unassigned-card.theirs:active { transform: none; }

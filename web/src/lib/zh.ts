@@ -844,6 +844,7 @@ export const zh: Record<string, string> = {
   "{n} spending records this month ({amount}) aren’t in any account": "本月有 {n} 笔支出（{amount}）没选账户",
   "Tap to pick their accounts, so your balances are right.": "点一下选好账户，余额才会准确。",
   "Pick their accounts": "选好账户",
+  "Only {name} can pick accounts for these, so {name}’s balances may be off.": "只有 {name} 能为这些记录选账户，所以 {name} 的余额可能不准。",
   "All of this month’s records are in an account.": "本月的记录都已经选好账户了。",
   "Tap the account each one went into or came out of. Its balance updates right away.": "点每笔钱进出的账户，余额会马上更新。",
   "Couldn’t save. Try again.": "没能保存，请再试一次。",
