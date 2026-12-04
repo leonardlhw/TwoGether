@@ -448,6 +448,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
   const partner = props.space.members.find((m) => m.id !== props.space.me) ?? null
   const used = [...new Set(props.list.map((e) => e.data.category))]
   const accountName = useAccountName()
+  const noAccount = useNoAccountTag()
   const hiddenMine = props.list.filter((e) => e.owner === props.space.me && e.visibility === 'private')
   const { busy, run } = useSubmit()
 
@@ -489,6 +490,7 @@ function RecentCard(props: { list: Item<ExpenseData>[]; space: Space; currency: 
                     {(item.data as ExpenseData & { billId?: string }).billId && '🔁 '}
                     {item.data.receiptId && '🧾 '}
                     {item.data.note || t(item.data.category)}
+                    {noAccount(item)}
                     {item.visibility === 'private' ? (
                       <span className="tag">🔒 {t('Hidden')}</span>
                     ) : (
@@ -610,6 +612,7 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
   const name = (id: string) => (id === props.space.me ? t('Me') : (props.space.members.find((m) => m.id === id)?.displayName ?? '?'))
   const used = [...new Set(props.list.map((e) => e.data.category))]
   const accountName = useAccountName()
+  const noAccount = useNoAccountTag()
 
   return (
     <section className="card">
@@ -632,6 +635,7 @@ function IncomeList(props: { list: Item<IncomeData>[]; space: Space; currency: s
                   <p>
                     {item.data.note || t(item.data.category)}
                     {item.visibility === 'private' && <span className="tag">{t('Only me')}</span>}
+                    {noAccount(item)}
                   </p>
                   <p className="muted small">
                     {name(item.owner)} · {t(item.data.category)}
@@ -688,4 +692,14 @@ function useAccountName() {
     const a = id ? accounts.find((x) => x.id === id) : null
     return a ? ` · ${accountIcon(a.data)} ${a.data.name}` : ''
   }
+}
+
+/**
+ * A "No account" tag for a record that isn't in any account although its owner has accounts: it
+ * counts in spending or income, but no balance moves. (People without accounts don't see it.)
+ */
+function useNoAccountTag() {
+  const accounts = useItems<AccountData>('account').data ?? []
+  return (item: Item<WithAccount<ExpenseData> | WithAccount<IncomeData>>) =>
+    !item.data.accountId && accounts.some((a) => a.owner === item.owner && !a.data.archived) ? <span className="tag no-account">{t('No account')}</span> : null
 }

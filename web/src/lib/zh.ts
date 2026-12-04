@@ -837,6 +837,7 @@ export const zh: Record<string, string> = {
   "Move them back to the corner": "放回角落",
   "Showing": "显示中",
   "Hidden": "已隐藏",
+  "No account": "没选账户",
   "Change picture": "换图片",
   "Upload picture": "上传图片",
   "Remove": "移除",

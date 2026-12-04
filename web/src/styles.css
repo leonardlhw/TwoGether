@@ -6420,3 +6420,4 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .day-head .muted { font-weight: 500; }
 .day-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .day-total:not(.income-text) { color: var(--muted); }
+.tag.no-account { color: var(--muted); background: transparent; border: 1px dashed var(--border); }

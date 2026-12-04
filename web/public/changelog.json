@@ -12,7 +12,12 @@
         "zh": "记账：对方的空账户现在会说明对方记的会显示在这里，不再叫你去选这个账户"
       }
     ],
-    "ui": []
+    "ui": [
+      {
+        "en": "Money: spending and income that aren’t in any account get a “No account” tag, so you know they don’t change a balance",
+        "zh": "记账：没选账户的支出和收入会标上「没选账户」，一看就知道它们不会改变余额"
+      }
+    ]
   },
   {
     "date": "2026-12-03",
