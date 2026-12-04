@@ -23,6 +23,10 @@
     ],
     "ui": [
       {
+        "en": "New bottom bar order: Us, Plan, Chat, Food, Money",
+        "zh": "底部栏新顺序：我们、计划、聊天、吃饭、记账"
+      },
+      {
         "en": "Money: spending and income that aren’t in any account get a “No account” tag, so you know they don’t change a balance",
         "zh": "记账：没选账户的支出和收入会标上「没选账户」，一看就知道它们不会改变余额"
       }

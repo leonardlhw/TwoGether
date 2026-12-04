@@ -100,10 +100,10 @@ export type Tab = 'us' | 'chat' | 'plan' | 'money' | 'food' | 'pets' | 'more' | 
 
 const TABS: { id: Tab; label: () => string; icon: ReactNode }[] = [
   { id: 'us', label: () => t('Us'), icon: <HeartIcon /> },
-  { id: 'chat', label: () => t('Chat'), icon: <ChatIcon /> },
   { id: 'plan', label: () => t('Plan'), icon: <PlanIcon /> },
-  { id: 'money', label: () => t('Money'), icon: <MoneyIcon /> },
+  { id: 'chat', label: () => t('Chat'), icon: <ChatIcon /> },
   { id: 'food', label: () => t('Food'), icon: <FoodIcon /> },
+  { id: 'money', label: () => t('Money'), icon: <MoneyIcon /> },
 ]
 
 const PAGE_TITLES: Partial<Record<Tab, () => string>> = {
