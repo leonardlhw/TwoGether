@@ -9,7 +9,7 @@ COPY web/ ./
 RUN npm run build
 
 # 2. Build the Java server, putting the web app in its static files.
-FROM eclipse-temurin:21-jdk AS server
+FROM eclipse-temurin:25-jdk AS server
 WORKDIR /server
 COPY server/.mvn .mvn
 COPY server/mvnw server/pom.xml ./
@@ -19,7 +19,7 @@ COPY --from=web /web/dist src/main/resources/static
 RUN ./mvnw -B -q -DskipTests package
 
 # 3. Run it.
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 RUN useradd --system --uid 10001 twogether
 COPY --from=server /server/target/twogether-server-*.jar twogether.jar
