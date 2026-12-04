@@ -3,6 +3,10 @@
     "date": "2026-12-04",
     "new": [
       {
+        "en": "Plan: you can change who your partner’s to-do is for. Set it to you or both of you and you can change, tick and manage it like your own",
+        "zh": "计划：对方的待办可以改「谁」。改成你或你们俩，就能像自己的一样修改、打勾和管理"
+      },
+      {
         "en": "The Plan tab shows how many of your to-dos are due today (yours or for both of you), like unread chats",
         "zh": "计划标签会显示今天到期的待办数量（你的或你们俩的），就像聊天的未读数"
       },

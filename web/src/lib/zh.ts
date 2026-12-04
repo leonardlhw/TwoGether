@@ -838,6 +838,8 @@ export const zh: Record<string, string> = {
   "Showing": "显示中",
   "Hidden": "已隐藏",
   "No account": "没选账户",
+  "This one is for {name}. To change or tick it, set Who to you or both of you.": "这是 {name} 的待办。把「谁」改成你或你们俩，就能修改和打勾。",
+  "It will be yours to change too once you save.": "保存之后你也能修改它了。",
   "{n} due today": "今天到期 {n} 项",
   "1 income record this month ({amount}) isn’t in any account": "本月有 1 笔收入（{amount}）没选账户",
   "{n} income records this month ({amount}) aren’t in any account": "本月有 {n} 笔收入（{amount}）没选账户",

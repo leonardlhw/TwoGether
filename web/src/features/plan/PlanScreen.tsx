@@ -299,11 +299,13 @@ function Todos({ space, focus }: { space: Space; focus?: boolean }) {
 /** Change a to-do: its words, who it's for, and its date and time (or remove them). */
 function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => void; onSaved: () => void }) {
   const d = props.item.data
-  /** Someone else's to-do (theirs, written by them): I can look, not change or tick it. */
+  /** Someone else's to-do (theirs, written by them): I can look, and take it over by changing who it's for. */
   const viewOnly = !canEditTodo(props.item, props.space.me)
-  const tickable = canTick(d, props.space.me)
   const [text, setText] = useState(d.text)
   const [assignee, setAssignee] = useState(d.assignee)
+  // Changed to me or both of us: the rest opens up, like my own to-dos.
+  const locked = viewOnly && !canTick({ assignee }, props.space.me)
+  const tickable = canTick({ assignee }, props.space.me)
   const [dueDate, setDueDate] = useState(d.dueDate ?? '')
   const [dueTime, setDueTime] = useState(d.dueTime ?? '')
   const [repeat, setRepeat] = useState<Repeat | ''>(d.repeat ?? '')
@@ -347,12 +349,13 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
   }
 
   return (
-    <Sheet title={viewOnly ? t('To-do') : t('Edit to-do')} onClose={props.onClose}>
+    <Sheet title={locked ? t('To-do') : t('Edit to-do')} onClose={props.onClose} dirty={assignee !== d.assignee ? true : undefined}>
       <form className="form" onSubmit={save}>
-        {viewOnly && <p className="note-box small">👀 {t('This one is for {name}. You can see it, but only {name} can change or tick it.', { name: whoName(props.space, d.assignee) })}</p>}
-        <fieldset className="plain-fieldset" disabled={viewOnly}>
-        <Field label={t('To-do')} value={text} onChange={(e) => setText(e.target.value)} maxLength={80} />
+        {locked && <p className="note-box small">👀 {t('This one is for {name}. To change or tick it, set Who to you or both of you.', { name: whoName(props.space, d.assignee) })}</p>}
+        {viewOnly && !locked && <p className="note-box small">✏️ {t('It will be yours to change too once you save.')}</p>}
         <Segmented label={t('Who')} value={assignee} onChange={setAssignee} options={whoOptions(props.space)} />
+        <fieldset className="plain-fieldset" disabled={locked}>
+        <Field label={t('To-do')} value={text} onChange={(e) => setText(e.target.value)} maxLength={80} />
         <div className="due-fields">
           <Field label={`📅 ${t('Date')}`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           <Field label={`⏰ ${t('Time (optional)')}`} type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} disabled={!dueDate} />
@@ -401,14 +404,14 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
           </div>
         </div>
         <RepeatPicker value={repeat} onChange={setRepeat} />
-        {dueDate && !viewOnly && (
+        {dueDate && !locked && (
           <button type="button" className="link-button" onClick={() => { setDueDate(''); setDueTime(''); setRepeat('') }}>
             {t('Remove date & time')}
           </button>
         )}
         </fieldset>
         {error && <p className="error">{error}</p>}
-        {viewOnly ? (
+        {locked ? (
           <button type="button" className="button" onClick={props.onClose}>
             {t('Close')}
           </button>
@@ -418,9 +421,11 @@ function TodoSheet(props: { space: Space; item: Item<TodoData>; onClose: () => v
               {busy ? t('Saving…') : t('Save')}
             </button>
             <ShareInChat share={{ kind: 'todo', id: props.item.id, emoji: '📝', title: props.item.data.text, sub: [shareDay(props.item.data.dueDate), props.item.data.dueTime].filter(Boolean).join(' ') || undefined, tab: 'plan' }} />
-            <button type="button" className="button danger" onClick={remove} disabled={busy}>
-              {t('Delete')}
-            </button>
+            {!viewOnly && (
+              <button type="button" className="button danger" onClick={remove} disabled={busy}>
+                {t('Delete')}
+              </button>
+            )}
           </>
         )}
       </form>
