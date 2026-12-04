@@ -30,6 +30,7 @@ import { balance as debtBetween, formatMoney, parseAmount, SETTLE_UP, type Expen
 import { Segmented } from '../../components/Segmented'
 import type { Item, Space } from '../../lib/types'
 import { CategoryPicker } from './CategoryPicker'
+import { UnassignedCard } from './UnassignedCard'
 
 export interface AccountsProps {
   space: Space
@@ -56,6 +57,7 @@ export function AccountsTab(props: AccountsProps) {
   return (
     <>
       <MoneyTotals {...props} />
+      <UnassignedCard {...props} />
       <div className="row-buttons">
         <button className="button primary" onClick={() => setAdding(true)}>
           {t('+ Add an account')}

@@ -6421,3 +6421,16 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .day-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .day-total:not(.income-text) { color: var(--muted); }
 .tag.no-account { color: var(--muted); background: transparent; border: 1px dashed var(--border); }
+
+/* Accounts tab: this month's records that aren't in any account, tap to assign. */
+.unassigned-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px dashed var(--accent); background: var(--accent-soft); }
+.unassigned-card:active { transform: scale(0.99); }
+.unassigned-icon { font-size: 1.5rem; flex: none; }
+.unassigned-text { display: grid; gap: 3px; flex: 1; min-width: 0; font-weight: 600; }
+.unassigned-text .muted { font-weight: 400; }
+.assign-group h3 { margin: 4px 0; }
+.assign-list { display: grid; gap: 0; }
+.list li.assign-row { display: grid; align-items: stretch; gap: 8px; padding: 10px 0; border-top: 0; border-bottom: 1px solid var(--border); }
+.list li.assign-row:last-child { border-bottom: 0; }
+.assign-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.assign-head > span { min-width: 0; overflow-wrap: anywhere; }

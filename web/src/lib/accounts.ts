@@ -226,3 +226,24 @@ export function epfParts(
   }
   return p
 }
+
+/**
+ * Whose account a record's money moves in: income is the owner's; shared spending is whoever paid,
+ * "just mine" spending is the owner's (the same person the add/edit sheet offers accounts for).
+ */
+export function accountOwnerOf(item: Item<WithAccount<ExpenseData>> | Item<WithAccount<IncomeData>>): string {
+  const d = item.data as Partial<ExpenseData>
+  if (d.split === undefined) return item.owner
+  return d.split === 'personal' ? item.owner : (d.paidBy ?? item.owner)
+}
+
+/** Records of `person` in `month` (YYYY-MM) that aren't in any account, though they have accounts. */
+export function unassigned<T extends WithAccount<ExpenseData> | WithAccount<IncomeData>>(
+  list: Item<T>[],
+  accounts: Item<AccountData>[],
+  person: string,
+  month: string,
+): Item<T>[] {
+  if (!accounts.some((a) => a.owner === person && !a.data.archived)) return []
+  return list.filter((r) => !r.data.accountId && r.data.date.startsWith(month) && accountOwnerOf(r) === person)
+}

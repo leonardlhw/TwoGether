@@ -44,7 +44,7 @@ import { AccountPicker, AccountsTab, MoneyTotals, TransferSheet, type AccountsPr
 import { PlansCard } from './PlansCard'
 import { CategoryPie } from './CategoryPie'
 import { VersusCard } from './VersusCard'
-import { accountIcon, balances, lastAccount, personTotals, rememberAccount, type AccountData, type TransferData, type WithAccount } from '../../lib/accounts'
+import { accountIcon, accountOwnerOf, balances, lastAccount, personTotals, rememberAccount, type AccountData, type TransferData, type WithAccount } from '../../lib/accounts'
 
 type Section = 'overview' | 'spending' | 'income' | 'accounts'
 
@@ -701,5 +701,5 @@ function useAccountName() {
 function useNoAccountTag() {
   const accounts = useItems<AccountData>('account').data ?? []
   return (item: Item<WithAccount<ExpenseData> | WithAccount<IncomeData>>) =>
-    !item.data.accountId && accounts.some((a) => a.owner === item.owner && !a.data.archived) ? <span className="tag no-account">{t('No account')}</span> : null
+    !item.data.accountId && accounts.some((a) => a.owner === accountOwnerOf(item) && !a.data.archived) ? <span className="tag no-account">{t('No account')}</span> : null
 }

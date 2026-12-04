@@ -1,7 +1,12 @@
 [
   {
     "date": "2026-12-04",
-    "new": [],
+    "new": [
+      {
+        "en": "Accounts: a line shows this month’s income and spending that aren’t in any account (how many and how much). Tap it to pick each one’s account and your balances update right away",
+        "zh": "账户页：会显示本月没选账户的收入和支出（几笔、多少钱）。点一下就能逐笔选账户，余额马上更新"
+      }
+    ],
     "fixed": [
       {
         "en": "Money: your partner’s accounts card always shows; when they share no accounts it says so, instead of the card going missing",
