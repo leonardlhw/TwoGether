@@ -3,6 +3,10 @@
     "date": "2026-12-04",
     "new": [
       {
+        "en": "The Plan tab shows how many of your to-dos are due today (yours or for both of you), like unread chats",
+        "zh": "计划标签会显示今天到期的待办数量（你的或你们俩的），就像聊天的未读数"
+      },
+      {
         "en": "Accounts: a line shows this month’s income and spending that aren’t in any account (how many and how much). Tap it to pick each one’s account and your balances update right away",
         "zh": "账户页：会显示本月没选账户的收入和支出（几笔、多少钱）。点一下就能逐笔选账户，余额马上更新"
       },
@@ -12,6 +16,10 @@
       }
     ],
     "fixed": [
+      {
+        "en": "Dates and times written by the phone (to-do due days, chat times, sleep, chores, notifications…) now follow the app’s language, not the phone’s",
+        "zh": "由手机生成的日期和时间（待办到期日、聊天时间、睡眠、家务、通知等）现在跟随 App 的语言，而不是手机的语言"
+      },
       {
         "en": "Money: your partner’s accounts card always shows; when they share no accounts it says so, instead of the card going missing",
         "zh": "记账：对方的账户卡片会一直显示；对方没有共享账户时会写明，而不是整张卡片不见"

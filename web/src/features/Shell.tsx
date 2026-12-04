@@ -14,6 +14,8 @@ import { InAppNotice } from '../components/InAppNotice'
 import { WakeUpPopup } from './sleep/WakeUpPopup'
 import { ChatFace, ChatPresence, ChatScreen, unreadCount, type ChatData } from './chat/ChatScreen'
 import { markChat, statusOf, type ChatStatusData } from './chat/chatStatus'
+import { dueTodayCount, type TodoData } from './plan/todoLogic'
+import { todayISO } from '../lib/dates'
 import { LeaveBanner } from './more/LeaveBanner'
 import { InAppBanner } from '../components/InAppBanner'
 import { PermissionBanner } from '../components/PermissionBanner'
@@ -170,6 +172,9 @@ export function Shell({ space }: { space: Space }) {
   useShareLocation(space.me)
   const chat = useItems<ChatData>('chat', 100)
   const unread = tab === 'chat' ? 0 : unreadCount(chat.data, space.me)
+  // To-dos due today (mine or ours, not done yet): a number on the Plan tab, like unread chats.
+  const todos = useItems<TodoData>('todo')
+  const dueToday = dueTodayCount(todos.data, space.me, todayISO())
   const chatStatus = useItems<ChatStatusData>('chat_status')
 
   // The home screen icon shows how many chats are waiting (cleared once I've read them).
@@ -304,6 +309,7 @@ export function Shell({ space }: { space: Space }) {
             <span className="tab-icon">
               {x.icon}
               {x.id === 'chat' && unread > 0 && <span className="badge">{unread > 9 ? '9+' : unread}</span>}
+              {x.id === 'plan' && dueToday > 0 && <span className="badge" aria-label={t('{n} due today', { n: dueToday })}>{dueToday > 9 ? '9+' : dueToday}</span>}
             </span>
             <span>{x.label()}</span>
           </button>

@@ -4,7 +4,7 @@ import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { openMyMood } from './moodEvents'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { celebrate, floatText, haptic } from '../../lib/motion'
 import { playSound } from '../../lib/sound'
 import { cycleInfo, type PeriodData } from '../body/periodLogic'
@@ -20,7 +20,7 @@ import { asleepNow, formatHours, type SleepData } from '../sleep/sleepLogic'
 import type { LoveTapData } from './loveLogic'
 import { mustDos, type MustDoId } from './nowLogic'
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
 
 /** Ticks every second while something is running, every minute otherwise. */
 function useTick(fast: boolean): Date {

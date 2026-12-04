@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Segmented } from '../../components/Segmented'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { DEFAULT_BUDGET, formatMoney, type BudgetData, type ExpenseData } from '../../lib/money'
 import type { ISODate, Item, MoodData, Space } from '../../lib/types'
 import { goalOf, type BodyGoalData, type PoopData, type WaterData } from '../body/bodyLogic'
@@ -17,7 +17,7 @@ import type { StatusData } from '../status/statusLogic'
 import { timeline, type TimelineEvent, type TimelineInput } from './timelineLogic'
 
 const SHOWN = 6
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
 
 function addDays(day: ISODate, n: number) {
   const d = new Date(`${day}T12:00:00`)
@@ -51,7 +51,7 @@ export function TimelineCard({ space, goTo }: { space: Space; goTo: (tab: Tab) =
   const events = timeline(input, members, day).reverse()
   const shown = all ? events : events.slice(0, SHOWN)
   const nameOf = (id: string) => (id === space.me ? t('Me') : (space.members.find((m) => m.id === id)?.displayName ?? ''))
-  const dayLabel = day === today ? t('Today') : day === addDays(today, -1) ? t('Yesterday') : new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+  const dayLabel = day === today ? t('Today') : day === addDays(today, -1) ? t('Yesterday') : new Date(`${day}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 
   return (
     <section className="card timeline-card">

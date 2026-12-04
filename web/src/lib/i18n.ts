@@ -27,6 +27,16 @@ export function getLang(): Lang {
   return lang
 }
 
+/**
+ * The locale for dates and times written by the browser (toLocaleDateString…): the app's language,
+ * not the phone's, so a Chinese app on an English phone says "12月6日 周日" and not "Sun, Dec 6".
+ */
+export function appLocale(): string {
+  if (lang === 'zh') return 'zh-CN'
+  const phone = typeof navigator !== 'undefined' ? navigator.language : ''
+  return phone?.toLowerCase().startsWith('en') ? phone : 'en-GB'
+}
+
 export function setLang(next: Lang): void {
   lang = next
   try {

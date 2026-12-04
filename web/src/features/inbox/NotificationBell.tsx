@@ -4,7 +4,7 @@ import { describe } from '../../components/InAppBanner'
 import { Sheet } from '../../components/Sheet'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import type { Item, Space } from '../../lib/types'
 import { requestChatJump } from '../chat/ChatScreen'
@@ -96,7 +96,7 @@ function InboxSheet({ list, name, seenAt, onClose, goTo }: { list: InboxSource[]
         <ul className="inbox-list">
           {rows.map(({ x, look }) => {
             const day = todayISO(new Date(x.at))
-            const group = day === today ? t('Today') : day === yesterday ? t('Yesterday') : new Date(x.at).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })
+            const group = day === today ? t('Today') : day === yesterday ? t('Yesterday') : new Date(x.at).toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric', month: 'short' })
             const header = group !== lastGroup ? group : null
             lastGroup = group
             const fresh = !seenAt || x.at > seenAt
@@ -118,7 +118,7 @@ function InboxSheet({ list, name, seenAt, onClose, goTo }: { list: InboxSource[]
                     <strong>{look.title}</strong>
                     <span>{look.body}</span>
                   </span>
-                  <span className="inbox-time">{new Date(x.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+                  <span className="inbox-time">{new Date(x.at).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}</span>
                 </button>
               </li>
             )

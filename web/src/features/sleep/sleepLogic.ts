@@ -1,5 +1,6 @@
 import { todayISO } from '../../lib/dates'
 import type { ISODate, Item } from '../../lib/types'
+import { appLocale } from '../../lib/i18n'
 
 /** One sleep: "Good night" sets start, "Good morning" sets end. */
 export interface SleepData {
@@ -68,5 +69,5 @@ export function formatHours(h: number): string {
 export function bedClock(minutesAfter6pm: number): string {
   const m = (minutesAfter6pm + 18 * 60) % (24 * 60)
   const d = new Date(2000, 0, 1, Math.floor(m / 60), m % 60)
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
 }

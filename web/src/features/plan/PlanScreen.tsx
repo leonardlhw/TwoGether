@@ -10,7 +10,7 @@ import { Segmented } from '../../components/Segmented'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import type { Item, Space } from '../../lib/types'
 import { Sheet } from '../../components/Sheet'
 import { formatDate, todayISO, relativeDay } from '../../lib/dates'
@@ -447,7 +447,7 @@ function RepeatPicker({ value, onChange }: { value: Repeat | ''; onChange: (v: R
 /** "Next: Mon 2 Dec" floats up from the box after ticking a repeating to-do. */
 function floatTextNext(el: Element | null | undefined, day: string | null | undefined) {
   if (!day) return
-  floatText(`🔁 ${t('Next: {day}', { day: relativeDay(day) ?? new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) })}`, el ?? null)
+  floatText(`🔁 ${t('Next: {day}', { day: relativeDay(day) ?? new Date(`${day}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) })}`, el ?? null)
 }
 
 /** Also remind me 1 hour, 30, 10 or 5 minutes before (pick any). */
@@ -489,7 +489,7 @@ function TodoHistory({ entries, space, onUndo, busy }: { entries: HistoryEntry[]
                   ✅ <span className="done-text">{e.todo.data.text}</span>
                   <span className="muted small">
                     {' '}
-                    · {new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {whoName(space, e.todo.data.assignee)}
+                    · {new Date(e.at).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })} · {whoName(space, e.todo.data.assignee)}
                     {e.todo.data.repeat ? ' · 🔁' : ''}
                   </span>
                 </span>

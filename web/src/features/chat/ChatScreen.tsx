@@ -16,7 +16,7 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { formatDate, timeAgo, timeKey, todayISO, formatDayTime } from '../../lib/dates'
 import { useItems, useLiveStatus, usePresence } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { sendTyping } from '../../lib/live'
 import { usePhotoUrl } from '../../lib/photos'
 import { RATING_LABELS, RATINGS, SLOTS } from '../meals/mealLogic'
@@ -133,7 +133,7 @@ export function unreadCount(messages: Item<ChatData>[] | null, me: string): numb
 }
 
 function clock(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 /** One line describing a message, for replies and the pinned bar. */

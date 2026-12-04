@@ -5,14 +5,14 @@ import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { useItems, useLang } from '../../lib/hooks'
-import { getLang, t } from '../../lib/i18n'
+import { appLocale, getLang, t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import { effectiveStatus, STATUS_DURATIONS, STATUS_PRESETS, statusText, untilFrom, type StatusData, type StatusScheduleData } from './statusLogic'
 import type { EventData } from '../../lib/freeTime'
 import { DAY_SHORT } from '../bucket/bucketDays'
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
 
 /** Re-renders every half minute so statuses end on time. */
 export function useNowTick() {
@@ -46,7 +46,7 @@ export function useStatuses() {
 function untilLabel(iso: string): string {
   const d = new Date(iso)
   const sameDay = d.toDateString() === new Date().toDateString()
-  return sameDay ? clock(iso) : `${relativeDay(todayISO(d)) ?? d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(iso)}`
+  return sameDay ? clock(iso) : `${relativeDay(todayISO(d)) ?? d.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(iso)}`
 }
 
 /** "💼 In a meeting · until 3:00 PM" (or without the time). */

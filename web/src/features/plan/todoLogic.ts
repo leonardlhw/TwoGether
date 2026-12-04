@@ -1,5 +1,5 @@
 import { daysBetween } from '../../lib/dates'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import type { ISODate, Item } from '../../lib/types'
 
 export interface TodoData {
@@ -110,8 +110,8 @@ export function isDone(d: TodoData, today: ISODate): boolean {
 export function dueLabel(d: TodoData, today: ISODate): { text: string; overdue: boolean; soon: boolean } | null {
   if (!d.dueDate) return null
   const days = daysBetween(today, d.dueDate)
-  const time = d.dueTime ? new Date(`2000-01-01T${d.dueTime}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''
-  const date = new Date(`${d.dueDate}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+  const time = d.dueTime ? new Date(`2000-01-01T${d.dueTime}`).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' }) : ''
+  const date = new Date(`${d.dueDate}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
   const now = new Date()
   const overdueToday = days === 0 && !!d.dueTime && `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` > d.dueTime
   const overdue = !d.done && (days < 0 || overdueToday)
@@ -166,4 +166,9 @@ export function canTick(d: { assignee: string }, me: string): boolean {
 /** Change or delete it: whoever wrote it, or whoever it's for. */
 export function canEditTodo(item: { owner: string; data: { assignee: string } }, me: string): boolean {
   return item.owner === me || canTick(item.data, me)
+}
+
+/** To-dos due today that are still not done and are mine or for both of us (the Plan tab's badge). */
+export function dueTodayCount(todos: Item<TodoData>[] | null | undefined, me: string, today: ISODate): number {
+  return (todos ?? []).filter((x) => !x.data.done && x.data.dueDate === today && (x.data.assignee === me || x.data.assignee === 'both')).length
 }

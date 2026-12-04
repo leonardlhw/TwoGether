@@ -11,7 +11,7 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { takeIntent } from '../../lib/intent'
 import { celebrate } from '../../lib/motion'
 import { usePhotoUrl } from '../../lib/photos'
@@ -77,7 +77,7 @@ export function MealsDiary({ space }: { space: Space }) {
       ? t('Today')
       : day === addDays(today, -1)
         ? t('Yesterday')
-        : new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+        : new Date(`${day}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 
   // Today at a glance: how many meals each of us had, how many together, what we loved.
   const ateBy = (id: string) => list.filter((m) => m.data.who === id || m.data.who === 'both').length
@@ -499,7 +499,7 @@ function WeekChart({ days, names, today }: { days: { day: ISODate; counts: numbe
       </div>
       <div className="meal-chart-days" role="table" aria-label={t('Meals each day this week')}>
         {days.map((d) => {
-          const label = new Date(`${d.day}T12:00:00`).toLocaleDateString([], { weekday: 'narrow' })
+          const label = new Date(`${d.day}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'narrow' })
           return (
             <div key={d.day} className={d.day === today ? 'meal-chart-day today' : d.day > today ? 'meal-chart-day future' : 'meal-chart-day'} role="row" title={`${d.day}: ${d.counts.map((c, i) => `${names[i]} ${c}`).join(', ')}`}>
               <div className="meal-chart-bars">

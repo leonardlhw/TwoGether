@@ -5,14 +5,14 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { celebrate } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import { goalOf, type BodyGoalData } from '../body/bodyLogic'
 import { Segmented } from '../../components/Segmented'
 import { asleepNow, bedClock, formatHours, hoursOf, lastNights, summary, type SleepData } from './sleepLogic'
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
 
 /** "Good night" and "Good morning" for both of us, and how we've slept this week. */
 export function SleepScreen({ space }: { space: Space }) {
@@ -56,7 +56,7 @@ export function SleepScreen({ space }: { space: Space }) {
   const TARGET = goalOf(goals.data, who).sleepHours ?? 8
   const hitNights = nights.filter((n) => n.hours >= TARGET - 0.25).length
   const max = Math.max(TARGET + 1, ...nights.map((n) => n.hours))
-  const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString([], { weekday: 'narrow' })
+  const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'narrow' })
 
   return (
     <div className="stack">

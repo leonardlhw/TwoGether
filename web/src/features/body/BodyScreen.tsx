@@ -7,7 +7,7 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { todayISO, formatDayTime } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { myPrefs, savePrefs, type PrefsData } from '../../lib/prefs'
 import { playSound } from '../../lib/sound'
 import { WaterBottle } from './WaterBottle'
@@ -28,7 +28,7 @@ function useNow(on: boolean): Date {
   return on ? now : new Date()
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
 
 /** Daily targets for both of us: drinking water and pooping (with a timer). */
 export function BodyScreen({ space }: { space: Space }) {
@@ -355,7 +355,7 @@ function WeekCard(props: { water: Item<WaterData>[]; poops: Item<PoopData>[]; pe
   const goal = goalOf(props.goals, who)
   const days = week(props.water, props.poops, who)
   const max = Math.max(goal.waterMl, ...days.map((d) => d.water))
-  const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString([], { weekday: 'narrow' })
+  const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'narrow' })
 
   return (
     <section className="card">

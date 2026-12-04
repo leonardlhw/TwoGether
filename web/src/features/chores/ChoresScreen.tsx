@@ -7,7 +7,7 @@ import { useSubmit } from '../../components/useSubmit'
 import { api } from '../../lib/api'
 import { timeAgo, todayISO, relativeDay } from '../../lib/dates'
 import { useItems } from '../../lib/hooks'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import { celebrate, CountUp, floatText } from '../../lib/motion'
 import type { Item, Space } from '../../lib/types'
 import { choreStatus, doneBy, lastWeekWinner, PRESETS, weekPoints, weekStart, type ChoreData, type ChoreDoneData, type ChoreSettingsData } from './choresLogic'
@@ -275,8 +275,8 @@ function dayShort(day: string, today: string): string {
   const diff = Math.round((d.getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000)
   if (diff === 0) return t('today')
   if (diff === 1) return t('tomorrow')
-  if (diff < 7) return d.toLocaleDateString([], { weekday: 'short' })
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' })
+  if (diff < 7) return d.toLocaleDateString(appLocale(), { weekday: 'short' })
+  return d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })
 }
 
 function ChoreSheet({ item, space, onClose, onSaved }: { item: Item<ChoreData> | null; space: Space; onClose: () => void; onSaved: () => void }) {
@@ -506,7 +506,7 @@ function PointsHistory(props: {
     <div className="points-history">
       {[...days.entries()].map(([day, list]) => (
         <div key={day}>
-          <p className="chore-group">{relativeDay(day) ?? new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
+          <p className="chore-group">{relativeDay(day) ?? new Date(`${day}T12:00:00`).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
           <ul className="list chore-log">
             {list.map((d) => (
               <li key={d.id}>
@@ -515,7 +515,7 @@ function PointsHistory(props: {
                   {d.data.title} <span className="chore-points">+{d.data.points}</span>
                 </span>
                 <span className="muted small">
-                  {new Date(d.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · {props.label(d).replace(/ · [^·]*$/, '')}
+                  {new Date(d.createdAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })} · {props.label(d).replace(/ · [^·]*$/, '')}
                 </span>
                 {d.owner === props.me && (
                   <button className="icon-button" onClick={() => props.onUndo(d)} aria-label={t('Undo')} disabled={props.busy}>

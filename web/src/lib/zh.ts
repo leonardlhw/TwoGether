@@ -838,6 +838,7 @@ export const zh: Record<string, string> = {
   "Showing": "显示中",
   "Hidden": "已隐藏",
   "No account": "没选账户",
+  "{n} due today": "今天到期 {n} 项",
   "1 income record this month ({amount}) isn’t in any account": "本月有 1 笔收入（{amount}）没选账户",
   "{n} income records this month ({amount}) aren’t in any account": "本月有 {n} 笔收入（{amount}）没选账户",
   "1 spending record this month ({amount}) isn’t in any account": "本月有 1 笔支出（{amount}）没选账户",

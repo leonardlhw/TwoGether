@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { t } from '../../lib/i18n'
+import { appLocale, t } from '../../lib/i18n'
 import type { Item, MoodData, Space } from '../../lib/types'
 import { MOODS, moodFor } from './moods'
 import { stepCorners, todaysMoodLines, type MoodPoint } from './moodTimelineLogic'
@@ -14,7 +14,7 @@ const BOTTOM = 24
 function clock(minute: number) {
   const d = new Date()
   d.setHours(Math.floor(minute / 60), minute % 60, 0, 0)
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
 }
 
 /**
