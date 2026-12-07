@@ -5,6 +5,10 @@
       {
         "en": "Us: trips coming up show in Coming up with their countdown. Tap one to open Trips",
         "zh": "我们：即将到来会显示接下来的旅行和倒数天数，点一下就打开旅行"
+      },
+      {
+        "en": "Love letters can hold up to 30 photos (was 6). The photos scroll in the editor, and a letter with many photos shows them in a strip you swipe sideways",
+        "zh": "情书最多可以放 30 张照片（原本 6 张）。写信时照片可以上下滑动，照片多的信会排成一条可以左右滑动的照片栏"
       }
     ],
     "fixed": [

@@ -6443,3 +6443,12 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 .upcoming-open:active { opacity: 0.7; }
 /* Keyboard up: the sheet fits in what's left of the screen (the backdrop is sized to it). */
 .sheet-backdrop[style*="height"] .sheet { max-height: 96%; padding-bottom: 16px; }
+
+/* A letter can hold up to 30 photos: the editor's thumbnails scroll inside a box, and a letter
+   with more than 6 shows them as a 2-row strip you swipe sideways. */
+.letter-gallery { max-height: 236px; overflow-y: auto; overscroll-behavior: contain; border-radius: 10px; }
+.letter-photos.strip {
+  grid-template-columns: none; grid-template-rows: repeat(2, 104px); grid-auto-flow: column; grid-auto-columns: 104px;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 6px; margin-left: -2px; margin-right: -2px;
+}
+.letter-photos.strip .letter-photo { scroll-snap-align: start; }

@@ -12,6 +12,9 @@ import { usePhotoPicker } from '../../components/PhotoPicker'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoUrl } from '../../lib/photos'
 import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
+
+/** How many photos one letter can hold (the photo picker's own limit). */
+const MAX_LETTER_PHOTOS = 30
 import { VoiceNote } from '../chat/VoiceNote'
 
 export interface LetterData {
@@ -357,7 +360,7 @@ function LetterForm({ to, item, draft, onSaved }: { to: string; item?: Item<Lett
   const [photoIds, setPhotoIds] = useState<string[]>(d?.photoIds ?? [])
   const [voice, setVoice] = useState<{ id: string; seconds: number } | null>(d?.audioId ? { id: d.audioId, seconds: d.seconds ?? 0 } : null)
   const recorder = useRecorder()
-  const upload = usePhotoPicker((ids) => setPhotoIds((current) => [...current, ...ids].slice(0, 6)), { limit: 6 - photoIds.length })
+  const upload = usePhotoPicker((ids) => setPhotoIds((current) => [...current, ...ids].slice(0, MAX_LETTER_PHOTOS)), { limit: MAX_LETTER_PHOTOS - photoIds.length })
   const { busy, error, run } = useSubmit()
 
   async function save(e: FormEvent) {
@@ -389,16 +392,21 @@ function LetterForm({ to, item, draft, onSaved }: { to: string; item?: Item<Lett
         <textarea className="textarea letter-input" value={body} onChange={(e) => setBody(e.target.value)} required maxLength={8000} rows={8} placeholder={t('Dear…')} />
       </label>
       <div className="field">
-        <span className="field-label">{t('Photos and voice (optional)')}</span>
-        <div className="gallery">
-          {photoIds.map((id) => (
-            <LetterThumb key={id} id={id} onRemove={() => setPhotoIds((ids) => ids.filter((x) => x !== id))} />
-          ))}
-          {photoIds.length < 6 && (
-            <button type="button" className="gallery-add" onClick={upload.pick} disabled={upload.busy} aria-label={t('Add photos')}>
-              {upload.busy ? '…' : '+'}
-            </button>
-          )}
+        <span className="field-label">
+          {t('Photos and voice (optional)')}
+          {photoIds.length > 0 && <span className="muted small"> · 📷 {photoIds.length}/{MAX_LETTER_PHOTOS}</span>}
+        </span>
+        <div className="letter-gallery">
+          <div className="gallery">
+            {photoIds.map((id) => (
+              <LetterThumb key={id} id={id} onRemove={() => setPhotoIds((ids) => ids.filter((x) => x !== id))} />
+            ))}
+            {photoIds.length < MAX_LETTER_PHOTOS && (
+              <button type="button" className="gallery-add" onClick={upload.pick} disabled={upload.busy} aria-label={t('Add photos')}>
+                {upload.busy ? '…' : '+'}
+              </button>
+            )}
+          </div>
         </div>
         {upload.element}
         {upload.error && <p className="error">{upload.error}</p>}
@@ -475,7 +483,7 @@ function LetterPhotos({ ids }: { ids: string[] }) {
   const [viewing, setViewing] = useState<number | null>(null)
   return (
     <>
-      <div className="letter-photos">
+      <div className={ids.length > 6 ? 'letter-photos strip' : 'letter-photos'}>
         {ids.map((id, i) => (
           <LetterPhoto key={id} id={id} onOpen={() => setViewing(i)} />
         ))}
