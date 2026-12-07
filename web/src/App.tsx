@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { UpdateBanner } from './components/UpdateBanner'
+import { NetStatus } from './components/NetStatus'
 import { AppLock } from './components/AppLock'
 import { WakingUp } from './components/WakingUp'
 import { AuthScreen } from './features/auth/AuthScreen'
@@ -14,6 +15,7 @@ export function App() {
   return (
     <>
       <UpdateBanner />
+      <NetStatus />
       {token ? <SignedIn key={token + lang} /> : <AuthScreen key={lang} />}
       {token && <AppLock />}
     </>

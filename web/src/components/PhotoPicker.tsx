@@ -19,9 +19,10 @@ export function usePhotoPicker(
     setError(null)
     const chosen = [...files].slice(0, options.limit ?? 30)
     try {
-      const { ids, failed } = await uploadPhotos(chosen, (done, total) => setProgress({ done, total }), options)
+      const { ids, failed, offline } = await uploadPhotos(chosen, (done, total) => setProgress({ done, total }), options)
       if (ids.length) await onUploaded(ids)
-      if (failed) setError(t("{n} photo(s) couldn't be uploaded. Try smaller ones.", { n: failed }))
+      if (offline) setError(t("No connection: {n} photo(s) weren't uploaded. Try again when you're back online.", { n: failed }))
+      else if (failed) setError(t("{n} photo(s) couldn't be uploaded. Try smaller ones.", { n: failed }))
     } catch {
       setError(t('Something went wrong. Please try again.'))
     } finally {
@@ -54,5 +55,5 @@ export function usePhotoPicker(
       : t('Uploading…')
     : null
 
-  return { pick: () => input.current?.click(), upload: handle, busy: progress !== null, status, error, element }
+  return { pick: () => input.current?.click(), upload: handle, busy: progress !== null, progress, status, error, element }
 }

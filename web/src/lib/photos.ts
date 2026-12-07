@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, getToken } from './api'
+import { ApiError, api, getToken } from './api'
+import { reportPhotoTime, setUploadProgress } from './netStatus'
 import { PHOTO_CACHE } from './cache'
 
 /**
@@ -74,18 +75,31 @@ export async function uploadPhotos(
   files: FileList | File[],
   onProgress?: (done: number, total: number) => void,
   options: { max?: number; type?: 'image/jpeg' | 'image/png' } = {},
-): Promise<{ ids: string[]; failed: number }> {
+): Promise<{ ids: string[]; failed: number; offline: number }> {
   const list = [...files]
   const ids: string[] = []
   let failed = 0
-  onProgress?.(0, list.length)
-  for (const [i, file] of list.entries()) {
-    try {
-      ids.push(await api.uploadPhoto(await shrinkImage(file, options.max ?? 1280, 0.82, options.type ?? 'image/jpeg')))
-    } catch {
-      failed++
-    }
-    onProgress?.(i + 1, list.length)
+  /** Failed because there was no connection (not because the photo was bad). */
+  let offline = 0
+  const progress = (done: number) => {
+    onProgress?.(done, list.length)
+    setUploadProgress({ done, total: list.length })
   }
-  return { ids, failed }
+  progress(0)
+  try {
+    for (const [i, file] of list.entries()) {
+      const started = Date.now()
+      try {
+        ids.push(await api.uploadPhoto(await shrinkImage(file, options.max ?? 1280, 0.82, options.type ?? 'image/jpeg')))
+      } catch (e) {
+        failed++
+        if (e instanceof ApiError && e.status === 0) offline++
+      }
+      reportPhotoTime(Date.now() - started)
+      progress(i + 1)
+    }
+  } finally {
+    setUploadProgress(null)
+  }
+  return { ids, failed, offline }
 }

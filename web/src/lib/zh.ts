@@ -2511,4 +2511,13 @@ export const zh: Record<string, string> = {
   "Shared in chat": "已分享到聊天",
   "Couldn’t send. It will try again when you’re online.": "发送失败，联网后会自动再试。",
   "Right away": "马上",
+  "Uploading photos {done} of {total}": "正在上传照片 第 {done} 张，共 {total} 张",
+  "Uploading photo…": "正在上传照片…",
+  "No connection. Waiting for it to come back…": "没有网络，等网络恢复中…",
+  "Weak connection, this may take a while": "网络不稳定，可能要等一下",
+  "No internet connection": "没有网络连接",
+  "{n} change(s) saved on this phone, sent when you’re back online": "{n} 项改动先存在手机上，有网络后自动送出",
+  "What you add is sent when you’re back online. Photos need a connection.": "新增的内容会在有网络后自动送出。上传照片需要网络。",
+  "Weak connection, loading slowly…": "网络不稳定，加载比较慢…",
+  "No connection: {n} photo(s) weren't uploaded. Try again when you're back online.": "没有网络：{n} 张照片没有上传成功。有网络后再试一次。",
 }

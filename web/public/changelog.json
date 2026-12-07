@@ -9,6 +9,10 @@
       {
         "en": "Love letters can hold up to 30 photos (was 6). The photos scroll in the editor, and a letter with many photos shows them in a strip you swipe sideways",
         "zh": "情书最多可以放 30 张照片（原本 6 张）。写信时照片可以上下滑动，照片多的信会排成一条可以左右滑动的照片栏"
+      },
+      {
+        "en": "A bar at the top now shows what’s happening: photos uploading (3 of 22, with a progress bar), saving, a weak connection, or no connection at all. With no connection it tells you what will be sent later",
+        "zh": "屏幕上方会显示正在进行的事：上传照片（第 3 张，共 22 张，附进度条）、保存中、网络不稳定或没有网络。没有网络时会告诉你哪些内容之后会自动送出"
       }
     ],
     "fixed": [
@@ -19,6 +23,10 @@
       {
         "en": "Getting closer: only the person who checked in moves forward on the globe",
         "zh": "越来越近：只有打卡的人会在地球上往前走"
+      },
+      {
+        "en": "Photos that fail because there’s no connection now say so (not “try smaller ones”), and an upload on a very weak connection gives up after a minute instead of hanging",
+        "zh": "因为没有网络而上传失败的照片，现在会说明是网络问题（而不是“换小一点的照片”）；网络很差时上传最多等一分钟，不会一直卡住"
       }
     ],
     "ui": []

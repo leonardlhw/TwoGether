@@ -1,4 +1,5 @@
 import type { LocationData } from './location'
+import { trackRequest } from './netStatus'
 import { setCacheOwner } from './cache'
 import { clearPending, isOffline, queueAdd, queueRemove, queueUpdate, rememberKinds } from './pending'
 import { t } from './i18n'
@@ -56,7 +57,15 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Every call to the server: the status bar (NetStatus) shows saves that take a moment and weak connections. */
+function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return trackRequest(method !== 'GET' && !QUIET.test(path), () => send<T>(method, path, body))
+}
+
+/** Writes the app makes by itself (reading lists, bills, push, read receipts, location): never "Saving…". */
+const QUIET = /^\/api\/(items\/query|bills\/run|push\/|location)|\/opened/
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -91,7 +100,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 /** A write straight to the server (no offline queue). */
-export const sendWrite = (method: string, path: string, body?: unknown) => request<unknown>(method, path, body)
+// Sent in the background (the offline queue and chat's outbox show their own state): never "Saving…".
+export const sendWrite = (method: string, path: string, body?: unknown) => trackRequest(false, () => send<unknown>(method, path, body))
 
 /** Try now; with no connection, keep it on this phone (shown straight away) and send it later. */
 async function orLater<T>(now: () => Promise<T>, later: () => T): Promise<T> {
@@ -242,20 +252,22 @@ export const api = {
   exportData: () => request<unknown>('GET', '/api/export'),
 
   /** Uploads an image (already shrunk by the app) and returns its id. */
-  uploadPhoto: async (image: Blob): Promise<string> => {
+  uploadPhoto: (image: Blob): Promise<string> => trackRequest(true, async () => {
     let res: Response
     try {
+      // A weak connection can stall an upload for minutes: give up after 60 s so it says so.
       res = await fetch('/api/photos', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token ?? ''}`, 'Content-Type': image.type || 'image/jpeg' },
         body: image,
+        signal: AbortSignal.timeout(60_000),
       })
     } catch {
       throw new ApiError(t("Can't reach TwoGether right now. Check your connection and try again."), 0)
     }
     if (!res.ok) throw new ApiError(t('Could not upload the photo. Try a smaller one.'), res.status)
     return (await res.json()).id
-  },
+  }),
   removePhoto: (id: string) => request<void>('DELETE', `/api/photos/${id}`),
 
   pushKey: () => request<{ publicKey: string }>('GET', '/api/push/key'),
