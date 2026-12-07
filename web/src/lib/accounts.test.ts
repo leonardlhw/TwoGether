@@ -61,6 +61,23 @@ describe('accounts', () => {
     expect(movements('bank', [settle], [], [sent], (id) => id, people).find((m) => m.id === 't9')?.label).toBe('→ Sam')
   })
 
+  it('records money got from my partner: out of their account (if picked), into mine, never a balance fix', () => {
+    const people = (id: string) => (id === 'a' ? 'Alex' : 'Sam')
+    const got = item<TransferData>('g1', 'transfer', 'a', { from: 'hers', to: 'bank', fromMember: 'b', amount: 7_00, date: '2026-12-04', note: 'Rent' })
+    const gotCash = item<TransferData>('g2', 'transfer', 'a', { from: null, to: 'bank', fromMember: 'b', amount: 3_00, date: '2026-12-04', note: '' })
+    const payback = item('p1', 'expense', 'a', { amount: 4_00, note: 'Settle up', category: 'Settle up', paidBy: 'b', split: 'other' as const, date: '2026-12-04', accountId: 'hers', toAccountId: 'bank', fromMember: 'b' })
+    const b = balances(accounts, [payback], [], [got, gotCash])
+    expect(b.get('bank')).toBe(100_00 + 7_00 + 3_00 + 4_00)
+    expect(b.get('hers')).toBe(20_00 - 7_00 - 4_00)
+    const mine = movements('bank', [payback], [], [got, gotCash], (id) => id, people)
+    expect(mine.map((m) => [m.id, m.what, m.label])).toEqual(expect.arrayContaining([
+      ['g1', 'transfer', '← Sam · Rent'],
+      ['g2', 'transfer', '← Sam'],
+      ['p1-in', 'transfer', '← Sam'],
+    ]))
+    expect(movements('hers', [], [], [got], (id) => id, people)[0].label).toBe('→ Alex · Rent')
+  })
+
   it('splits money into EPF 75 / 15 / 10, takes it out of Flexible only, and fixes each part', () => {
     expect(splitEpf(1000_00)).toEqual({ retirement: 750_00, sejahtera: 150_00, flexible: 100_00 })
     expect(splitEpf(1)).toEqual({ retirement: 1, sejahtera: 0, flexible: 0 })

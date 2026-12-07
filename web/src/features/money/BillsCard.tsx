@@ -177,7 +177,7 @@ function BillSheet(props: { type: Kind; space: Space; item: Item<BillData> | nul
   const [repeat, setRepeat] = useState<'monthly' | 'weekly'>(d ? billRepeat(d) : 'monthly')
   const [day, setDay] = useState(String(d?.day ?? Number(today.slice(8, 10))))
   const [weekdays, setWeekdays] = useState<number[]>(d?.weekdays ?? [dayOfWeek(today)])
-  const [split, setSplit] = useState<Split>(d?.split ?? (partner && !income ? 'equal' : 'personal'))
+  const [split, setSplit] = useState<Split>(d?.split ?? 'personal')
   const [paidBy, setPaidBy] = useState(d?.paidBy ?? space.me)
   const [active, setActive] = useState(d?.active ?? true)
   const [hidden, setHidden] = useState(item?.visibility === 'private')

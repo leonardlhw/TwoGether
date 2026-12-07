@@ -290,6 +290,15 @@ public class Notifier {
                             "💸 " + name + " sent you " + amount, note.isBlank() ? "Check your account" : note,
                             "💸 " + name + " 转给你 " + amount, note.isBlank() ? "去看看你的账户" : note, "money")));
                 }
+                // Money I got from my partner (they gave me cash or sent it): let them know it's noted.
+                String gotFrom = data.path("fromMember").asString("");
+                if (!gotFrom.isBlank() && !gotFrom.equals(from.id().toString()) && data.path("amount").asLong(0) > 0) {
+                    String amount = money(from.spaceId(), data.path("amount").asLong(0));
+                    String note = data.path("note").asString("");
+                    partners(from).filter(id -> id.toString().equals(gotFrom)).forEach(id -> push.notify(id, new PushService.Message(
+                            "💸 " + name + " got " + amount + " from you", note.isBlank() ? "Noted in the money tab" : note,
+                            "💸 " + name + " 收到你的 " + amount, note.isBlank() ? "已记在账本里" : note, "money")));
+                }
             }
             case "expense" -> {
                 if ("Settle up".equals(data.path("category").asString("")) && !data.path("toMember").asString("").isBlank()) {
@@ -298,6 +307,15 @@ public class Notifier {
                     partners(from).filter(id -> id.toString().equals(to)).forEach(id -> push.notify(id, new PushService.Message(
                             "💸 " + name + " paid you back " + amount, "Settled up 🤝",
                             "💸 " + name + " 还了你 " + amount, "两清啦 🤝", "money")));
+                    return;
+                }
+                if ("Settle up".equals(data.path("category").asString("")) && !data.path("fromMember").asString("").isBlank()) {
+                    // My partner paid me back, and I noted it: tell them it's settled.
+                    String by = data.path("fromMember").asString("");
+                    String amount = money(from.spaceId(), data.path("amount").asLong(0));
+                    partners(from).filter(id -> id.toString().equals(by)).forEach(id -> push.notify(id, new PushService.Message(
+                            "🤝 " + name + " got your " + amount + " back", "Settled up 🤝",
+                            "🤝 " + name + " 收到你还的 " + amount, "两清啦 🤝", "money")));
                     return;
                 }
                 if ("personal".equals(data.path("split").asString("")) || "Settle up".equals(data.path("category").asString(""))) {

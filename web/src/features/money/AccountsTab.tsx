@@ -468,24 +468,33 @@ function FixSheet(props: { account: Item<AccountData>; balance: number; parts: E
 }
 
 /**
- * Move money: between my own accounts (top up an e-wallet, pay off a card), or to my partner. Sending
- * to my partner can count as paying back what I owe them (a settle-up), so the debt goes down too.
+ * Move money: between my own accounts (top up an e-wallet, pay off a card), to my partner, or got from
+ * my partner (they gave me cash or sent it to my bank). Money between us can count as paying back what
+ * one of us owes (a settle-up), so the debt goes down too.
  */
-export function TransferSheet(props: AccountsProps & { from: string | null; toPartner?: boolean; amount?: number; onClose: () => void }) {
+export function TransferSheet(props: AccountsProps & { from: string | null; toPartner?: boolean; fromPartner?: boolean; amount?: number; onClose: () => void }) {
   const { space, accounts } = props
   const partner = space.members.find((m) => m.id !== space.me) ?? null
   const mineList = pickable(accounts, space.me)
-  const [mode, setMode] = useState<'mine' | 'partner'>(props.toPartner && partner ? 'partner' : 'mine')
-  const [from, setFrom] = useState(props.from ?? mineList[0]?.id ?? '')
-  const targets = mode === 'partner' && partner ? pickable(accounts, partner.id) : mineList.filter((a) => a.id !== from)
+  const theirList = partner ? pickable(accounts, partner.id) : []
+  const [mode, setMode] = useState<'mine' | 'partner' | 'fromPartner'>(partner && props.fromPartner ? 'fromPartner' : partner && props.toPartner ? 'partner' : 'mine')
+  const got = mode === 'fromPartner' && !!partner
+  const [fromMine, setFrom] = useState(props.from ?? mineList[0]?.id ?? '')
+  // From my partner: out of one of their accounts (optional: cash, or one I can't see), into one of mine.
+  const [fromTheirs, setFromTheirs] = useState('')
+  const from = got ? (theirList.some((a) => a.id === fromTheirs) ? fromTheirs : '') : fromMine
+  const targets = got ? mineList : mode === 'partner' && partner ? theirList : mineList.filter((a) => a.id !== from)
   const [to, setTo] = useState('')
   const toId = targets.some((a) => a.id === to) ? to : mode === 'partner' ? '' : (targets[0]?.id ?? '')
   const [amount, setAmount] = useState(props.amount ? String(props.amount / 100) : '')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(todayISO())
-  // What I owe my partner now (from shared spending): sending money can pay it back.
-  const iOwe = partner ? Math.max(0, -debtBetween(props.expenses, space.me, partner.id)) : 0
-  const [settle, setSettle] = useState(!!props.toPartner || iOwe > 0)
+  // What one of us owes the other now (from shared spending): money between us can pay it back.
+  const owed = partner ? debtBetween(props.expenses, space.me, partner.id) : 0
+  const iOwe = Math.max(0, -owed)
+  const theyOwe = Math.max(0, owed)
+  const owing = got ? theyOwe : mode === 'partner' ? iOwe : 0
+  const [settle, setSettle] = useState(true)
   const { busy, error, run, setError } = useSubmit()
   const label = (a: Item<AccountData>) => `${accountIcon(a.data)} ${a.data.name}`
 
@@ -496,8 +505,8 @@ export function TransferSheet(props: AccountsProps & { from: string | null; toPa
       setError(t('Enter an amount above zero.'))
       return
     }
-    if (!from || (mode === 'mine' && (!toId || toId === from))) {
-      setError(t('Pick two different accounts.'))
+    if (got ? !toId : !from || (mode === 'mine' && (!toId || toId === from))) {
+      setError(got ? t('Pick the account it went into.') : t('Pick two different accounts.'))
       return
     }
     const fromAccount = accounts.find((a) => a.id === from)
@@ -509,12 +518,16 @@ export function TransferSheet(props: AccountsProps & { from: string | null; toPa
       }
     }
     let ok: boolean
-    if (mode === 'partner' && partner && settle && iOwe > 0) {
+    if (got && settle && theyOwe > 0) {
+      // They paid me back: a settle-up "paid by them, for me" (lowers what they owe) into my account.
+      const data: WithAccount<ExpenseData> = { amount: cents, note: note.trim() || t('Settle up'), category: SETTLE_UP, paidBy: partner!.id, split: 'other', date, accountId: from || null, toAccountId: toId, fromMember: partner!.id }
+      ok = await run(() => api.addItem('expense', data))
+    } else if (mode === 'partner' && partner && settle && iOwe > 0) {
       // Paying back: a settle-up (lowers the debt) that also moves the money between our accounts.
       const data: WithAccount<ExpenseData> = { amount: cents, note: note.trim() || t('Settle up'), category: SETTLE_UP, paidBy: space.me, split: 'other', date, accountId: from, toAccountId: toId || null, toMember: partner.id }
       ok = await run(() => api.addItem('expense', data))
     } else {
-      const data: TransferData = { from, to: toId || null, amount: cents, date, note: note.trim(), ...(mode === 'partner' && partner ? { toMember: partner.id } : {}) }
+      const data: TransferData = { from: from || null, to: toId || null, amount: cents, date, note: note.trim(), ...(got ? { fromMember: partner!.id } : mode === 'partner' && partner ? { toMember: partner.id } : {}) }
       ok = await run(() => api.addItem('transfer', data))
     }
     if (ok) {
@@ -534,21 +547,33 @@ export function TransferSheet(props: AccountsProps & { from: string | null; toPa
             options={[
               { value: 'mine', label: t('My accounts') },
               { value: 'partner', label: t('To {name}', { name: partner.displayName }) },
+              { value: 'fromPartner', label: t('From {name}', { name: partner.displayName }) },
             ]}
           />
         )}
         <label className="field">
-          <span className="field-label">{t('From')}</span>
-          <select value={from} onChange={(e) => setFrom(e.target.value)}>
-            {mineList.map((a) => (
-              <option key={a.id} value={a.id}>
-                {label(a)}
-              </option>
-            ))}
-          </select>
+          <span className="field-label">{got ? t('Out of {name}’s account', { name: partner!.displayName }) : t('From')}</span>
+          {got ? (
+            <select value={from} onChange={(e) => setFromTheirs(e.target.value)}>
+              <option value="">{t('Not set (cash…)')}</option>
+              {theirList.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {label(a)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select value={from} onChange={(e) => setFrom(e.target.value)}>
+              {mineList.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {label(a)}
+                </option>
+              ))}
+            </select>
+          )}
         </label>
         <label className="field">
-          <span className="field-label">{mode === 'partner' && partner ? t('Into {name}’s account', { name: partner.displayName }) : t('To')}</span>
+          <span className="field-label">{got ? t('Into my account') : mode === 'partner' && partner ? t('Into {name}’s account', { name: partner.displayName }) : t('To')}</span>
           <select value={toId} onChange={(e) => setTo(e.target.value)}>
             {mode === 'partner' ? <option value="">{t('Not set')}</option> : !targets.length && <option value="">—</option>}
             {targets.map((a) => (
@@ -559,14 +584,14 @@ export function TransferSheet(props: AccountsProps & { from: string | null; toPa
           </select>
         </label>
         <Field label={t('Amount ({currency})', { currency: props.currency })} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="50.00" required autoFocus={!props.amount} />
-        {mode === 'partner' && partner && iOwe > 0 && (
+        {partner && owing > 0 && (
           <label className="check">
             <input type="checkbox" checked={settle} onChange={(e) => setSettle(e.target.checked)} />
-            🤝 {t('It pays back what I owe {name} ({amount})', { name: partner.displayName, amount: formatMoney(iOwe, props.currency) })}
+            🤝 {got ? t('It pays back what {name} owes me ({amount})', { name: partner.displayName, amount: formatMoney(owing, props.currency) }) : t('It pays back what I owe {name} ({amount})', { name: partner.displayName, amount: formatMoney(owing, props.currency) })}
           </label>
         )}
-        {mode === 'partner' && partner && <p className="field-hint">{t('{name} gets a notification, and sees it in their account.', { name: partner.displayName })}</p>}
-        <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={mode === 'partner' ? t('Dinner money, rent…') : t('Top up, pay off card…')} />
+        {partner && mode !== 'mine' && <p className="field-hint">{t('{name} gets a notification, and sees it in their account.', { name: partner.displayName })}</p>}
+        <Field label={t('Note (optional)')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} placeholder={mode !== 'mine' ? t('Dinner money, rent…') : t('Top up, pay off card…')} />
         <Field label={t('Date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         {error && <p className="error">{error}</p>}
         <button className="button primary" disabled={busy}>

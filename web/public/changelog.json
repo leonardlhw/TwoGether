@@ -1,5 +1,25 @@
 [
   {
+    "date": "2026-12-08",
+    "new": [
+      {
+        "en": "Money: Transfer has a new From partner option. Record money your partner gave you or sent you, from their account (or cash) into yours. If they owe you, it can count as paying you back, and they get a notification",
+        "zh": "记账：转账多了「来自另一半」。可以记下对方给你或转给你的钱，从对方的账户（或现金）转入你的账户。如果对方欠你钱，可以算作还钱，对方也会收到通知"
+      }
+    ],
+    "fixed": [],
+    "ui": [
+      {
+        "en": "Recording spending now starts on Just mine, not Half each (also for bills and shopping)",
+        "zh": "记一笔支出时默认改为「只算我的」，不再是「一人一半」（账单和购物也一样）"
+      },
+      {
+        "en": "Settle up when your partner owes you now asks which of your accounts the money went into",
+        "zh": "对方欠你钱时按「结清」，会问钱转进了你的哪个账户"
+      }
+    ]
+  },
+  {
     "date": "2026-12-07",
     "new": [
       {

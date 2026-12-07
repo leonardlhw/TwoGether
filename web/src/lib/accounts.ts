@@ -45,6 +45,8 @@ export interface TransferData {
   to: string | null
   /** Sent to my partner: who (so they're told, and it shows for them without an account). */
   toMember?: string
+  /** Got from my partner (recorded by me): who sent it. `from` is their account, or null if not picked. */
+  fromMember?: string
   /** Cents; above zero except for a correction. */
   amount: number
   date: string
@@ -54,7 +56,7 @@ export interface TransferData {
 }
 
 /** A spending / income record tied to an account. A settle-up may also name the account it was paid into. */
-export type WithAccount<T> = T & { accountId?: string | null; toAccountId?: string | null; toMember?: string }
+export type WithAccount<T> = T & { accountId?: string | null; toAccountId?: string | null; toMember?: string; fromMember?: string }
 
 export function accountIcon(a: AccountData): string {
   return a.icon || ICONS[a.type] || '👛'
@@ -128,7 +130,7 @@ export function movements(
   const out: Movement[] = []
   for (const e of expenses) {
     if (e.data.accountId === accountId) out.push({ id: e.id, date: e.data.date, createdAt: e.createdAt, amount: -e.data.amount, label: e.data.note || e.data.category, what: 'expense', item: e })
-    if (e.data.toAccountId === accountId) out.push({ id: `${e.id}-in`, date: e.data.date, createdAt: e.createdAt, amount: e.data.amount, label: `← ${personOf(e.owner)}`, what: 'transfer', item: e })
+    if (e.data.toAccountId === accountId) out.push({ id: `${e.id}-in`, date: e.data.date, createdAt: e.createdAt, amount: e.data.amount, label: `← ${personOf(e.data.fromMember ?? e.owner)}`, what: 'transfer', item: e })
   }
   for (const i of incomes) {
     if (i.data.accountId === accountId) out.push({ id: i.id, date: i.data.date, createdAt: i.createdAt, amount: i.data.amount, label: i.data.note || i.data.category, what: 'income', item: i })
@@ -136,7 +138,7 @@ export function movements(
   for (const tr of transfers) {
     const d = tr.data
     if (d.to !== accountId && d.from !== accountId) continue
-    if (!d.from && d.to) {
+    if (!d.from && d.to && !d.fromMember) {
       out.push({ id: tr.id, date: d.date, createdAt: tr.createdAt, amount: d.amount, label: d.note, what: 'fix', item: tr })
     } else {
       const into = d.to === accountId
@@ -148,7 +150,7 @@ export function movements(
 
 /** "→ Touch n Go", "→ Sam", "← Sam · Top up"… */
 function transferLabel(d: TransferData, into: boolean, by: string, nameOf: (id: string) => string, personOf: (m: string) => string): string {
-  const other = d.toMember ? (into ? personOf(by) : personOf(d.toMember)) : into ? nameOf(d.from!) : nameOf(d.to!)
+  const other = d.toMember ? (into ? personOf(by) : personOf(d.toMember)) : d.fromMember ? (into ? personOf(d.fromMember) : personOf(by)) : into ? nameOf(d.from!) : nameOf(d.to!)
   const arrow = `${into ? '←' : '→'} ${other}`
   return d.note ? `${arrow} · ${d.note}` : arrow
 }
@@ -220,7 +222,7 @@ export function epfParts(
   }
   for (const tr of transfers) {
     const d = tr.data
-    if (d.to === id && !d.from) add(d.parts ?? (d.amount >= 0 ? splitEpf(d.amount) : { retirement: 0, sejahtera: 0, flexible: d.amount }))
+    if (d.to === id && !d.from && !d.fromMember) add(d.parts ?? (d.amount >= 0 ? splitEpf(d.amount) : { retirement: 0, sejahtera: 0, flexible: d.amount }))
     else if (d.to === id) add(splitEpf(d.amount))
     if (d.from === id) p.flexible -= d.amount
   }

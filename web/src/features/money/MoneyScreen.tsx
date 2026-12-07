@@ -157,13 +157,14 @@ function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Me
   const { list, me, partner, currency } = props
   const owed = balance(list, me.id, partner.id)
   const { busy, error, run } = useSubmit()
-  const [sending, setSending] = useState(false)
+  const [sending, setSending] = useState<'to' | 'from' | null>(null)
   const myAccounts = props.accountsProps.accounts.some((a) => a.owner === me.id && !a.data.archived)
 
   async function settle() {
     // I owe and have accounts: pay back from one of them (into theirs), like a transfer.
-    if (owed < 0 && myAccounts) {
-      setSending(true)
+    // They owe and I have accounts: record what they sent me, into one of mine.
+    if (myAccounts) {
+      setSending(owed < 0 ? 'to' : 'from')
       return
     }
     // The one who owes pays the other back: recorded as a payment "for the other person".
@@ -198,7 +199,7 @@ function BalanceCard(props: { list: Item<ExpenseData>[]; me: Member; partner: Me
         </>
       )}
       {error && <p className="error">{error}</p>}
-      {sending && <TransferSheet {...props.accountsProps} from={null} toPartner amount={Math.abs(owed)} onClose={() => setSending(false)} />}
+      {sending && <TransferSheet {...props.accountsProps} from={null} toPartner={sending === 'to'} fromPartner={sending === 'from'} amount={Math.abs(owed)} onClose={() => setSending(null)} />}
     </section>
   )
 }
@@ -235,7 +236,7 @@ export function ExpenseSheet(props: {
   const [note, setNote] = useState(d?.note ?? '')
   const [category, setCategory] = useState<string>(d?.category ?? 'Food')
   const [paidBy, setPaidBy] = useState(d?.paidBy ?? me.id)
-  const [split, setSplit] = useState<Split>(d?.split ?? (partner ? 'equal' : 'personal'))
+  const [split, setSplit] = useState<Split>(d?.split ?? 'personal')
   const [date, setDate] = useState(d?.date ?? todayISO())
   const accountList = useItems<AccountData>('account').data ?? []
   const [accountId, setAccountId] = useState<string | null>(item ? ((d as WithAccount<ExpenseData>)?.accountId ?? null) : ((props.initial as WithAccount<ExpenseData> | undefined)?.accountId ?? lastAccount('expense')))

@@ -161,7 +161,7 @@ function CostSheet({ space, items, onClose }: { space: Space; items: string[]; o
   const currency = budgets.data?.[0]?.data.currency || DEFAULT_BUDGET.currency
   const [amount, setAmount] = useState('')
   const [paidBy, setPaidBy] = useState(space.me)
-  const [split, setSplit] = useState<Split>(partner ? 'equal' : 'personal')
+  const [split, setSplit] = useState<Split>('personal')
   const { busy, error, run, setError } = useSubmit()
   const note = `${t('Groceries')}: ${items.slice(0, 5).join(', ')}${items.length > 5 ? '…' : ''}`
 
