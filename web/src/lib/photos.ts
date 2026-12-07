@@ -71,35 +71,72 @@ export async function photoBlob(id: string): Promise<Blob> {
  * Shrinks and uploads several photos one after another, reporting progress (done, total).
  * Returns the ids of the photos that uploaded; any that failed are skipped.
  */
+/** Photos sent at the same time. Each waits mostly on the network, so a few at once finish much sooner. */
+export const UPLOADS_AT_ONCE = 3
+
+/**
+ * Shrinks and sends each file, keeping the ids in the order the photos were picked. Shrinking runs
+ * one at a time (a full-size iPhone photo takes ~48 MB while it's read), sending up to `atOnce`.
+ */
+export async function uploadAll(
+  files: File[],
+  shrink: (file: File) => Promise<Blob>,
+  send: (blob: Blob) => Promise<string>,
+  onDone: (done: number, ms: number) => void,
+  atOnce = UPLOADS_AT_ONCE,
+): Promise<{ ids: string[]; failed: number; offline: number }> {
+  const results: (string | null)[] = new Array(files.length).fill(null)
+  let failed = 0
+  let offline = 0
+  let done = 0
+  let next = 0
+  let shrinking: Promise<unknown> = Promise.resolve()
+
+  async function worker() {
+    while (next < files.length) {
+      const i = next++
+      const started = Date.now()
+      try {
+        // Wait for the photo before to finish shrinking, then shrink this one.
+        const blob = (shrinking = shrinking.then(
+          () => shrink(files[i]),
+          () => shrink(files[i]),
+        )) as Promise<Blob>
+        results[i] = await send(await blob)
+      } catch (e) {
+        failed++
+        if (e instanceof ApiError && e.status === 0) offline++
+      }
+      onDone(++done, Date.now() - started)
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(atOnce, files.length) }, worker))
+  return { ids: results.filter((id): id is string => id !== null), failed, offline }
+}
+
 export async function uploadPhotos(
   files: FileList | File[],
   onProgress?: (done: number, total: number) => void,
   options: { max?: number; type?: 'image/jpeg' | 'image/png' } = {},
 ): Promise<{ ids: string[]; failed: number; offline: number }> {
   const list = [...files]
-  const ids: string[] = []
-  let failed = 0
-  /** Failed because there was no connection (not because the photo was bad). */
-  let offline = 0
   const progress = (done: number) => {
     onProgress?.(done, list.length)
     setUploadProgress({ done, total: list.length })
   }
   progress(0)
   try {
-    for (const [i, file] of list.entries()) {
-      const started = Date.now()
-      try {
-        ids.push(await api.uploadPhoto(await shrinkImage(file, options.max ?? 1280, 0.82, options.type ?? 'image/jpeg')))
-      } catch (e) {
-        failed++
-        if (e instanceof ApiError && e.status === 0) offline++
-      }
-      reportPhotoTime(Date.now() - started)
-      progress(i + 1)
-    }
+    return await uploadAll(
+      list,
+      (file) => shrinkImage(file, options.max ?? 1280, 0.82, options.type ?? 'image/jpeg'),
+      (blob) => api.uploadPhoto(blob),
+      (done, ms) => {
+        reportPhotoTime(ms)
+        progress(done)
+      },
+    )
   } finally {
     setUploadProgress(null)
   }
-  return { ids, failed, offline }
 }

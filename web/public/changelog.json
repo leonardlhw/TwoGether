@@ -27,6 +27,10 @@
       {
         "en": "Photos that fail because there’s no connection now say so (not “try smaller ones”), and an upload on a very weak connection gives up after a minute instead of hanging",
         "zh": "因为没有网络而上传失败的照片，现在会说明是网络问题（而不是“换小一点的照片”）；网络很差时上传最多等一分钟，不会一直卡住"
+      },
+      {
+        "en": "Adding many photos is about 2–3× faster: up to 3 upload at the same time, and they stay in the order you picked them",
+        "zh": "一次加很多张照片快了约 2–3 倍：最多 3 张同时上传，顺序仍跟你选的一样"
       }
     ],
     "ui": []
