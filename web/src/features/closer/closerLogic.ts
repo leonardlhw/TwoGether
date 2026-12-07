@@ -44,6 +44,11 @@ export function progress(items: Item<DailyCheckData>[], members: string[], day: 
   return Math.min(1, done / total)
 }
 
+/** One person's share of today's walk, 0 to 1: their own check-ins out of 3. Only they move for it. */
+export function personProgress(items: Item<DailyCheckData>[], member: string, day: ISODate): number {
+  return WINDOWS.filter((w) => checkedIn(items, member, day, w.id)).length / WINDOWS.length
+}
+
 export function distanceKm(p: number) {
   return Math.round((FAR_KM * (1 - p)) / 10) * 10
 }

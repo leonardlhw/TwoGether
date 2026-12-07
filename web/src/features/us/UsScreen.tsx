@@ -28,6 +28,7 @@ import { InviteExpiry } from '../more/InviteExpiry'
 import { upcomingDates } from '../../lib/upcoming'
 import type { MealData } from '../food/FoodScreen'
 import type { PetData } from '../pets/pets'
+import type { TripData } from '../trips/tripLogic'
 import { unopenedLetters, type LetterData } from '../letters/LettersScreen'
 import { MemoryCard, onThisDay, yearsAgo, type MemoryData } from '../memories/MemoriesScreen'
 import type { Tab } from '../Shell'
@@ -490,7 +491,14 @@ function UpcomingCard({ space, today, goTo }: { space: Space; today: string; goT
   const [date, setDate] = useState('')
   const { busy, error, run } = useSubmit()
   const pets = useItems<PetData>('pet')
-  const list = upcomingDates(space, countdowns.data ?? [], today, (pets.data ?? []).map((p) => p.data)).slice(0, 6)
+  const trips = useItems<TripData>('trip')
+  const list = upcomingDates(
+    space,
+    countdowns.data ?? [],
+    today,
+    (pets.data ?? []).map((p) => p.data),
+    (trips.data ?? []).map((x) => ({ id: x.id, name: x.data.name, emoji: x.data.emoji, start: x.data.start })),
+  ).slice(0, 6)
 
   async function add(e: FormEvent) {
     e.preventDefault()
@@ -533,10 +541,17 @@ function UpcomingCard({ space, today, goTo }: { space: Space; today: string; goT
         <ul className="upcoming">
           {list.map((u) => (
             <li key={u.key}>
-              <div>
-                <p>{u.title}</p>
-                <p className="muted small">{formatDate(u.date, today, { relative: false })}</p>
-              </div>
+              {u.tab ? (
+                <button type="button" className="upcoming-open" onClick={() => goTo(u.tab as Tab)}>
+                  <p>{u.title}</p>
+                  <p className="muted small">{formatDate(u.date, today, { relative: false })}</p>
+                </button>
+              ) : (
+                <div>
+                  <p>{u.title}</p>
+                  <p className="muted small">{formatDate(u.date, today, { relative: false })}</p>
+                </div>
+              )}
               <span className={u.daysLeft <= 7 ? 'days soon' : 'days'}>{daysLeftLabel(u.daysLeft)}</span>
               {u.daysLeft <= 30 && (u.key === 'anniversary' || (u.key.startsWith('birthday-') && u.key !== `birthday-${space.me}`)) && (
                 <button className="button small gift-link" onClick={() => goTo('wishes')}>

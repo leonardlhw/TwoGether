@@ -1,5 +1,25 @@
 [
   {
+    "date": "2026-12-07",
+    "new": [
+      {
+        "en": "Us: trips coming up show in Coming up with their countdown. Tap one to open Trips",
+        "zh": "我们：即将到来会显示接下来的旅行和倒数天数，点一下就打开旅行"
+      }
+    ],
+    "fixed": [
+      {
+        "en": "The keyboard no longer covers the box you’re typing in (like Fix balance). Pop-ups now sit above the keyboard",
+        "zh": "键盘不会再挡住正在输入的框（例如校正余额），弹出窗口会停在键盘上方"
+      },
+      {
+        "en": "Getting closer: only the person who checked in moves forward on the globe",
+        "zh": "越来越近：只有打卡的人会在地球上往前走"
+      }
+    ],
+    "ui": []
+  },
+  {
     "date": "2026-12-04",
     "new": [
       {

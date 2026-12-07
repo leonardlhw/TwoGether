@@ -9,6 +9,16 @@ export interface Upcoming {
   daysLeft: number
   /** Set for countdowns we added ourselves, which can be removed. */
   itemId?: string
+  /** A screen that tapping it opens (a trip opens Trips). */
+  tab?: string
+}
+
+/** What Coming up needs from a trip: its name and first day ('' when not decided). */
+export interface TripDates {
+  id: string
+  name: string
+  emoji: string
+  start: ISODate
 }
 
 /** Our next anniversary, both birthdays and our own countdowns, soonest first. Past dates are left out. */
@@ -19,7 +29,7 @@ export interface PetDates {
   nextVet: ISODate | null
 }
 
-export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], today: ISODate, pets: PetDates[] = []): Upcoming[] {
+export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], today: ISODate, pets: PetDates[] = [], trips: TripDates[] = []): Upcoming[] {
   const list: Upcoming[] = []
 
   if (space.startDate) {
@@ -54,6 +64,13 @@ export function upcomingDates(space: Space, countdowns: Item<CountdownData>[], t
   for (const c of countdowns) {
     const daysLeft = daysBetween(today, c.data.date)
     if (daysLeft >= 0) list.push({ key: c.id, title: c.data.title, date: c.data.date, daysLeft, itemId: c.id })
+  }
+
+  // Our trips with dates, counting down to the day we leave.
+  for (const trip of trips) {
+    if (!trip.start) continue
+    const daysLeft = daysBetween(today, trip.start)
+    if (daysLeft >= 0) list.push({ key: `trip-${trip.id}`, title: `${trip.emoji || '✈️'} ${trip.name}`, date: trip.start, daysLeft, tab: 'trips' })
   }
 
   return list.sort((a, b) => a.daysLeft - b.daysLeft || a.title.localeCompare(b.title))

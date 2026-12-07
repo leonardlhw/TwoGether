@@ -31,6 +31,29 @@ export function Sheet({ title, onClose, children, dirty: changed }: { title: str
     setTimeout(onClose, CLOSE_MS)
   }, [onClose])
 
+  // With the keyboard up (iPhone), sit in the part of the screen you can still see, so the box
+  // you're typing in isn't hidden under the keyboard.
+  const [visible, setVisible] = useState<{ top: number; height: number } | null>(null)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => {
+      const covered = window.innerHeight - vv.height - vv.offsetTop
+      setVisible(covered > 80 ? { top: vv.offsetTop, height: vv.height } : null)
+      if (covered > 80) {
+        const el = document.activeElement as HTMLElement | null
+        if (el?.closest('.sheet')) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' }))
+      }
+    }
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    update()
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     document.addEventListener('keydown', onKey)
@@ -66,7 +89,11 @@ export function Sheet({ title, onClose, children, dirty: changed }: { title: str
 
   // Drawn at the top of the page, so a card it sits in (clipped, or under a later card) can't cover it.
   return createPortal(
-    <div className={closing ? 'sheet-backdrop closing' : 'sheet-backdrop'} onClick={close} style={drag ? { opacity: Math.max(0.35, 1 - drag / 400) } : undefined}>
+    <div
+      className={closing ? 'sheet-backdrop closing' : 'sheet-backdrop'}
+      onClick={close}
+      style={{ ...(drag ? { opacity: Math.max(0.35, 1 - drag / 400) } : null), ...(visible ? { top: visible.top, bottom: 'auto', height: visible.height } : null) }}
+    >
       <div
         className={[closing ? 'sheet closing' : 'sheet', drag ? 'dragging' : ''].filter(Boolean).join(' ')}
         role="dialog"

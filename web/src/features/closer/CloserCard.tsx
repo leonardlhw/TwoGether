@@ -8,7 +8,7 @@ import { celebrate, floatText, haptic } from '../../lib/motion'
 import type { Space } from '../../lib/types'
 import { Avatar } from '../avatar/Avatar'
 import { avatarOf, type AvatarData } from '../avatar/avatarLogic'
-import { checkedIn, distanceKm, FAR_KM, progress, togetherStreak, windowNow, WINDOWS, type DailyCheckData } from './closerLogic'
+import { checkedIn, distanceKm, FAR_KM, personProgress, progress, togetherStreak, windowNow, WINDOWS, type DailyCheckData } from './closerLogic'
 
 const SIZE = 240 // stage, px
 const EARTH = 150
@@ -60,18 +60,21 @@ export function CloserCard({ space }: { space: Space }) {
   }
 
   if (!partner || !me) return null
-  // Angle from the top of the earth: far apart (90°) to side by side (12°).
-  const angle = 12 + 78 * (1 - p)
+  // Angle from the top of the earth: far apart (90°) to side by side (12°). Each of us walks our
+  // own half: only the one who checked in moves.
+  const angleOf = (who: string) => 12 + 78 * (1 - personProgress(list, who, day))
+  const meAngle = angleOf(me.id)
+  const themAngle = angleOf(partner.id)
   const at = (deg: number) => {
     const r = (deg * Math.PI) / 180
     return { left: SIZE / 2 + ORBIT * Math.sin(r), top: SIZE / 2 - ORBIT * Math.cos(r) }
   }
-  const mePos = at(-angle)
-  const themPos = at(angle)
+  const mePos = at(-meAngle)
+  const themPos = at(themAngle)
   // The dashed path still to travel, along the orbit between us.
   const arc = (() => {
-    const a = (-angle * Math.PI) / 180
-    const b = (angle * Math.PI) / 180
+    const a = (-meAngle * Math.PI) / 180
+    const b = (themAngle * Math.PI) / 180
     const c = SIZE / 2
     const x1 = c + ORBIT * Math.sin(a)
     const y1 = c - ORBIT * Math.cos(a)
