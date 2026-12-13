@@ -221,6 +221,9 @@ public class ItemController {
         if (!m.path("photoId").asString("").isBlank()) {
             card.put("photoId", m.path("photoId").asString(""));
         }
+        if (m.path("photoIds").isArray() && m.path("photoIds").size() > 1) {
+            card.set("photoIds", m.path("photoIds"));
+        }
         card.put("rating", m.path("rating").asInt(0));
         var chat = json.createObjectNode();
         chat.set("meal", card);

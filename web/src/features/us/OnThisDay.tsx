@@ -15,12 +15,13 @@ export function onThisDayPhotos(sources: { items: Item<Any>[] | null; day?: (i: 
   for (const { items, day } of sources) {
     for (const i of items ?? []) {
       const d = i.data
-      if (d.viewOnce || typeof d.photoId !== 'string') continue
+      const ids = Array.isArray(d.photoIds) && d.photoIds.length ? (d.photoIds as string[]) : typeof d.photoId === 'string' ? [d.photoId] : []
+      if (d.viewOnce || !ids.length) continue
       const when = day?.(i) ?? localDay(i.createdAt)
       if (when.slice(5) !== md) continue
       const years = year - Number(when.slice(0, 4))
       if (years < 1) continue
-      byYears.set(years, [...(byYears.get(years) ?? []), d.photoId])
+      byYears.set(years, [...(byYears.get(years) ?? []), ...ids])
     }
   }
   return [...byYears.entries()].sort((a, b) => a[0] - b[0]).map(([years, ids]) => ({ years, ids }))

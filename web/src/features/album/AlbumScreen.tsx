@@ -36,7 +36,7 @@ export function AlbumScreen() {
   add(chat.data, 'chat', (d) => (d.viewOnce ? [] : [s(d.photoId)].filter(Boolean) as string[]))
   add(moments.data, 'moments', (d) => [s(d.photoId)].filter(Boolean) as string[])
   add(memories.data, 'memories', (d) => (Array.isArray(d.photoIds) ? (d.photoIds as string[]) : []), (i) => (s(i.data.date) ? `${i.data.date}T12:00:00` : i.createdAt))
-  add(meals.data, 'meals', (d) => [s(d.photoId)].filter(Boolean) as string[], (i) => (s(i.data.date) ? `${i.data.date}T12:00:00` : i.createdAt))
+  add(meals.data, 'meals', (d) => (Array.isArray(d.photoIds) && d.photoIds.length ? (d.photoIds as string[]) : ([s(d.photoId)].filter(Boolean) as string[])), (i) => (s(i.data.date) ? `${i.data.date}T12:00:00` : i.createdAt))
   add(pets.data, 'pets', (d) => [s(d.photoId)].filter(Boolean) as string[])
 
   const shown = photos.filter((p) => source === 'all' || p.source === source).sort((a, b) => b.at.localeCompare(a.at))

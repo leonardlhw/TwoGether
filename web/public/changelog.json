@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-14",
+    "new": [
+      {
+        "en": "Food diary: a meal can have up to 10 photos (was 1). Pick several at once; the diary shows the first with +3, and tapping it opens them all. They also show in the chat card, Album and On this day",
+        "zh": "饮食日记：每一餐最多可以放 10 张照片（原本 1 张），可以一次选好几张。日记里显示第一张并标上 +3，点一下就能看全部。聊天卡片、相册和「那年今日」也会显示"
+      }
+    ],
+    "fixed": [],
+    "ui": []
+  },
+  {
     "date": "2026-12-08",
     "new": [
       {

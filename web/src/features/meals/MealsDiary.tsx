@@ -5,6 +5,7 @@ import { useShareDefault } from '../more/ShareToChatCard'
 import { avatarOf, personEmoji, type AvatarData } from '../avatar/avatarLogic'
 import { Field } from '../../components/Field'
 import { PhotoViewer } from '../../components/PhotoViewer'
+import { RemovableThumb } from '../../components/RemovableThumb'
 import { usePhotoPicker } from '../../components/PhotoPicker'
 import { Sheet } from '../../components/Sheet'
 import { useSubmit } from '../../components/useSubmit'
@@ -17,7 +18,7 @@ import { celebrate } from '../../lib/motion'
 import { usePhotoUrl } from '../../lib/photos'
 import type { Item, ISODate, Space } from '../../lib/types'
 import type { PlaceData } from '../food/FoodScreen'
-import { favourites, weekByDay, mealsOn, nowClock, RATING_LABELS, RATINGS, SLOT_TIME, SLOTS, slotForClock, slotForTime, weekSummary, type MealLogData, type Slot } from './mealLogic'
+import { favourites, MAX_MEAL_PHOTOS, mealPhotos, weekByDay, mealsOn, nowClock, RATING_LABELS, RATINGS, SLOT_TIME, SLOTS, slotForClock, slotForTime, weekSummary, type MealLogData, type Slot } from './mealLogic'
 import { ExpenseSheet } from '../money/MoneyScreen'
 import { DEFAULT_BUDGET, type BudgetData, type ExpenseData } from '../../lib/money'
 
@@ -48,7 +49,7 @@ export function MealsDiary({ space }: { space: Space }) {
   const [day, setDayNow] = useState(today)
   const [dir, setDir] = useState<'left' | 'right' | null>(null)
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [viewing, setViewing] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<string[] | null>(null)
   /** "Add what I paid" was ticked: the spending form, filled in from the meal. */
   const [paying, setPaying] = useState<Partial<ExpenseData> | null>(null)
   const budgets = useItems<BudgetData>('budget')
@@ -179,7 +180,7 @@ export function MealsDiary({ space }: { space: Space }) {
             const cell = (who: string, entries: Item<MealLogData>[]) => (
               <div className="meal-cell">
                 {entries.map((m) => (
-                  <MealChip key={m.id} m={m} onOpen={() => setEditing({ item: m, slot: m.data.slot, date: m.data.date })} onPhoto={() => setViewing(m.data.photoId)} />
+                  <MealChip key={m.id} m={m} onOpen={() => setEditing({ item: m, slot: m.data.slot, date: m.data.date })} onPhoto={() => setViewing(mealPhotos(m.data))} />
                 ))}
                 {entries.length === 0 && shared.length === 0 && (
                   <button className="meal-add" onClick={() => setEditing({ item: null, slot: slot.id, date: day, who })} aria-label={t('Add to {meal}', { meal: t(slot.label) })}>
@@ -197,7 +198,7 @@ export function MealsDiary({ space }: { space: Space }) {
                 {shared.length > 0 && (
                   <div className="meal-together">
                     {shared.map((m) => (
-                      <MealChip key={m.id} m={m} together onOpen={() => setEditing({ item: m, slot: m.data.slot, date: m.data.date })} onPhoto={() => setViewing(m.data.photoId)} />
+                      <MealChip key={m.id} m={m} together onOpen={() => setEditing({ item: m, slot: m.data.slot, date: m.data.date })} onPhoto={() => setViewing(mealPhotos(m.data))} />
                     ))}
                   </div>
                 )}
@@ -274,16 +275,17 @@ export function MealsDiary({ space }: { space: Space }) {
           onSaved={() => setPaying(null)}
         />
       )}
-      {viewing && <PhotoViewer photoIds={[viewing]} start={0} onClose={() => setViewing(null)} />}
+      {viewing && <PhotoViewer photoIds={viewing} start={0} onClose={() => setViewing(null)} />}
     </div>
   )
 }
 
-/** One dish: its photo (if any), name, rating and place. Pops in when added. */
+/** One dish: its first photo (with how many more), name, rating and place. Pops in when added. */
 function MealChip({ m, together, onOpen, onPhoto }: { m: Item<MealLogData>; together?: boolean; onOpen: () => void; onPhoto: () => void }) {
+  const photos = mealPhotos(m.data)
   return (
     <div className={together ? 'meal-chip together' : 'meal-chip'}>
-      {m.data.photoId && <MealThumb id={m.data.photoId} onOpen={onPhoto} />}
+      {photos.length > 0 && <MealThumb id={photos[0]} more={photos.length - 1} onOpen={onPhoto} />}
       <button className="meal-chip-text" onClick={onOpen}>
         <span className="meal-text">
           {together && '💕 '}
@@ -302,11 +304,12 @@ function MealChip({ m, together, onOpen, onPhoto }: { m: Item<MealLogData>; toge
   )
 }
 
-function MealThumb({ id, onOpen }: { id: string; onOpen: () => void }) {
+function MealThumb({ id, more, onOpen }: { id: string; more: number; onOpen: () => void }) {
   const url = usePhotoUrl(id)
   return (
-    <button className="meal-thumb" onClick={onOpen} aria-label={t('Open photo')}>
+    <button className="meal-thumb" onClick={onOpen} aria-label={more ? t('Open {n} photos', { n: more + 1 }) : t('Open photo')}>
       {url ? <img src={url} alt="" /> : <span className="album-loading" />}
+      {more > 0 && <span className="meal-thumb-more">+{more}</span>}
     </button>
   )
 }
@@ -347,9 +350,9 @@ function MealSheet(props: {
   const [who, setWho] = useState(old?.who ?? editing.who ?? 'both')
   const [place, setPlace] = useState(old?.place ?? '')
   const [rating, setRating] = useState<MealLogData['rating']>(old?.rating ?? 0)
-  const [photoId, setPhotoId] = useState<string | null>(old?.photoId ?? null)
-  const photo = usePhotoUrl(photoId)
-  const picker = usePhotoPicker((ids) => setPhotoId(ids[0] ?? null), { multiple: false })
+  const [photoIds, setPhotoIds] = useState<string[]>(old ? mealPhotos(old) : [])
+  const room = MAX_MEAL_PHOTOS - photoIds.length
+  const picker = usePhotoPicker((ids) => setPhotoIds((now) => [...now, ...ids].slice(0, MAX_MEAL_PHOTOS)), { limit: room })
   const { busy, error, run } = useSubmit()
   const shareDefault = useShareDefault(space.me, 'shareMeals')
   const [shareChat, setShareChat] = useState(shareDefault)
@@ -362,7 +365,7 @@ function MealSheet(props: {
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
-    const data: MealLogData = { date, slot, text: text.trim(), who, place: place.trim(), photoId, rating, ...(time ? { time } : {}) }
+    const data: MealLogData = { date, slot, text: text.trim(), who, place: place.trim(), photoId: photoIds[0] ?? null, photoIds, rating, ...(time ? { time } : {}) }
     // Unticked: the server leaves it out of our chat.
     const created = shareChat ? data : { ...data, chat: false }
     if (await run(() => (editing.item ? api.updateItem(editing.item.id, data) : api.addItem('meal_log', created)))) {
@@ -439,16 +442,22 @@ function MealSheet(props: {
             ))}
           </div>
         </div>
+        {photoIds.length > 0 && (
+          <div className="meal-gallery">
+            <div className="gallery">
+              {photoIds.map((id) => (
+                <RemovableThumb key={id} id={id} onRemove={() => setPhotoIds((ids) => ids.filter((x) => x !== id))} />
+              ))}
+            </div>
+          </div>
+        )}
         <div className="meal-photo-row">
-          {photo && <img className="meal-photo-preview" src={photo} alt="" />}
-          <button type="button" className="button" onClick={picker.pick} disabled={picker.busy}>
-            📷 {picker.status ?? (photoId ? t('Change photo') : t('Add a photo'))}
-          </button>
-          {photoId && (
-            <button type="button" className="link-button" onClick={() => setPhotoId(null)}>
-              {t('Remove')}
+          {room > 0 && (
+            <button type="button" className="button" onClick={picker.pick} disabled={picker.busy}>
+              📷 {picker.status ?? (photoIds.length ? t('Add more photos') : t('Add photos'))}
             </button>
           )}
+          {photoIds.length > 0 && <span className="muted small">📷 {photoIds.length}/{MAX_MEAL_PHOTOS}</span>}
           {picker.element}
         </div>
         {picker.error && <p className="error">{picker.error}</p>}

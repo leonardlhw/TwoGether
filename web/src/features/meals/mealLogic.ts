@@ -10,13 +10,24 @@ export interface MealLogData {
   /** 'both' or a member id. */
   who: string
   place: string
+  /** The first photo (older records only have this one; chat cards and other screens read it). */
   photoId: string | null
+  /** All its photos, in order (photoIds[0] === photoId). Older records have none: use mealPhotos(). */
+  photoIds?: string[]
   /** 3 = loved it, 2 = fine, 1 = meh, 0 = not rated. */
   rating: 0 | 1 | 2 | 3
   /** false: don't also post it in our chat (only sent when adding). */
   chat?: boolean
   /** When we ate it, 'HH:MM' (older records have none). */
   time?: string
+}
+
+/** Most photos one meal can hold. */
+export const MAX_MEAL_PHOTOS = 10
+
+/** A meal's photos, old records (one photoId) included. */
+export function mealPhotos(d: Pick<MealLogData, 'photoId' | 'photoIds'>): string[] {
+  return d.photoIds?.length ? d.photoIds : d.photoId ? [d.photoId] : []
 }
 
 /** A usual time for each meal, for a day that isn't today. */

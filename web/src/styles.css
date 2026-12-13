@@ -6477,3 +6477,10 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
   color: var(--danger, #d64545); display: flex; align-items: center; gap: 6px; animation: none;
 }
 .net-status-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--danger, #d64545); color: #fff; font-size: 0.72rem; display: grid; place-items: center; }
+
+/* Food diary: several photos per meal. */
+.meal-thumb { position: relative; }
+.meal-thumb-more { position: absolute; right: 3px; bottom: 3px; padding: 1px 5px; border-radius: 8px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.4; pointer-events: none; }
+.meal-gallery { max-height: 236px; overflow-y: auto; overscroll-behavior: contain; border-radius: 10px; }
+.meal-card-photo-wrap { position: relative; }
+.meal-card-photo-wrap .meal-thumb-more { right: 8px; bottom: 14px; }

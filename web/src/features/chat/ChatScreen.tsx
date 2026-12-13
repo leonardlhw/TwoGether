@@ -70,7 +70,7 @@ export interface ChatData {
   /** Something shared from another screen (an event, a trip, a note…): a card that opens it. */
   share?: ShareData
   /** A meal logged in Food, shared here automatically (a little card). */
-  meal?: { id: string; date: string; slot: string; text: string; who: string; place: string; photoId?: string; rating: number; time?: string }
+  meal?: { id: string; date: string; slot: string; text: string; who: string; place: string; photoId?: string; photoIds?: string[]; rating: number; time?: string }
   /** A voice message: when the person it was sent to first played it. */
   heardAt?: string
   /** Changed after sending (within 15 minutes). */
@@ -1469,7 +1469,12 @@ function MealCard({ meal, nameOf }: { meal: NonNullable<ChatData['meal']>; nameO
   const slot = SLOTS.find((x) => x.id === meal.slot)
   return (
     <div className="meal-card">
-      {meal.photoId && (photo ? <img src={photo} alt="" className="meal-card-photo" /> : <div className="meal-card-photo loading" />)}
+      {meal.photoId && (
+        <div className="meal-card-photo-wrap">
+          {photo ? <img src={photo} alt="" className="meal-card-photo" /> : <div className="meal-card-photo loading" />}
+          {(meal.photoIds?.length ?? 0) > 1 && <span className="meal-thumb-more">📷 {meal.photoIds!.length}</span>}
+        </div>
+      )}
       <p className="meal-card-slot">
         {slot?.emoji ?? '🍽️'} {t(slot?.label ?? 'Meal')}
         {meal.time && <span className="meal-card-who"> · {meal.time}</span>}

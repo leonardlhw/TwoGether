@@ -9,6 +9,7 @@ import { getLang, t } from '../../lib/i18n'
 import type { ISODate, Item, Space } from '../../lib/types'
 import { Segmented } from '../../components/Segmented'
 import { usePhotoPicker } from '../../components/PhotoPicker'
+import { RemovableThumb } from '../../components/RemovableThumb'
 import { PhotoViewer } from '../../components/PhotoViewer'
 import { usePhotoUrl } from '../../lib/photos'
 import { canRecord, formatSeconds, useRecorder } from '../../lib/recorder'
@@ -399,7 +400,7 @@ function LetterForm({ to, item, draft, onSaved }: { to: string; item?: Item<Lett
         <div className="letter-gallery">
           <div className="gallery">
             {photoIds.map((id) => (
-              <LetterThumb key={id} id={id} onRemove={() => setPhotoIds((ids) => ids.filter((x) => x !== id))} />
+              <RemovableThumb key={id} id={id} onRemove={() => setPhotoIds((ids) => ids.filter((x) => x !== id))} />
             ))}
             {photoIds.length < MAX_LETTER_PHOTOS && (
               <button type="button" className="gallery-add" onClick={upload.pick} disabled={upload.busy} aria-label={t('Add photos')}>
@@ -463,18 +464,6 @@ function LetterForm({ to, item, draft, onSaved }: { to: string; item?: Item<Lett
         {busy ? (item ? t('Saving…') : t('Sending…')) : item ? t('Save changes') : t('Seal and send 💌')}
       </button>
     </form>
-  )
-}
-
-function LetterThumb({ id, onRemove }: { id: string; onRemove: () => void }) {
-  const url = usePhotoUrl(id)
-  return (
-    <div className="gallery-item thumb">
-      {url ? <img src={url} alt="" /> : <span className="gallery-loading" />}
-      <button type="button" className="thumb-remove" onClick={onRemove} aria-label={t('Remove photo')}>
-        ×
-      </button>
-    </div>
   )
 }
 
