@@ -440,6 +440,168 @@ export const MORE_STEPS: Record<string, string[]> = {
     'Serve with toast. | 配烤面包。',
   ],
 
+  // ───── More Malaysian Chinese home dishes ─────
+  napa_dried_shrimp: [
+    'Soak a small handful of dried shrimp 10 min; chop roughly. Cut napa cabbage into pieces, stems and leaves apart. | 一小把虾米泡 10 分钟后略切。大白菜切块，菜梗和菜叶分开。',
+    'Fry garlic and dried shrimp in oil until fragrant. | 油爆香蒜米和虾米。',
+    'Add the stems first and fry 2 min, then the leaves, 1 tbsp oyster sauce and a splash of the shrimp water. | 先放菜梗炒 2 分钟，再放菜叶、1 汤匙蚝油和一点泡虾米的水。',
+    'Cover 2 min until soft and sweet. | 盖锅焖 2 分钟到软甜。',
+  ],
+  napa_glass_noodle: [
+    'Soak glass noodles, shiitake and dried shrimp separately until soft. Slice the mushrooms. | 冬粉、香菇和虾米分开泡软，香菇切片。',
+    'Fry garlic, dried shrimp and mushrooms until fragrant. Add napa cabbage; fry 2 min. | 爆香蒜、虾米和香菇，放大白菜炒 2 分钟。',
+    'Add 1½ cups water (mushroom water is good) and 1 tbsp oyster sauce. Simmer covered 8 min. | 加 1.5 杯水（泡香菇的水更好）和 1 汤匙蚝油，盖锅煮 8 分钟。',
+    'Add glass noodles; cook 2–3 min until they soak up the broth. Add pepper and salt. | 放冬粉煮 2–3 分钟到吸满汤汁，加胡椒和盐。',
+  ],
+  sweet_potato_leaf_garlic: [
+    'Pick the leaves and tender tips; wash and drain. | 摘下叶子和嫩尖，洗净沥干。',
+    'Heat the wok very hot. Fry lots of chopped garlic in oil 20 seconds. | 锅烧到很热，大量蒜米下油爆 20 秒。',
+    'Add the leaves, 1 tbsp oyster sauce and a splash of water. Fry on high 1 min until just wilted. | 放番薯叶、1 汤匙蚝油和一点水，大火炒 1 分钟到刚软。',
+  ],
+  kangkung_fu_yu: [
+    'Cut kangkung into finger lengths. Mash 2 cubes of fermented bean curd with a little of its liquid and sugar. | 蕹菜切段。2 块腐乳加少许腐乳汁和糖压成泥。',
+    'Fry garlic and sliced chili, then add the bean curd paste; fry 20 seconds. | 爆香蒜米和辣椒片，加腐乳泥炒 20 秒。',
+    'Add kangkung stems, then leaves. Fry on high 1–2 min. No extra salt needed. | 先放菜梗再放菜叶，大火炒 1–2 分钟，不用再加盐。',
+  ],
+  brinjal_minced: [
+    'Cut brinjal into strips. Microwave covered 4 min (or fry in oil) until soft. | 茄子切条，盖着微波 4 分钟（或下油炸）到软。',
+    'Fry garlic, chili and 1 tbsp taucu; add minced meat and fry until cooked. | 爆香蒜、辣椒和 1 汤匙豆酱，放肉碎炒熟。',
+    'Add the brinjal, 1 tbsp oyster sauce, a little sugar and ¼ cup water. Simmer 2 min until saucy. | 放茄子、1 汤匙蚝油、少许糖和 1/4 杯水，煮 2 分钟到入味。',
+  ],
+  steamed_tofu_mince: [
+    'Slice a block of soft tofu onto a plate; pour off the water. | 一块嫩豆腐切片放盘上，倒掉水。',
+    'Mix minced meat with soy sauce, oyster sauce, garlic, pepper and a little corn flour. Spread over the tofu. | 肉碎加酱油、蚝油、蒜、胡椒和少许生粉拌匀，铺在豆腐上。',
+    'Steam on high 12 min, or microwave covered on high 5–6 min until the meat is cooked. | 大火蒸 12 分钟，或盖着高火微波 5–6 分钟到肉熟。',
+    'Top with spring onion and a drizzle of hot oil and soy sauce. | 撒青葱，淋热油和酱油。',
+  ],
+  fried_tofu_soy: [
+    'Pat firm tofu dry and cut into thick slices. | 板豆腐吸干水分，切厚片。',
+    'Pan-fry in oil on medium 3 min each side until golden. Don’t move it too early. | 中火每面煎 3 分钟到金黄，别太早翻。',
+    'Add garlic, 1 tbsp soy sauce, 1 tbsp oyster sauce, a pinch of sugar and 3 tbsp water; let it bubble 1 min. Top with spring onion. | 加蒜、1 汤匙酱油、1 汤匙蚝油、少许糖和 3 汤匙水，煮 1 分钟，撒青葱。',
+  ],
+  yam_rice: [
+    'Wash 1½ cups rice. Soak a few shiitake and a handful of dried shrimp; slice. Cube the yam and slice lap cheong. | 1.5 杯米洗净。香菇和一把虾米泡软切片。芋头切丁，腊肠切片。',
+    'Fry shallots until golden; add mushrooms, dried shrimp and lap cheong. Add yam and fry 3 min until the edges turn golden. | 红葱头炒到金黄，加香菇、虾米和腊肠，再放芋头炒 3 分钟到边缘微黄。',
+    'Add the rice, 1 tbsp dark soy, salt and pepper; stir well. | 加米、1 汤匙老抽、盐和胡椒拌匀。',
+    'Move to the rice cooker with water just a little less than usual. Cook, then fluff. | 倒进电饭锅，水比平时少一点，煮好后拌松。',
+  ],
+  pumpkin_rice: [
+    'Wash 1½ cups rice. Soak shiitake and dried shrimp; slice. Cube the pumpkin. | 1.5 杯米洗净。香菇和虾米泡软切片，南瓜切丁。',
+    'Fry garlic, mushrooms and dried shrimp. Add pumpkin; fry 2 min. | 爆香蒜、香菇和虾米，放南瓜炒 2 分钟。',
+    'Add rice, 1 tbsp soy sauce and salt; stir. Move to the rice cooker with the usual water. | 加米、1 汤匙酱油和盐拌匀，倒进电饭锅，水照平常放。',
+    'When done, stir gently so some pumpkin melts into the rice. | 煮好后轻轻拌开，让一些南瓜融进饭里。',
+  ],
+  lap_cheong_rice: [
+    'Wash 1½ cups rice; put in the rice cooker with the usual water. Soak and slice 3 shiitake. | 1.5 杯米洗净，照平常放水进电饭锅。3 朵香菇泡软切片。',
+    'Lay sliced lap cheong and mushrooms on top of the rice. Cook. | 腊肠片和香菇铺在米上，开始煮。',
+    'Mix 1 tbsp soy sauce, 1 tsp dark soy, 1 tsp sugar, 1 tsp oil and 1 tbsp hot water. | 1 汤匙酱油、1 茶匙老抽、1 茶匙糖、1 茶匙油和 1 汤匙热水调匀。',
+    'When the rice is done, pour the sauce over, add spring onion and rest 5 min covered. | 饭煮好后淋上酱汁，撒青葱，盖着焖 5 分钟。',
+  ],
+  char_siu_rice: [
+    'Slice store-bought char siu. Warm it in a pan with a little of its sauce (or microwave 1 min). | 买来的叉烧切片，加少许叉烧酱用锅热一下（或微波 1 分钟）。',
+    'Fry an egg sunny side up. Slice cucumber. | 煎个荷包蛋，黄瓜切片。',
+    'Mix 1 tbsp dark soy, 1 tsp sugar, sesame oil and 2 tbsp hot water; drizzle over the rice. | 1 汤匙老抽、1 茶匙糖、麻油和 2 汤匙热水调匀，淋在饭上。',
+    'Top the rice with char siu, egg and cucumber. | 饭上放叉烧、鸡蛋和黄瓜。',
+  ],
+  wat_tan_hor: [
+    'Fry kuey teow in a very hot wok with a little dark soy and soy sauce 2 min until slightly charred. Put on plates. | 粿条下很热的锅，加少许老抽和酱油炒 2 分钟到微焦，盛盘。',
+    'Fry garlic, sliced chicken and prawns until almost cooked. Add choy sum and 2 cups water or stock; boil. | 爆香蒜，放鸡肉片和虾炒到快熟，加菜心和 2 杯水或高汤煮滚。',
+    'Season with soy sauce, oyster sauce and pepper. Thicken with 2 tbsp corn flour in water. | 加酱油、蚝油和胡椒调味，用 2 汤匙生粉水勾芡。',
+    'Turn off the heat, drizzle in 2 beaten eggs in a circle; wait 10 seconds, then stir gently into silky ribbons. Pour over the noodles. | 熄火，绕圈淋入 2 个打散的蛋，等 10 秒再轻轻推开成滑蛋，淋在粿条上。',
+  ],
+  pork_noodle_soup: [
+    'Boil a handful of anchovies in 4 cups water 15 min for stock; strain. | 一把江鱼仔加 4 杯水煮 15 分钟成高汤，滤渣。',
+    'Season minced meat with soy sauce, pepper and corn flour. Slice pork thinly. | 肉碎加酱油、胡椒和生粉调味，猪肉切薄片。',
+    'Bring the stock to a boil; drop in small balls of minced meat and the pork slices. Cook 3 min. | 高汤煮滚，放入小团肉碎和猪肉片，煮 3 分钟。',
+    'Blanch bihun and choy sum into bowls. Pour over the soup; top with fried garlic and spring onion. | 米粉和菜心烫熟放碗里，淋汤，撒炸蒜和青葱。',
+  ],
+  meatball_soup: [
+    'Mix minced meat with chopped garlic, soy sauce, pepper, 1 tbsp corn flour and 2 tbsp water. Stir one way until sticky. | 肉碎加蒜碎、酱油、胡椒、1 汤匙生粉和 2 汤匙水，朝一个方向搅到起胶。',
+    'Boil 4 cups water. Roll small balls with wet hands and drop them in; cook until they float. | 4 杯水煮滚，手沾水搓成小丸子放进去，煮到浮起。',
+    'Add napa cabbage; cook 5 min. Add soaked glass noodles; cook 2 min. | 放大白菜煮 5 分钟，再放泡软的冬粉煮 2 分钟。',
+    'Season with salt and pepper; top with spring onion and fried shallots. | 加盐和胡椒，撒青葱和炸葱。',
+  ],
+  kiam_chye_soup: [
+    'Soak salted mustard greens in water 20 min to remove some salt; cut into pieces. | 咸菜泡水 20 分钟去咸，切块。',
+    'Blanch pork (ribs or belly) 3 min; rinse. | 猪肉（排骨或五花肉）汆烫 3 分钟洗净。',
+    'Boil 5 cups water with pork, ginger slices and the mustard greens; simmer 30 min. | 5 杯水加猪肉、姜片和咸菜，小火煮 30 分钟。',
+    'Add tomato wedges and tofu; cook 5 min. Taste before adding salt. | 加番茄块和豆腐煮 5 分钟。先尝味道再决定要不要加盐。',
+  ],
+  herbal_chicken_soup: [
+    'Blanch chicken pieces 3 min; rinse. | 鸡块汆烫 3 分钟洗净。',
+    'Put chicken, 8 pitted red dates, ginger slices and a few shiitake in a pot with 6 cups water. | 鸡块、8 颗去核红枣、姜片和几朵香菇放进锅里，加 6 杯水。',
+    'Simmer on low 45 min. | 小火煮 45 分钟。',
+    'Add a spoon of goji for the last 5 min. Season with salt. | 最后 5 分钟加一匙枸杞，加盐调味。',
+  ],
+  bitter_gourd_rib_soup: [
+    'Halve bitter gourd, scoop out the seeds and cut into chunks. | 苦瓜对半切，挖掉籽，切块。',
+    'Blanch pork ribs 3 min; rinse. | 排骨汆烫 3 分钟洗净。',
+    'Boil 6 cups water with ribs, ginger and red dates; simmer 30 min. | 6 杯水加排骨、姜和红枣，小火煮 30 分钟。',
+    'Add bitter gourd; simmer 20 min more. Season with salt. | 放苦瓜再煮 20 分钟，加盐调味。',
+  ],
+  century_egg_porridge: [
+    'Wash ½ cup rice; mix with a little oil and salt. Boil with 5 cups water. | 半杯米洗净，拌少许油和盐，加 5 杯水煮。',
+    'Simmer on low 30 min, stirring now and then, until creamy. | 小火煮 30 分钟，不时搅拌，煮到绵滑。',
+    'Season minced meat with soy sauce and pepper; drop small spoonfuls in. Add diced century egg and ginger. Cook 5 min. | 肉碎加酱油和胡椒调味，一小匙一小匙放进粥里，再加皮蛋丁和姜丝，煮 5 分钟。',
+    'Season with salt and pepper; top with spring onion. | 加盐和胡椒，撒青葱。',
+  ],
+  three_egg_spinach: [
+    'Dice 1 century egg and 1 salted egg (cooked). | 1 个皮蛋和 1 个熟咸蛋切丁。',
+    'Fry lots of garlic until golden. Add 1 cup water and bring to a boil. | 大量蒜米炒到金黄，加 1 杯水煮滚。',
+    'Add spinach and the diced eggs; cook 2 min. | 放苋菜（或菠菜）和蛋丁，煮 2 分钟。',
+    'Drizzle in 1 beaten egg, stir gently. Season with a little salt (salted egg is already salty). | 淋入 1 个打散的鸡蛋，轻轻推开。加少许盐（咸蛋本身已经咸）。',
+  ],
+  kam_heong_prawn: [
+    'Trim prawns; pan-fry until just pink. Set aside. | 虾剪须，煎到刚变红，盛起。',
+    'Pound a spoon of dried shrimp. Fry it in butter and oil with garlic, shallots, bird’s eye chilies and lots of curry leaves until crisp and fragrant. | 一匙虾米舂碎，加牛油和油，与蒜、红葱头、指天椒和大量咖喱叶一起炒到香脆。',
+    'Add 1 tbsp curry powder, 1 tbsp oyster sauce and a little sugar; fry 30 seconds. | 加 1 汤匙咖喱粉、1 汤匙蚝油和少许糖，炒 30 秒。',
+    'Toss the prawns back in until coated and dry. | 放回虾翻炒，到裹匀收干。',
+  ],
+  marmite_chicken: [
+    'Marinate chicken pieces with soy sauce and pepper 15 min; coat with corn flour. | 鸡块加酱油和胡椒腌 15 分钟，裹上生粉。',
+    'Fry until golden and cooked; set aside. | 炸到金黄熟透，盛起。',
+    'Mix 1 tbsp Marmite, 2 tbsp honey, 1 tbsp water and a little soy sauce. | 1 汤匙马麦酱、2 汤匙蜜糖、1 汤匙水和少许酱油调匀。',
+    'Fry garlic, add the sauce and let it bubble; toss the chicken in until sticky. Finish with sesame oil (and sesame seeds). | 爆香蒜，倒入酱汁煮到冒泡，放鸡块翻到黏稠，淋麻油（撒芝麻）。',
+  ],
+  nam_yu_wings: [
+    'Mash 2 cubes of nam yu with garlic, 1 tsp sugar and a little of its liquid. | 2 块南乳加蒜、1 茶匙糖和少许南乳汁压成泥。',
+    'Marinate chicken wings at least 1 hour (overnight is best). | 鸡翅腌至少 1 小时（隔夜最好）。',
+    'Coat with corn flour. Deep-fry on medium 10–12 min until deep red-brown and crisp. | 裹上生粉，中火炸 10–12 分钟到深红酥脆。',
+  ],
+  ginger_onion_beef: [
+    'Slice beef thinly against the grain. Marinate with soy sauce, oyster sauce, a little water, corn flour and oil 15 min. | 牛肉逆纹切薄片，加酱油、蚝油、少许水、生粉和油腌 15 分钟。',
+    'Fry the beef on high 1 min until just browned; take out. | 大火炒牛肉 1 分钟到刚变色，盛起。',
+    'Fry lots of sliced ginger until fragrant; add spring onion. | 大量姜片爆香，加青葱段。',
+    'Return the beef with 1 tbsp oyster sauce and a splash of water; toss 30 seconds. | 放回牛肉，加 1 汤匙蚝油和一点水，翻炒 30 秒。',
+  ],
+  black_pepper_beef: [
+    'Slice beef into strips; marinate with soy sauce, corn flour and oil 15 min. | 牛肉切条，加酱油、生粉和油腌 15 分钟。',
+    'Fry on high until just browned; take out. | 大火炒到刚变色，盛起。',
+    'Fry garlic, onion and bell pepper 1 min. Add 1–2 tsp crushed black pepper, 1 tbsp oyster sauce and 3 tbsp water. | 爆香蒜、洋葱和灯笼椒 1 分钟，加 1–2 茶匙黑胡椒碎、1 汤匙蚝油和 3 汤匙水。',
+    'Return the beef and toss until coated. | 放回牛肉翻炒裹匀。',
+  ],
+  hua_tiao_chicken: [
+    'Marinate chicken with soy sauce, oyster sauce and corn flour 15 min. | 鸡块加酱油、蚝油和生粉腌 15 分钟。',
+    'Fry lots of ginger slices, shallots and garlic in oil (sesame oil is nice) until golden. | 用油（麻油更香）把大量姜片、红葱头和蒜炒到金黄。',
+    'Add the chicken; fry until browned. Add 1 tsp dark soy and ¼ cup water. Cover 10 min. | 放鸡块炒到上色，加 1 茶匙老抽和 1/4 杯水，盖锅焖 10 分钟。',
+    'Pour ¼ cup hua tiao wine around the edge of the hot pan; cook 2 min uncovered. Add spring onion. | 沿着热锅边淋 1/4 杯花雕酒，开盖煮 2 分钟，撒青葱。',
+  ],
+  sesame_ginger_egg: [
+    'Shred a thumb of ginger. Beat 3 eggs with a little soy sauce. | 一小块姜切丝，3 个鸡蛋加少许酱油打散。',
+    'Fry the ginger in 2 tbsp sesame oil on low until golden and crisp. | 2 汤匙麻油小火把姜丝炒到金黄酥脆。',
+    'Pour in the eggs; fry until golden underneath, flip, 1 min more. | 倒入蛋液，煎到底部金黄，翻面再煎 1 分钟。',
+  ],
+  fried_fish_soy: [
+    'Pat the fish dry; rub with salt. | 鱼擦干，抹盐。',
+    'Pan-fry in hot oil 4 min each side without moving until golden and crisp. | 热油每面煎 4 分钟，不要动，煎到金黄酥脆。',
+    'Fry ginger and garlic; add 2 tbsp soy sauce, 1 tsp sugar and 3 tbsp water. Pour over the fish with spring onion. | 爆香姜和蒜，加 2 汤匙酱油、1 茶匙糖和 3 汤匙水，连青葱淋在鱼上。',
+  ],
+  chili_lala: [
+    'Soak clams in salted water 30 min so they spit out sand; rinse. | 啦啦泡盐水 30 分钟吐沙，洗净。',
+    'Fry garlic, ginger and bird’s eye chilies, then 2 tbsp chili paste. | 爆香蒜、姜和指天椒，再加 2 汤匙辣椒酱。',
+    'Add clams and 1 tbsp oyster sauce; cover on high 2–3 min until they open. Throw away any that stay shut. | 放啦啦和 1 汤匙蚝油，大火盖锅 2–3 分钟到开口，没开的丢掉。',
+  ],
+
   // ───── Kuih & sweets ─────
   pisang_goreng: [
     'Batter: ½ cup flour, 2 tbsp rice flour (optional), pinch of salt and turmeric, about ½ cup cold water, smooth and thick. | 面糊：半杯面粉、2 汤匙粘米粉（可省）、少许盐和黄姜粉，加约半杯冰水，调到浓稠顺滑。',
