@@ -11,9 +11,10 @@ import { showToast } from '../../lib/toast'
 import { RATING_LABELS, RATINGS } from '../meals/mealLogic'
 import { kitchenTips, MICROWAVE_IDS, microwaveSteps } from './appliances'
 import { CookMode } from './CookMode'
+import { minutesText, stepTimers } from './cookHelpers'
 import type { MenuSlot } from './dishes'
 import { addToShopping, markCooked, showIng, usedByDefault } from './kitchenActions'
-import { hasIng, timesCooked, usedBy, type MenuData, type RecipeData } from './kitchenLogic'
+import { hasIng, timesCooked, usedBy, type MenuData, type PantryData, type RecipeData } from './kitchenLogic'
 import { draftOf, MENU_SLOTS, nameOf, slotNow, spiceText, styleOf, viewOf, type Kitchen, type Target } from './kitchenUi'
 
 /**
@@ -26,6 +27,7 @@ export function DishSheet(props: { k: Kitchen; target: Target; onClose: () => vo
   const menuItem = target.kind === 'menu' ? target.item : null
   const [mode, setMode] = useState<'view' | 'plan' | 'cook' | 'cooked'>('view')
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set())
+  const [cookAt, setCookAt] = useState<{ at: number; timer: number } | null>(null)
   const missing = v.ings.filter((i) => !hasIng(i, k.have))
   const [buy, setBuy] = useState<Set<number>>(() => new Set(v.ings.map((_, i) => i).filter((i) => !hasIng(v.ings[i], k.have))))
   const { busy, error, run } = useSubmit()
@@ -101,8 +103,25 @@ export function DishSheet(props: { k: Kitchen; target: Target; onClose: () => vo
     }
   }
 
-  if (mode === 'cook') {
-    return <CookMode name={v.name} ings={v.ings} steps={steps} tips={tips} have={k.have} onClose={() => setMode('view')} onDone={() => setMode('cooked')} />
+  if (mode === 'cook' || cookAt) {
+    return (
+      <CookMode
+        name={v.name}
+        ings={v.ings}
+        steps={steps}
+        tips={tips}
+        have={k.have}
+        initial={cookAt ?? undefined}
+        onClose={() => {
+          setMode('view')
+          setCookAt(null)
+        }}
+        onDone={() => {
+          setCookAt(null)
+          setMode('cooked')
+        }}
+      />
+    )
   }
   if (mode === 'cooked') {
     return <CookedSheet k={k} target={target} onClose={props.onClose} />
@@ -231,6 +250,21 @@ export function DishSheet(props: { k: Kitchen; target: Target; onClose: () => vo
                     <span className="step-num">{doneSteps.has(i) ? '✓' : i + 1}</span>
                     <span className="step-text">{s}</span>
                   </button>
+                  {stepTimers(s).length > 0 && !doneSteps.has(i) && (
+                    <div className="step-timers">
+                      {stepTimers(s).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className="chip step-timer"
+                          onClick={() => setCookAt({ at: i + 1, timer: m })}
+                          aria-label={t('Start {time} timer', { time: minutesText(m, getLang()) })}
+                        >
+                          ⏱ {minutesText(m, getLang())}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>
@@ -405,6 +439,7 @@ function CookedSheet(props: { k: Kitchen; target: Target; onClose: () => void })
   const used = usedBy(v.ings, k.pantry)
   const [picked, setPicked] = useState<Set<string>>(() => new Set(used.filter(usedByDefault).map((p) => p.id)))
   const [diary, setDiary] = useState(true)
+  const [left, setLeft] = useState(false)
   const { busy, error, run } = useSubmit()
 
   async function save() {
@@ -417,6 +452,9 @@ function CookedSheet(props: { k: Kitchen; target: Target; onClose: () => void })
         list: k.shopping,
         diary,
         me: k.me,
+      }).then(async () => {
+        // Some left over: keep it in the fridge as leftovers to eat by tomorrow.
+        if (left) await api.addItem<PantryData>('pantry', { name: v.name.slice(0, 60), ing: null, place: 'fridge', qty: '', expires: addDays(todayISO(), 1), leftover: true })
       }),
     )
     if (ok) {
@@ -463,6 +501,10 @@ function CookedSheet(props: { k: Kitchen; target: Target; onClose: () => void })
         <label className="check">
           <input type="checkbox" checked={diary} onChange={(e) => setDiary(e.target.checked)} />
           🍽️ {t('Add to our meal diary')}
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={left} onChange={(e) => setLeft(e.target.checked)} />
+          🥡 {t('Some left over (keep it in the fridge)')}
         </label>
         {error && <p className="error">{error}</p>}
         <button type="button" className="button primary" onClick={() => void save()} disabled={busy}>

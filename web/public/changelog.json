@@ -25,6 +25,22 @@
       {
         "en": "28 more Malaysian Chinese home dishes with steps, like kam heong prawns, marmite chicken, nam yu wings, yam rice, wat tan hor, pork noodle soup, century egg porridge, salted vegetable soup and red date chicken soup (172 dishes in all)",
         "zh": "新增 28 道马来西亚华人家常菜和做法，例如甘香虾、妈蜜鸡、南乳鸡翅、芋头饭、滑蛋河粉、猪肉粉、皮蛋瘦肉粥、咸菜汤和红枣鸡汤（共 172 道菜）"
+      },
+      {
+        "en": "🍚 Make a meal: one tap picks a meat or fish dish, a vegetable dish and a soup from what we have. Swap any of them, add one more, put it all on today's menu and the missing things on the shopping list",
+        "zh": "🍚 配一餐：一键用家里有的配好一荤一素一汤，可以换菜、多加一道，一起加入今天菜单，缺的加入购物清单"
+      },
+      {
+        "en": "⏱ Recipe steps with a time (“simmer 20 min”) get a one-tap timer, and cook mode can read each step aloud 🔊",
+        "zh": "⏱ 写了时间的步骤（如「煮 20 分钟」）一点就开始计时，煮饭模式还能把步骤读出来 🔊"
+      },
+      {
+        "en": "❄️ Defrost reminder: if a dish on the menu needs something from the freezer, the cook gets a nudge in time (morning for lunch, afternoon for dinner). 🥡 Leftovers: tick “some left over” after cooking and they show up to finish by tomorrow",
+        "zh": "❄️ 解冻提醒：菜单上的菜要用到冷冻的材料，会提前提醒煮的人（午餐早上提醒、晚餐下午提醒）。🥡 剩菜：煮好后勾选「有剩菜」，会提醒你明天前吃完"
+      },
+      {
+        "en": "🧹 Quick check in Have: go through everything once a week and tap Running low (→ shopping list) or Gone",
+        "zh": "🧹 食材快速盘点：每周过一遍，点「不多了」加入购物清单，点「没了」移除"
       }
     ],
     "fixed": [

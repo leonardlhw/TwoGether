@@ -59,6 +59,7 @@ export function PantryView({ k }: { k: Kitchen }) {
   const [text, setText] = useState('')
   const [group, setGroup] = useState<'place' | 'type'>('place')
   const [editing, setEditing] = useState<Item<PantryData> | 'new' | null>(null)
+  const [checking, setChecking] = useState(false)
   const { busy, error, run } = useSubmit()
   const items = k.pantry.filter((p) => !p.data.out)
   const out = k.pantry.filter((p) => p.data.out)
@@ -165,7 +166,9 @@ export function PantryView({ k }: { k: Kitchen }) {
 
       {items.length > 0 && (
         <div className="pantry-toolbar">
-          <span className="muted small">{t('{n} things', { n: items.length })}</span>
+          <button type="button" className="link-button stock-link" onClick={() => setChecking(true)}>
+            ✅ {t('Check')} · {t('{n} things', { n: items.length })}
+          </button>
           <Segmented
             label={t('Group by')}
             value={group}
@@ -176,6 +179,19 @@ export function PantryView({ k }: { k: Kitchen }) {
             ]}
           />
         </div>
+      )}
+
+      {items.length >= 5 && stockDue(today) && (
+        <button type="button" className="card kitchen-nudge stock-nudge" onClick={() => setChecking(true)}>
+          <span aria-hidden>🧹</span>
+          <span>
+            <strong>{t('Quick check: what’s still here?')}</strong>
+            <span className="muted small">{t('A minute a week keeps the ideas right.')}</span>
+          </span>
+          <span className="chevron" aria-hidden>
+            ›
+          </span>
+        </button>
       )}
 
       {items.length === 0 && (
@@ -198,6 +214,7 @@ export function PantryView({ k }: { k: Kitchen }) {
                 <li key={p.id}>
                   <button type="button" className="pantry-row" onClick={() => setEditing(p)}>
                     <span className="pantry-name">
+                      {p.data.leftover ? '🥡 ' : ''}
                       {p.data.ing ? ingName(p.data.ing, getLang()) : p.data.name}
                       {p.data.staple && (
                         <span className="pantry-star" aria-label={t('Staple')}>
@@ -231,6 +248,7 @@ export function PantryView({ k }: { k: Kitchen }) {
         </section>
       )}
 
+      {checking && <StockTakeSheet k={k} onClose={() => setChecking(false)} />}
       {editing && <PantrySheet k={k} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   )
@@ -385,6 +403,96 @@ function PantrySheet({ k, item, onClose }: { k: Kitchen; item: Item<PantryData> 
           </div>
         )}
       </form>
+    </Sheet>
+  )
+}
+
+const STOCK_KEY = 'twogether.stockTake'
+/** Time for the weekly check (never done, or over 7 days ago). */
+function stockDue(today: string) {
+  const last = localStorage.getItem(STOCK_KEY)
+  return !last || daysLeft(last, today)! < -7
+}
+
+type Stock = 'have' | 'low' | 'gone'
+
+/**
+ * The weekly stock-take: go through everything and tap what's running low (→ shopping list) or
+ * finished (→ off the list; staples go on the shopping list). Everything else stays.
+ */
+function StockTakeSheet({ k, onClose }: { k: Kitchen; onClose: () => void }) {
+  const today = todayISO()
+  const lang = getLang()
+  const [marks, setMarks] = useState<Record<string, Stock>>({})
+  const { busy, error, run } = useSubmit()
+  const items = k.pantry.filter((p) => !p.data.out)
+  const places = [
+    ...PLACES.map((p) => ({ key: p.id as string, title: `${p.emoji} ${t(p.label)}` })),
+    ...[...new Set(items.map((i) => i.data.place).filter((pl) => !PLACES.some((p) => p.id === pl)))].map((pl) => ({ key: pl, title: `📦 ${pl}` })),
+  ]
+  const low = items.filter((p) => marks[p.id] === 'low')
+  const gone = items.filter((p) => marks[p.id] === 'gone')
+  const name = (p: Item<PantryData>) => (p.data.leftover ? '🥡 ' : '') + (p.data.ing ? ingName(p.data.ing, lang) : p.data.name)
+
+  async function save() {
+    const ok = await run(async () => {
+      if (low.length)
+        await addToShopping(
+          low.map((p) => ({ name: p.data.name, id: p.data.ing })),
+          k.shopping,
+        )
+      if (gone.length) await useUp(gone, k.shopping)
+    })
+    if (ok) {
+      localStorage.setItem(STOCK_KEY, today)
+      showToast(low.length || gone.length ? t('✅ Kitchen updated · {n} on the shopping list', { n: low.length + gone.filter((p) => p.data.staple).length }) : t('✅ All still here'))
+      k.reload()
+      onClose()
+    }
+  }
+
+  return (
+    <Sheet title={`🧹 ${t('What’s still here?')}`} onClose={onClose}>
+      <div className="form">
+        <p className="field-hint">{t('Tap “Running low” to put it on the shopping list, or “Gone” if it’s finished. Leave the rest.')}</p>
+        {places.map((pl) => {
+          const list = items.filter((i) => i.data.place === pl.key)
+          if (!list.length) return null
+          return (
+            <section key={pl.key} className="stock-group">
+              <h3>{pl.title}</h3>
+              <ul className="stock-list">
+                {list.map((p) => {
+                  const m = marks[p.id] ?? 'have'
+                  return (
+                    <li key={p.id} className={`stock-row ${m}`}>
+                      <span className="stock-name">{name(p)}</span>
+                      <span className="stock-choices" role="radiogroup" aria-label={name(p)}>
+                        {(['have', 'low', 'gone'] as Stock[]).map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            role="radio"
+                            aria-checked={m === c}
+                            className={m === c ? `stock-choice ${c} on` : `stock-choice ${c}`}
+                            onClick={() => setMarks((old) => ({ ...old, [p.id]: c }))}
+                          >
+                            {c === 'have' ? t('Still have') : c === 'low' ? t('Running low') : t('Gone')}
+                          </button>
+                        ))}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )
+        })}
+        {error && <p className="error">{error}</p>}
+        <button type="button" className="button primary" onClick={() => void save()} disabled={busy}>
+          {busy ? t('Saving…') : low.length || gone.length ? t('Update ({n})', { n: low.length + gone.length }) : t('All still here')}
+        </button>
+      </div>
     </Sheet>
   )
 }

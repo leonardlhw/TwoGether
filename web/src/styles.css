@@ -6652,3 +6652,40 @@ body.chat-typing .app-toast { bottom: calc(var(--composer-h, 64px) + 14px + var(
 @media (max-width: 360px) { .segmented button, .segmented:has(> button:nth-child(3)) button { font-size: 0.8rem; padding-inline: 2px; letter-spacing: -0.01em; } }
 @media (max-width: 360px) { .kitchen > .segmented.has-thumb button { font-size: 0.74rem; } }
 .pantry-toolbar > span { white-space: nowrap; }
+/* Kitchen: one-tap timers in steps, read aloud */
+.step-timers { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px 52px; }
+.step-timer { min-height: 30px; padding: 4px 12px; font-size: 0.82rem; font-weight: 650; color: var(--accent); }
+.cook-step-timers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.cook-step-timer { min-height: 48px; font-size: 1.02rem; font-weight: 650; background: var(--accent-soft); border-color: transparent; color: var(--text); }
+.cook-read { font-size: 1.2rem; }
+.cook-read.on { background: var(--accent-soft); border-radius: 50%; }
+/* Make a meal */
+.kitchen-meal-button { width: 100%; }
+.kitchen-meal-button .muted { font-weight: 500; }
+.meal-sheet { display: grid; gap: 14px; }
+.meal-courses { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.meal-course { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface-2); }
+.meal-course-emoji { flex: none; font-size: 1.5rem; }
+.meal-course-main { flex: 1; min-width: 0; display: grid; gap: 2px; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; }
+.meal-course-label { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.meal-course-name { font-weight: 650; font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-course-actions { flex: none; display: flex; }
+.meal-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 0 4px; }
+.meal-actions { display: grid; gap: 8px; }
+.menu-defrost { font-size: 0.8rem; font-weight: 600; color: #2f7fc1; }
+.kitchen-leftovers h3 { margin: 0 0 4px; }
+.expiry-text.bad { color: var(--danger); font-weight: 600; }
+/* Stock-take */
+.stock-link { font-size: 0.85rem; white-space: nowrap; }
+.stock-group h3 { margin: 4px 0 6px; font-size: 0.92rem; }
+.stock-list { list-style: none; margin: 0; padding: 0; }
+.stock-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.stock-row + .stock-row { border-top: 1px solid var(--border); }
+.stock-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stock-row.gone .stock-name { text-decoration: line-through; color: var(--muted); }
+.stock-choices { flex: none; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); }
+.stock-choice { min-height: 34px; min-width: 50px; padding: 0 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 650; }
+.stock-choice.have.on { background: var(--surface); color: var(--good); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.stock-choice.low.on { background: color-mix(in srgb, #f5a623 22%, var(--surface)); color: #b86e00; }
+.stock-choice.gone.on { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger); }
+.stock-nudge { margin: 0; }

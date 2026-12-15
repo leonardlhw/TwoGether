@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../lib/api'
-import { t } from '../../lib/i18n'
+import { getLang, t } from '../../lib/i18n'
+import { canSpeak, minutesText, speak, stepTimers, stopSpeaking } from './cookHelpers'
 import { showIng } from './kitchenActions'
 import { hasIng, type DishIng, type Have, type TimerData } from './kitchenLogic'
 
@@ -20,10 +21,23 @@ const QUICK = [1, 3, 5, 10, 15, 20, 30]
  * Cooking, full screen: big steps one at a time (easy with wet hands), the screen stays on, and
  * timers that ring here and notify both phones when they're up.
  */
-export function CookMode(props: { name: string; ings: DishIng[]; steps: string[]; tips?: string[]; have: Have; onClose: () => void; onDone: () => void }) {
+export function CookMode(props: {
+  name: string
+  ings: DishIng[]
+  steps: string[]
+  tips?: string[]
+  have: Have
+  /** Open at this step, and optionally start a timer for it (from a step's ⏱ in the recipe). */
+  initial?: { at: number; timer?: number }
+  onClose: () => void
+  onDone: () => void
+}) {
   const steps = props.steps
+  const lang = getLang()
   // Step 0 is "get ready" (the ingredients); then one card per step.
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState(props.initial?.at ?? 0)
+  // Read each step aloud (hands are busy); remembered for next time.
+  const [reading, setReading] = useState(() => canSpeak && localStorage.getItem('twogether.cookRead') === '1')
   const [got, setGot] = useState<Set<number>>(new Set())
   const [timers, setTimers] = useState<Running[]>([])
   const [now, setNow] = useState(Date.now())
@@ -70,6 +84,32 @@ export function CookMode(props: { name: string; ings: DishIng[]; steps: string[]
     return () => clearInterval(id)
   }, [timers.length])
 
+  // Read the step out when it changes (if reading is on).
+  useEffect(() => {
+    if (reading) speak(textAt(at), lang)
+  }, [at, reading])
+  useEffect(() => () => stopSpeaking(), [])
+  // Opened from a step's ⏱: start that timer straight away.
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (props.initial?.timer && !autoStarted.current) {
+      autoStarted.current = true
+      void start(props.initial.timer)
+    }
+  }, [])
+
+  function textAt(i: number) {
+    if (i === 0 || !last) return `${t('Get these ready')}: ${props.ings.map(showIng).join(lang === 'zh' ? '、' : ', ')}`
+    return `${t('Step {n}', { n: i })}. ${steps[i - 1]}`
+  }
+
+  function toggleReading() {
+    const next = !reading
+    setReading(next)
+    localStorage.setItem('twogether.cookRead', next ? '1' : '0')
+    if (!next) stopSpeaking()
+  }
+
   async function start(min: number) {
     const label = at > 0 ? t('Step {n}', { n: at }) : props.name
     const timer: Running = {
@@ -97,6 +137,7 @@ export function CookMode(props: { name: string; ings: DishIng[]; steps: string[]
   }
 
   function close() {
+    stopSpeaking()
     // Timers still running keep going on the server (both phones are told); finished ones are cleared here.
     props.onClose()
   }
@@ -116,7 +157,13 @@ export function CookMode(props: { name: string; ings: DishIng[]; steps: string[]
           <p className="eyebrow">🍳 {t('Cooking')}</p>
           <h2>{props.name}</h2>
         </div>
-        <span className="cook-count">{last ? `${Math.min(at, last)}/${last}` : ''}</span>
+        {canSpeak ? (
+          <button type="button" className={reading ? 'icon-button cook-read on' : 'icon-button cook-read'} onClick={toggleReading} aria-pressed={reading} aria-label={t('Read steps aloud')}>
+            {reading ? '🔊' : '🔈'}
+          </button>
+        ) : (
+          <span className="cook-count">{last ? `${Math.min(at, last)}/${last}` : ''}</span>
+        )}
       </header>
       {last > 0 && (
         <div className="cook-progress" aria-hidden>
@@ -161,7 +208,18 @@ export function CookMode(props: { name: string; ings: DishIng[]; steps: string[]
         ) : (
           <section className="cook-card step-card" key={at}>
             <p className="cook-step-label">{t('Step {n} of {total}', { n: at, total: last })}</p>
-            <p className="cook-step-text">{steps[at - 1]}</p>
+            <p className="cook-step-text" onClick={() => reading && speak(textAt(at), lang)}>
+              {steps[at - 1]}
+            </p>
+            {stepTimers(steps[at - 1]).length > 0 && !timers.some((x) => !x.rang && x.label === t('Step {n}', { n: at })) && (
+              <div className="cook-step-timers">
+                {stepTimers(steps[at - 1]).map((m) => (
+                  <button key={m} type="button" className="button cook-step-timer" onClick={() => void start(m)}>
+                    ⏱ {t('Start {time} timer', { time: minutesText(m, lang) })}
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         )}
 

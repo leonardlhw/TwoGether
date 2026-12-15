@@ -99,6 +99,7 @@ public class Reminders {
             moneyPlans(space, prefs, now);
             cookTimers(space, all, now);
             pantryExpiring(space, all, prefs, now);
+            defrost(space, all, prefs, now);
         }
     }
 
@@ -182,6 +183,78 @@ public class Reminders {
             String label = d.path("label").asString("");
             for (Member m : all) {
                 push.notify(m.id(), new PushService.Message("⏰ Time's up!", label, "⏰ 时间到！", label, "food"));
+            }
+        }
+    }
+
+    /**
+     * Kitchen: a dish on the menu needs something from the freezer, so remind the cook to take it out
+     * in time: about 9 am for lunch, 3 pm for dinner, the evening before for breakfast (once).
+     */
+    private void defrost(UUID space, List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
+        List<Item> freezer = new java.util.ArrayList<>();
+        for (Item p : items.allOfKind(space, "pantry")) {
+            JsonNode d = json.readTree(p.data());
+            if ("freezer".equals(d.path("place").asString("")) && !d.path("out").asBoolean(false) && !d.path("ing").asString("").isBlank()) {
+                freezer.add(p);
+            }
+        }
+        if (freezer.isEmpty()) {
+            return;
+        }
+        List<Item> menu = items.allOfKind(space, "menu");
+        for (Member m : all) {
+            ZonedDateTime local = now.atZone(zoneOf(prefs.get(m.id())));
+            int hour = local.getHour();
+            LocalDate today = local.toLocalDate();
+            for (Item item : menu) {
+                JsonNode d = json.readTree(item.data());
+                if (d.path("done").asBoolean(false) || d.path("request").asBoolean(false)) {
+                    continue;
+                }
+                String slot = d.path("slot").asString("");
+                String day = d.path("day").asString("");
+                boolean due = ("lunch".equals(slot) && day.equals(today.toString()) && hour >= 9 && hour < 11)
+                        || ("dinner".equals(slot) && day.equals(today.toString()) && hour >= 15 && hour < 17)
+                        || ("breakfast".equals(slot) && day.equals(today.plusDays(1).toString()) && hour >= 20 && hour < 22);
+                if (!due) {
+                    continue;
+                }
+                String cook = d.path("cook").asString("");
+                if (!cook.isBlank() && !cook.equals(m.id().toString())) {
+                    continue;
+                }
+                java.util.Set<String> ids = new java.util.HashSet<>();
+                for (JsonNode ing : d.path("ings")) {
+                    String id = ing.path("id").asString("");
+                    if (!id.isBlank()) {
+                        ids.add(id);
+                    }
+                }
+                List<String> names = new java.util.ArrayList<>();
+                for (Item p : freezer) {
+                    JsonNode pd = json.readTree(p.data());
+                    if (ids.contains(pd.path("ing").asString(""))) {
+                        names.add(pd.path("name").asString(""));
+                    }
+                }
+                if (names.isEmpty() || !once.claim("df:" + item.id() + ":" + m.id().toString().substring(0, 8))) {
+                    continue;
+                }
+                String dish = d.path("dish").asString("");
+                String when = switch (slot) {
+                    case "lunch" -> "today's lunch";
+                    case "breakfast" -> "tomorrow's breakfast";
+                    default -> "tonight's dinner";
+                };
+                String whenZh = switch (slot) {
+                    case "lunch" -> "今天午餐";
+                    case "breakfast" -> "明天早餐";
+                    default -> "今晚";
+                };
+                push.notify(m.id(), new PushService.Message(
+                        "❄️ Take out the " + String.join(", ", names) + " to defrost", "For " + when + ": " + dish,
+                        "❄️ 记得把" + String.join("、", names) + "拿出来解冻", whenZh + "要煮" + dish, "food"));
             }
         }
     }

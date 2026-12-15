@@ -1,15 +1,21 @@
 import { useMemo, useState } from 'react'
 import { Segmented } from '../../components/Segmented'
+import { api } from '../../lib/api'
 import { todayISO } from '../../lib/dates'
 import { useItems, useLang } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { Space } from '../../lib/types'
 import type { ShoppingData } from '../shopping/ShoppingScreen'
 import { DishSheet } from './DishSheet'
+import { MealSheet } from './MealSheet'
 import { STYLES, type MenuSlot, type Style } from './dishes'
 import {
   combinedTaste,
   expiringSoon,
+  leftovers,
+  makeMeal,
+  MEAL_STYLES,
+  type Meal,
   groupSuggestions,
   haveFrom,
   pickOne,
@@ -117,7 +123,9 @@ function IdeasView({ k, onGoHave }: { k: Kitchen; onGoHave: () => void }) {
     shop: false,
   })
   const [tastes, setTastes] = useState(false)
-  const soon = expiringSoon(k.pantry, today)
+  const [meal, setMeal] = useState<{ meal: Meal; style: Style } | null>(null)
+  const soon = expiringSoon(k.pantry, today).filter((p) => !p.data.leftover)
+  const left = leftovers(k.pantry)
   const soonIds = new Set(soon.map((p) => p.data.ing).filter((x): x is string => !!x))
   const taste = combinedTaste(k.tastes)
   const list = suggest({
@@ -141,6 +149,15 @@ function IdeasView({ k, onGoHave }: { k: Kitchen; onGoHave: () => void }) {
     setOpen({ target: { kind: 'dish', dish: s.dish }, picked })
   }
 
+  // Meals: every lunch/dinner dish we could share with rice (not narrowed by the filters above).
+  const mealList = meal ? suggest({ have: k.have, avoid: taste.avoid, maxSpice: taste.maxSpice, expiring: soonIds }) : []
+
+  function openMeal() {
+    const all = suggest({ have: k.have, avoid: taste.avoid, maxSpice: taste.maxSpice, expiring: soonIds })
+    const s: Style = style !== 'all' && MEAL_STYLES.includes(style) ? style : 'chinese'
+    setMeal({ meal: makeMeal(all, s), style: s })
+  }
+
   function pick() {
     const s = pickOne([...ready, ...shop].length ? [...ready, ...shop] : list)
     if (s) openSuggestion(s, true)
@@ -159,6 +176,9 @@ function IdeasView({ k, onGoHave }: { k: Kitchen; onGoHave: () => void }) {
         <p className="muted small">{empty ? t('Add what’s in your kitchen and we’ll suggest dishes you can cook.') : t('From what we have, plus a few things from downstairs.')}</p>
         <button type="button" className="button primary big" onClick={pick} disabled={!list.length}>
           🎲 {t('Pick for me')}
+        </button>
+        <button type="button" className="button kitchen-meal-button" onClick={openMeal}>
+          🍚 {t('Make a meal')} <span className="muted small">· {t('2 dishes + soup')}</span>
         </button>
         <div className="kitchen-filters">
           <div className="chips scroll-chips" role="group" aria-label={t('Meal')}>
@@ -196,6 +216,27 @@ function IdeasView({ k, onGoHave }: { k: Kitchen; onGoHave: () => void }) {
           </span>
           <span className="chevron">›</span>
         </button>
+      )}
+
+      {left.length > 0 && (
+        <section className="card kitchen-leftovers">
+          <h3>🥡 {t('Leftovers to finish')}</h3>
+          <ul className="list">
+            {left.map((p) => (
+              <li key={p.id}>
+                <div>
+                  <p>{p.data.name}</p>
+                  <span className={p.data.expires && p.data.expires <= today ? 'small expiry-text bad' : 'muted small'}>
+                    {!p.data.expires ? '' : p.data.expires < today ? t('Past its day: check before eating') : p.data.expires === today ? t('Eat today') : t('Eat by tomorrow')}
+                  </span>
+                </div>
+                <button type="button" className="button small" onClick={() => void api.removeItem(p.id).then(k.reload)}>
+                  😋 {t('Finished')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {soon.length > 0 && (
@@ -236,6 +277,17 @@ function IdeasView({ k, onGoHave }: { k: Kitchen; onGoHave: () => void }) {
 
       {open && <DishSheet k={k} target={open.target} onClose={() => setOpen(null)} onAnother={open.picked ? pick : undefined} />}
       {tastes && <TasteSheet k={k} onClose={() => setTastes(false)} />}
+      {meal && !open && (
+        <MealSheet
+          k={k}
+          list={mealList}
+          meal={meal.meal}
+          style={meal.style}
+          onChange={(m, st) => setMeal({ meal: m, style: st })}
+          onOpen={(dish) => setOpen({ target: { kind: 'dish', dish } })}
+          onClose={() => setMeal(null)}
+        />
+      )}
     </>
   )
 }

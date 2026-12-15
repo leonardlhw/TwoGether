@@ -15,6 +15,8 @@ export interface PantryData {
   expires?: ISODate | ''
   /** Always keep some: when it runs out it goes on the shopping list (and stays here as "out"). */
   staple?: boolean
+  /** Leftovers of a dish we cooked (eat soon; not an ingredient). */
+  leftover?: boolean
   /** A staple that ran out. */
   out?: boolean
 }
@@ -97,7 +99,7 @@ export function haveFrom(pantry: Item<PantryData>[]): Have {
   const ids = new Set<string>()
   const names = new Set<string>()
   for (const p of pantry) {
-    if (p.data.out) continue
+    if (p.data.out || p.data.leftover) continue
     const id = p.data.ing ?? matchIngredient(p.data.name)
     if (id) ids.add(id)
     names.add(norm(p.data.name))
@@ -296,4 +298,64 @@ export function weekOf(day: ISODate): ISODate[] {
   const d = new Date(`${day}T12:00:00`)
   const monday = addDays(day, -((d.getDay() + 6) % 7))
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+}
+
+// ───── Make a meal: dishes to share with rice (两菜一汤) ─────
+
+export type Course = 'main' | 'veg' | 'soup'
+/** Styles where dinner is rice with a few shared dishes. */
+export const MEAL_STYLES: Style[] = ['chinese', 'malay', 'nyonya', 'indian']
+/** One-plate meals (rice, noodles, bread) aren't shared dishes. Glass noodles are a side. */
+const ONE_PLATE = new Set(['rice', 'glutinous_rice', 'yellow_mee', 'egg_noodle', 'kuey_teow', 'bee_hoon', 'instant_noodle', 'pasta', 'mee_sua', 'bread', 'roti_canai', 'oats', 'thosai_batter'])
+/** Flavourings, not the dish's protein. */
+const NOT_PROTEIN = new Set(['dried_shrimp', 'anchovies', 'salted_fish', 'shrimp_paste'])
+
+/** Is this a meat/fish dish, a vegetable (tofu, egg) dish or a soup, to eat with rice? Null if not. */
+export function courseOf(dish: Dish): Course | null {
+  if (dish.style === 'sweet' || dish.style === 'western' || dish.style === 'mamak') return null
+  if (!dish.slots.includes('lunch') && !dish.slots.includes('dinner')) return null
+  if (dish.ings.some((i) => ONE_PLATE.has(i)) || /porridge|粥/i.test(dish.en + dish.zh)) return null
+  if (/soup|汤|tom yam|rasam/i.test(`${dish.en} ${dish.zh} ${dish.id}`)) return 'soup'
+  const protein = dish.ings.some((i) => {
+    const cat = ING.get(i)?.cat
+    return (cat === 'meat' || cat === 'seafood') && !NOT_PROTEIN.has(i)
+  })
+  return protein ? 'main' : 'veg'
+}
+
+export type Meal = { course: Course; pick: Suggestion | null }[]
+
+/**
+ * Pick one dish for a course from ranked suggestions (best first): one of the best few, so asking
+ * again gives something different. `skip` = dishes already on the table.
+ */
+export function pickCourse(list: Suggestion[], course: Course, style: Style, skip: Set<string>, random = Math.random): Suggestion | null {
+  const ok = (s: Suggestion) => courseOf(s.dish) === course && !skip.has(s.dish.id) && s.rare === 0
+  let pool = list.filter((s) => s.dish.style === style && ok(s))
+  // Few soups in some styles: any rice-style soup will do.
+  if (!pool.length && course === 'soup') pool = list.filter((s) => MEAL_STYLES.includes(s.dish.style) && ok(s))
+  if (!pool.length) return null
+  const best = pool.slice(0, 4)
+  return best[Math.floor(random() * best.length)]
+}
+
+/** A meal for two: a meat or fish dish, a vegetable dish and a soup (plus any extra courses). */
+export function makeMeal(list: Suggestion[], style: Style, courses: Course[] = ['main', 'veg', 'soup'], random = Math.random): Meal {
+  const skip = new Set<string>()
+  return courses.map((course) => {
+    const pick = pickCourse(list, course, style, skip, random)
+    if (pick) skip.add(pick.dish.id)
+    return { course, pick }
+  })
+}
+
+/** Things in the freezer this dish needs: take them out to defrost in time. */
+export function toDefrost(ings: DishIng[], pantry: Item<PantryData>[]): Item<PantryData>[] {
+  const ids = new Set(ings.map((i) => i.id ?? matchIngredient(i.name)).filter(Boolean))
+  return pantry.filter((p) => !p.data.out && !p.data.leftover && p.data.place === 'freezer' && p.data.ing && ids.has(p.data.ing))
+}
+
+/** Leftovers still in the fridge, soonest to go first. */
+export function leftovers(pantry: Item<PantryData>[]): Item<PantryData>[] {
+  return pantry.filter((p) => p.data.leftover && !p.data.out).sort((a, b) => (a.data.expires || '9999').localeCompare(b.data.expires || '9999'))
 }

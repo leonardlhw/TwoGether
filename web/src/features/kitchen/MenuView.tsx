@@ -12,7 +12,7 @@ import { DishSheet, PlanSheet } from './DishSheet'
 import { DISHES, type MenuSlot } from './dishes'
 import { ING, ingName, matchIngredient } from './ingredients'
 import { addToShopping, showIng } from './kitchenActions'
-import { dishIngs, groupSuggestions, hasIng, suggest, toBuyFor, weekOf, type DishIng, type MenuData } from './kitchenLogic'
+import { dishIngs, groupSuggestions, hasIng, suggest, toBuyFor, toDefrost, weekOf, type DishIng, type MenuData } from './kitchenLogic'
 import { dishName, MENU_SLOTS, nameOf, type Kitchen, type Target } from './kitchenUi'
 
 /** Our menu: a week at a glance, each day's breakfast, lunch and dinner, and dishes we asked for. */
@@ -155,6 +155,16 @@ export function MenuView({ k }: { k: Kitchen }) {
                           )}
                           {m.data.cook && k.partner && <span className="muted"> · 🧑‍🍳 {nameOf(k, m.data.cook)}</span>}
                         </span>
+                        {!m.data.done && m.data.day >= today && m.data.day <= addDays(today, 1) && toDefrost(m.data.ings, k.pantry).length > 0 && (
+                          <span className="menu-defrost">
+                            ❄️{' '}
+                            {t('Defrost {name}', {
+                              name: toDefrost(m.data.ings, k.pantry)
+                                .map((p) => showIng({ name: p.data.name, id: p.data.ing }))
+                                .join(t(', ')),
+                            })}
+                          </span>
+                        )}
                       </button>
                     </li>
                   )

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Item } from '../../lib/types'
 import { DISH, DISHES, unknownIngredients } from './dishes'
 import { kitchenTips, MICROWAVE_IDS, microwaveSteps } from './appliances'
+import { stepTimers } from './cookHelpers'
 import { matchIngredient } from './ingredients'
-import { avoidReason, defaultExpiry, groupSuggestions, haveFrom, pickOne, suggest, toBuyFor, usedBy, weekOf, type MenuData, type PantryData } from './kitchenLogic'
+import { avoidReason, courseOf, makeMeal, toDefrost, defaultExpiry, groupSuggestions, haveFrom, pickOne, suggest, toBuyFor, usedBy, weekOf, type MenuData, type PantryData } from './kitchenLogic'
 import { dishSteps, STEP_IDS } from './steps'
 
 const item = <T>(id: string, data: T): Item<T> => ({
@@ -124,5 +125,44 @@ describe('recipe steps', () => {
       expect(zh.length, d.id).toBe(en.length)
       expect(zh.every((s) => /[一-鿿]/.test(s)) && en.every((s) => !/[一-鿿]/.test(s)), d.id).toBe(true)
     }
+  })
+})
+
+describe('cooking helpers', () => {
+  it('finds the times in a step', () => {
+    expect(stepTimers('Simmer covered 20 min, then 5 minutes more.')).toEqual([20, 5])
+    expect(stepTimers('Steam on high: about 8–10 min for a 500 g fish.')).toEqual([8])
+    expect(stepTimers('Simmer on low, 1½–2 hours.')).toEqual([90])
+    expect(stepTimers('小火煮 1.5 小时，再煮 20 分钟。')).toEqual([90, 20])
+    expect(stepTimers('Fry 30 seconds.')).toEqual([])
+  })
+})
+
+describe('make a meal', () => {
+  it('sorts dishes into meat, vegetables and soup', () => {
+    expect(courseOf(DISH.get('kam_heong_prawn')!)).toBe('main')
+    expect(courseOf(DISH.get('garlic_choy_sum')!)).toBe('veg')
+    expect(courseOf(DISH.get('tomato_egg')!)).toBe('veg')
+    expect(courseOf(DISH.get('watercress_soup')!)).toBe('soup')
+    expect(courseOf(DISH.get('egg_fried_rice')!)).toBe(null)
+    expect(courseOf(DISH.get('century_egg_porridge')!)).toBe(null)
+  })
+  it('makes a Chinese meal with one of each, all different', () => {
+    const list = suggest({ have: { ids: new Set(['chicken', 'egg', 'choy_sum', 'garlic', 'tomato']), names: new Set() } })
+    const meal = makeMeal(list, 'chinese', ['main', 'veg', 'soup'], () => 0)
+    expect(meal.map((m) => m.pick && courseOf(m.pick.dish))).toEqual(['main', 'veg', 'soup'])
+    expect(meal.every((m) => m.pick?.dish.style === 'chinese')).toBe(true)
+    expect(new Set(meal.map((m) => m.pick!.dish.id)).size).toBe(3)
+  })
+  it('knows what to defrost', () => {
+    const p = (id: string, place: string) => ({ id, data: { name: id, ing: id, place } }) as Item<PantryData>
+    const out = toDefrost(
+      [
+        { name: 'chicken', id: 'chicken' },
+        { name: 'egg', id: 'egg' },
+      ],
+      [p('chicken', 'freezer'), p('egg', 'fridge')],
+    )
+    expect(out.map((x) => x.data.ing)).toEqual(['chicken'])
   })
 })
