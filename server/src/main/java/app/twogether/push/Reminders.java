@@ -97,6 +97,8 @@ public class Reminders {
             silenceMeansYes(space, now);
             foodPlans(space, all, prefs, now);
             moneyPlans(space, prefs, now);
+            cookTimers(space, all, now);
+            pantryExpiring(space, all, prefs, now);
         }
     }
 
@@ -151,6 +153,76 @@ public class Reminders {
                         meal[0] + " " + meal[1] + " plan: " + what, where.isBlank() ? "From your Plan to eat 😋" : "📍 " + where + " · from your Plan to eat 😋",
                         meal[0] + " " + meal[2] + "计划：" + what, where.isBlank() ? "来自想吃清单 😋" : "📍 " + where + " · 来自想吃清单 😋", "food"));
             }
+        }
+    }
+
+    /** Kitchen cooking timers: when one is up, both of us are told (once; skipped if over 10 minutes late). */
+    private void cookTimers(UUID space, List<Member> all, Instant now) {
+        for (Item timer : items.allOfKind(space, "cook_timer")) {
+            JsonNode d = json.readTree(timer.data());
+            Instant ends;
+            try {
+                ends = Instant.parse(d.path("endsAt").asString(""));
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (now.isBefore(ends)) {
+                continue;
+            }
+            if (Duration.between(ends, now).toMinutes() >= 10) {
+                // Long past: tidy it away.
+                if (Duration.between(ends, now).toHours() >= 24) {
+                    items.delete(timer.id());
+                }
+                continue;
+            }
+            if (!once.claim("ct:" + timer.id())) {
+                continue;
+            }
+            String label = d.path("label").asString("");
+            for (Member m : all) {
+                push.notify(m.id(), new PushService.Message("⏰ Time's up!", label, "⏰ 时间到！", label, "food"));
+            }
+        }
+    }
+
+    /**
+     * Kitchen: things that expire today or tomorrow, once a day at 9 am each person's time, in one
+     * message ("🥬 Use soon: Bean sprouts, Chicken").
+     */
+    private void pantryExpiring(UUID space, List<Member> all, Map<UUID, JsonNode> prefs, Instant now) {
+        List<Item> pantry = items.allOfKind(space, "pantry");
+        if (pantry.isEmpty()) {
+            return;
+        }
+        for (Member m : all) {
+            ZonedDateTime local = now.atZone(zoneOf(prefs.get(m.id())));
+            if (local.getHour() < 9 || local.getHour() >= 12) {
+                continue;
+            }
+            LocalDate today = local.toLocalDate();
+            List<String> soon = new java.util.ArrayList<>();
+            for (Item p : pantry) {
+                JsonNode d = json.readTree(p.data());
+                String expires = d.path("expires").asString("");
+                if (expires.isBlank() || d.path("out").asBoolean(false)) {
+                    continue;
+                }
+                try {
+                    LocalDate e = LocalDate.parse(expires);
+                    if (!e.isBefore(today) && !e.isAfter(today.plusDays(1))) {
+                        soon.add(d.path("name").asString(""));
+                    }
+                } catch (RuntimeException e) {
+                    // not a date
+                }
+            }
+            if (soon.isEmpty() || !once.claim("px:" + m.id().toString().substring(0, 8) + ":" + today)) {
+                continue;
+            }
+            String list = String.join(", ", soon.subList(0, Math.min(4, soon.size()))) + (soon.size() > 4 ? "…" : "");
+            push.notify(m.id(), new PushService.Message("🥬 Use soon: " + list, "Open Kitchen for dishes that use them",
+                    "🥬 快过期：" + String.join("、", soon.subList(0, Math.min(4, soon.size()))) + (soon.size() > 4 ? "…" : ""), "打开厨房看看可以煮什么", "food"));
         }
     }
 

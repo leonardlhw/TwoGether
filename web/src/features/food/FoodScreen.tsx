@@ -11,6 +11,7 @@ import { useItems } from '../../lib/hooks'
 import { t } from '../../lib/i18n'
 import type { Item, ISODate, Space } from '../../lib/types'
 import { MealsDiary } from '../meals/MealsDiary'
+import { KitchenScreen } from '../kitchen/KitchenScreen'
 import { Wheel } from './Wheel'
 import { pickWeighted, placeWeight } from './wheelLogic'
 import type { MealLogData } from '../meals/mealLogic'
@@ -39,18 +40,18 @@ const AGAIN_LABEL = { yes: 'Would eat again', maybe: 'Maybe again', no: 'Not aga
 
 const VIEW_KEY = 'twogether.foodView'
 
-/** Food: our meal diary (what we ate), and plan to eat (where and what next, with the wheel). */
+/** Food: our meal diary (what we ate), plan to eat (where and what next, with the wheel), and our kitchen (cook at home). */
 export function FoodScreen({ space }: { space: Space }) {
-  const [view, setViewNow] = useState<'diary' | 'plan'>(() => {
+  const [view, setViewNow] = useState<'diary' | 'plan' | 'kitchen'>(() => {
     try {
       const saved = localStorage.getItem(VIEW_KEY)
-      return saved === 'plan' || saved === 'wheel' ? 'plan' : 'diary'
+      return saved === 'plan' || saved === 'wheel' ? 'plan' : saved === 'kitchen' ? 'kitchen' : 'diary'
     } catch {
       return 'diary'
     }
   })
   const [prefill, setPrefill] = useState<PlanDraft | null>(null)
-  const setView = (v: 'diary' | 'plan') => {
+  const setView = (v: 'diary' | 'plan' | 'kitchen') => {
     setViewNow(v)
     try {
       localStorage.setItem(VIEW_KEY, v)
@@ -67,10 +68,13 @@ export function FoodScreen({ space }: { space: Space }) {
         options={[
           { value: 'diary', label: `🍽️ ${t('Meal diary')}` },
           { value: 'plan', label: `🗓️ ${t('Plan to eat')}` },
+          { value: 'kitchen', label: `🧑‍🍳 ${t('Kitchen')}` },
         ]}
       />
       {view === 'diary' ? (
         <MealsDiary space={space} />
+      ) : view === 'kitchen' ? (
+        <KitchenScreen space={space} />
       ) : (
         <>
           <PlansCard space={space} prefill={prefill} onPrefillUsed={() => setPrefill(null)} />

@@ -260,6 +260,15 @@ public class Notifier {
                 partners(from).forEach(id -> push.notify(id, new PushService.Message(
                         w[0] + " " + name + " checked in " + w[1], bodyEn, w[0] + " " + name + " " + w[2] + "打卡了", bodyZh, "closer")));
             }
+            case "menu" -> {
+                // "I want to eat this!": the other one is asked to cook it.
+                if (data.path("request").asBoolean(false)) {
+                    String dish = data.path("dish").asString("");
+                    partners(from).forEach(id -> push.notify(id, new PushService.Message(
+                            "🥺 " + name + " wants to eat " + dish, "Plan it in Kitchen → Menu",
+                            "🥺 " + name + " 想吃" + dish, "去 厨房 → 菜单 安排一下", "food")));
+                }
+            }
             case "meal_log" -> {
                 String slot = data.path("slot").asString("snack");
                 String text = data.path("text").asString("");
@@ -586,6 +595,19 @@ public class Notifier {
         JsonNode now = json.readTree(after.data());
         String name = who.shortName();
         switch (after.kind()) {
+            case "menu" -> {
+                // Rated a dish the other one cooked: tell the cook.
+                int rating = now.path("rating").asInt(0);
+                String cook = now.path("cook").asString(after.ownerId().toString());
+                if (rating > 0 && old.path("rating").asInt(0) == 0 && !cook.equals(by.toString())) {
+                    String dish = now.path("dish").asString("");
+                    String[] en = {"", "😕 " + name + " thought your " + dish + " was meh", "🙂 " + name + " liked your " + dish, "😋 " + name + " loved your " + dish + "!"};
+                    String[] zh = {"", "😕 " + name + " 觉得你煮的" + dish + "一般般", "🙂 " + name + " 觉得你煮的" + dish + "还不错", "😋 " + name + " 超爱你煮的" + dish + "！"};
+                    int r = Math.min(rating, 3);
+                    partners(who).filter(id -> id.toString().equals(cook)).forEach(id -> push.notify(id, new PushService.Message(
+                            en[r], r == 3 ? "Thank you for cooking 💕" : "Thanks for cooking", zh[r], r == 3 ? "谢谢你煮饭给我吃 💕" : "谢谢你煮饭", "food")));
+                }
+            }
             case "poop" -> {
                 if (blank(old, "endAt") && !blank(now, "endAt") && !now.path("late").asBoolean(false)) {
                     activity(who, poopDone(name, now));

@@ -1,4 +1,6 @@
-import { removeWithUndo } from '../../lib/toast'
+import { removeWithUndo, showToast } from '../../lib/toast'
+import { putAway } from '../kitchen/kitchenActions'
+import type { PantryData } from '../kitchen/kitchenLogic'
 import { useState, type FormEvent } from 'react'
 import { celebrate } from '../../lib/motion'
 import { useSubmit } from '../../components/useSubmit'
@@ -18,6 +20,10 @@ export interface ShoppingData {
   done: boolean
   /** Who put it in the basket. */
   doneBy?: string | null
+  /** The kitchen ingredient it is (added from Kitchen: once bought, it goes into the kitchen). */
+  ing?: string | null
+  /** Added from Kitchen. */
+  kitchen?: boolean
 }
 
 export const QUICK_ADD = ['Milk', 'Eggs', 'Bread', 'Rice', 'Fruit', 'Vegetables', 'Chicken', 'Toilet paper', 'Snacks', 'Bottled water']
@@ -29,6 +35,7 @@ export function toBuy(items: Item<ShoppingData>[] | null): number {
 
 export function ShoppingScreen({ space }: { space: Space }) {
   const list = useItems<ShoppingData>('shopping')
+  const pantry = useItems<PantryData>('pantry')
   const [text, setText] = useState('')
   const { busy, error, run } = useSubmit()
   const items = list.data ?? []
@@ -60,6 +67,14 @@ export function ShoppingScreen({ space }: { space: Space }) {
       // The last thing on the list went in the basket.
       if (!i.data.done && open.length === 1) celebrate(['🛒', '🎉', '✨'], null, 22)
       list.reload()
+      // Bought: into the kitchen (if we use Kitchen, or it came from there).
+      if (!i.data.done && (i.data.kitchen || (pantry.data?.length ?? 0) > 0)) {
+        const where = await putAway(i.data, pantry.data ?? []).catch(() => null)
+        if (where) {
+          showToast(t('{name} → {place}', { name: i.data.text, place: where }))
+          pantry.reload()
+        }
+      }
     }
   }
   const remove = (i: Item<ShoppingData>) => removeWithUndo(i, i.data.text, list.reload)
