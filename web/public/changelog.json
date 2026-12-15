@@ -17,6 +17,10 @@
       {
         "en": "Ticking off a shopping item puts it in the kitchen; cooking a dish takes what you used out of the kitchen and can log it to the food diary",
         "zh": "购物清单打勾的东西会自动放进厨房；煮好一道菜会扣掉用掉的材料，还能记到饮食日记"
+      },
+      {
+        "en": "Every dish in Kitchen → Recipes now has step-by-step cooking (all 144: Malay, Indian, Mamak, Nyonya, Western, kuih and desserts too), with style filters. Grilled and baked dishes use a frying pan or microwave instead of an oven",
+        "zh": "厨房 → 食谱里每道菜都有一步一步的做法了（全部 144 道，包括马来、印度、嘛嘛档、娘惹、西式、糕点和糖水），还能按风味筛选。烤和焗的菜改用平底锅或微波炉，不用烤箱"
       }
     ],
     "fixed": [

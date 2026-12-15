@@ -15,9 +15,11 @@ import { hasIng, timesCooked, type DishIng, type RecipeData } from './kitchenLog
 import { dishName, spiceText, styleOf, type Kitchen, type Target } from './kitchenUi'
 import { STEP_IDS } from './steps'
 
-/** Our recipe book (dishes we've saved or written) and Malaysian Chinese home-style recipes to try. */
+/** Our recipe book (dishes we've saved or written) and every built-in Malaysian dish with steps, by style. */
 export function RecipesView({ k }: { k: Kitchen }) {
   const [q, setQ] = useState('')
+  const [style, setStyle] = useState<Style | 'all'>('all')
+  const [shown, setShown] = useState(20)
   const [open, setOpen] = useState<Target | null>(null)
   const [editing, setEditing] = useState<Item<RecipeData> | 'new' | null>(null)
   const query = q.trim().toLowerCase()
@@ -25,9 +27,9 @@ export function RecipesView({ k }: { k: Kitchen }) {
   const saved = new Set(k.recipes.map((r) => r.data.dishId).filter(Boolean))
   const need = (d: (typeof DISHES)[number]) => d.ings.filter((i) => !hasIng(i, k.have)).length
   // What we can cook with the least shopping first.
-  const home = DISHES.filter((d) => STEP_IDS.includes(d.id) && !saved.has(d.id) && (!query || d.en.toLowerCase().includes(query) || d.zh.includes(query))).sort(
-    (a, b) => need(a) - need(b) || a.mins - b.mins,
-  )
+  const home = DISHES.filter(
+    (d) => STEP_IDS.includes(d.id) && !saved.has(d.id) && (style === 'all' || d.style === style) && (!query || d.en.toLowerCase().includes(query) || d.zh.includes(query)),
+  ).sort((a, b) => need(a) - need(b) || a.mins - b.mins)
 
   return (
     <>
@@ -59,20 +61,45 @@ export function RecipesView({ k }: { k: Kitchen }) {
       )}
       {query && !ours.length && !home.length && <p className="muted small recipes-none">{t('No recipe matches.')}</p>}
 
-      {home.length > 0 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>🥢 {t('Home-style recipes')}</h2>
-            <span className="muted small">{t('Malaysian Chinese')}</span>
-          </div>
+      <section className="card">
+        <div className="card-head">
+          <h2>🍲 {t('Recipes to try')}</h2>
+          <span className="muted small">{home.length}</span>
+        </div>
+        <div className="chips scroll-chips recipes-styles">
+          <button
+            type="button"
+            className={style === 'all' ? 'chip selected' : 'chip'}
+            onClick={() => {
+              setStyle('all')
+              setShown(20)
+            }}
+          >
+            {t('All styles')}
+          </button>
+          {STYLES.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              className={style === st.id ? 'chip selected' : 'chip'}
+              onClick={() => {
+                setStyle(st.id)
+                setShown(20)
+              }}
+            >
+              {st.emoji} {t(st.label)}
+            </button>
+          ))}
+        </div>
+        {home.length > 0 && (
           <ul className="idea-list">
-            {home.map((d) => {
+            {home.slice(0, query ? 60 : shown).map((d) => {
               const need = d.ings.filter((i) => !hasIng(i, k.have)).length
               return (
                 <li key={d.id}>
                   <button type="button" className="idea-row" onClick={() => setOpen({ kind: 'dish', dish: d })}>
                     <span className="idea-emoji" aria-hidden>
-                      🥢
+                      {styleOf(d.style)?.emoji ?? '🍲'}
                     </span>
                     <span className="idea-main">
                       <span className="idea-name">{dishName(d)}</span>
@@ -92,8 +119,13 @@ export function RecipesView({ k }: { k: Kitchen }) {
               )
             })}
           </ul>
-        </section>
-      )}
+        )}
+        {!query && home.length > shown && (
+          <button type="button" className="link-button idea-more" onClick={() => setShown(shown + 20)}>
+            {t('Show {n} more', { n: Math.min(20, home.length - shown) })}
+          </button>
+        )}
+      </section>
 
       {open && (
         <DishSheet

@@ -113,3 +113,16 @@ describe('microwave and electric stove', () => {
     expect(kitchenTips({ ings: [], pantry: [], microwave: true, lang: 'en' })).toEqual([])
   })
 })
+
+describe('recipe steps', () => {
+  it('has steps in English and Chinese for every dish', () => {
+    const missing = DISHES.filter((d) => dishSteps(d.id, 'en').length < 2).map((d) => d.id)
+    expect(missing).toEqual([])
+    for (const d of DISHES) {
+      const en = dishSteps(d.id, 'en')
+      const zh = dishSteps(d.id, 'zh')
+      expect(zh.length, d.id).toBe(en.length)
+      expect(zh.every((s) => /[一-鿿]/.test(s)) && en.every((s) => !/[一-鿿]/.test(s)), d.id).toBe(true)
+    }
+  })
+})

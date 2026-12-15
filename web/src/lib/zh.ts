@@ -2403,6 +2403,7 @@ export const zh: Record<string, string> = {
   'Into {name}’s account': '转入 {name} 的账户',
   'It pays back what I owe {name} ({amount})': '用来还我欠 {name} 的钱（{amount}）',
   'From {name}': '来自 {name}',
+  'Recipes to try': '可以试试的食谱',
   'Recipe': '食谱',
   'Microwave': '微波炉',
   'Stove': '炉子',

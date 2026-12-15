@@ -2,7 +2,10 @@
  * How to cook the Malaysian Chinese home dishes (家常菜): short steps in English and Chinese, for
  * the recipe view and cook mode. Written for 2 people. Each step is "English | 中文".
  */
+import { MORE_STEPS } from './stepsMore'
+
 const STEPS: Record<string, string[]> = {
+  ...MORE_STEPS,
   chicken_rice: [
     'Rub the chicken with salt. Boil a pot of water with ginger and spring onion, put the chicken in, cover and simmer on low for 30 min. | 鸡抹盐。锅里放水、姜和青葱煮滚，放入鸡，盖上用小火煮 30 分钟。',
     'Lift the chicken into ice water for 5 min so the skin turns smooth, then rub with sesame oil. | 捞起鸡泡冰水 5 分钟，让鸡皮滑嫩，再抹上麻油。',
